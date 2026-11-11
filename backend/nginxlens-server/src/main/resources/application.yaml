@@ -1,0 +1,65 @@
+# 通用基础配置；连接信息、日志和功能开关分别维护在 local / test / prod 环境文件。
+
+spring:
+  application:
+    name: nginx-lens
+  profiles:
+    active: local
+  main:
+    allow-circular-references: true
+  servlet:
+    multipart:
+      max-file-size: 16MB
+      max-request-size: 32MB
+  jackson:
+    serialization:
+      write-dates-as-timestamps: true
+      write-date-timestamps-as-nanoseconds: false
+      write-durations-as-timestamps: true
+      fail-on-empty-beans: false
+  cache:
+    type: REDIS
+    redis:
+      time-to-live: 1h
+  data:
+    redis:
+      repositories:
+        enabled: false
+
+server:
+  servlet:
+    encoding:
+      enabled: true
+      charset: UTF-8
+      force: true
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: assign_id
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+    banner: false
+  type-aliases-package: ${zxl.info.base-package}.module.*.dal.dataobject
+
+mybatis-plus-join:
+  banner: false
+  sub-table-logic: true
+  ms-cache: true
+  table-alias: t
+  logic-del-type: on
+
+easy-trans:
+  is-enable-global: false
+
+lock4j:
+  acquire-timeout: 3000
+  expire: 30000
+
+zxl:
+  info:
+    version: 1.0.0
+    base-package: com.suzzxl
+  demo: false

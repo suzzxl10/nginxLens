@@ -1,0 +1,78 @@
+# local 环境：最小功能配置，连接信息支持环境变量覆盖。
+
+server:
+  port: 48080
+
+spring:
+  datasource:
+    dynamic:
+      druid:
+        max-active: 20
+        max-wait: 60000
+        time-between-eviction-runs-millis: 60000
+        min-evictable-idle-time-millis: 600000
+        max-evictable-idle-time-millis: 1800000
+        validation-query: SELECT 1
+        test-while-idle: true
+        test-on-borrow: false
+        test-on-return: false
+        pool-prepared-statements: true
+        max-pool-prepared-statement-per-connection-size: 20
+        initial-size: 1
+        min-idle: 1
+      datasource:
+        master:
+          url: ${ZXL_MYSQL_MASTER_URL:jdbc:mysql://172.18.78.240:3308/zxl?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true&rewriteBatchedStatements=true}
+          username: ${ZXL_MYSQL_MASTER_USERNAME:root}
+          password: ${ZXL_MYSQL_MASTER_PASSWORD:}
+      primary: master
+  data:
+    redis:
+      host: ${ZXL_REDIS_HOST:127.0.0.1}
+      port: ${ZXL_REDIS_PORT:6379}
+      database: ${ZXL_REDIS_DATABASE:0}
+      password: ${ZXL_REDIS_PASSWORD:}
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.quartz.QuartzAutoConfiguration
+  boot:
+    admin:
+      client:
+        enabled: false
+
+logging:
+  file:
+    name: ${user.home}/logs/${spring.application.name}.log
+  level:
+    com.anji.captcha: WARN
+    com.suzzxl.module.system.framework.captcha: WARN
+    com.suzzxl.module.infra.dal.mysql: debug
+    com.suzzxl.module.apilog.dal.mysql.logger.ApiErrorLogMapper: INFO
+    com.suzzxl.module.job.dal.mysql.job.JobLogMapper: INFO
+    com.suzzxl.module.file.dal.mysql.file.FileConfigMapper: INFO
+    com.suzzxl.module.system.dal.mysql: debug
+    com.suzzxl.module.sms.dal.mysql.sms.SmsChannelMapper: INFO
+    org.springframework.context.support.PostProcessorRegistrationDelegate: ERROR
+
+zxl:
+  web:
+    admin-ui:
+      url: ${ZXL_ADMIN_UI_URL:http://localhost:3000}
+  access-log:
+    enable: false
+  websocket:
+    enable: false
+  captcha:
+    enable: false
+  xss:
+    enable: false
+  tenant:
+    enable: false
+
+justauth:
+  enabled: false
+
+# 启用数据源管理前设置固定 AES 密钥，UTF-8 编码为 16、24 或 32 字节。
+mybatis-plus:
+  encryptor:
+    password: ${ZXL_MYBATIS_ENCRYPTOR_PASSWORD:}
