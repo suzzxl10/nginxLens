@@ -1,6 +1,6 @@
 # 流镜 UX 设计方向对比
 
-打开 [对比页](index.html)，分别进入三套独立 HTML 原型。主原型仍在 docs/pulse-prototype/index.html。
+打开 [对比页](index.html)，分别进入三套独立 HTML 方案快照。当前开发依据是[主原型](../docs/pulse-prototype/index.html)及[交互验收](../docs/ux-acceptance.md)，方案快照不保证包含最新验收流程。
 
 ## 设计判断
 
@@ -16,7 +16,7 @@
 
 ## 自检
 
-按 claude-design 的十项诊断，当前源原型记为 1/10：重复卡片使指标过度占据空间（Monument stat）。弹窗模糊虽有层级目的，本轮仍予以去除以便更直接比较内容。三套方案通过不同内容布局减少装饰和卡片；复核未命中 Wrong surface、Feature-tile grid 或 Center stack 等构图问题，复评分为 0/10。该评分是设计自检判断，不代表用户认可或客观质量保证。
+当时按 claude-design 的十项诊断，源原型记为 1/10：重复卡片使指标过度占据空间（Monument stat）。比较时去除弹窗模糊，三套方案通过不同布局减少装饰；当时复核未命中 Wrong surface、Feature-tile grid 或 Center stack 等构图问题，复评分为 0/10。这是历史设计自检判断，不代表最新版本的质量保证或生产验收。
 
 ## 验证
 
