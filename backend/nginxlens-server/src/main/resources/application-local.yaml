@@ -1,7 +1,5 @@
-# local 环境：最小功能配置，连接信息支持环境变量覆盖。
-
 server:
-  port: 48080
+  port: 18080
 
 spring:
   datasource:
@@ -22,7 +20,7 @@ spring:
         min-idle: 1
       datasource:
         master:
-          url: ${ZXL_MYSQL_MASTER_URL:jdbc:mysql://172.18.78.240:3308/zxl?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true&rewriteBatchedStatements=true}
+          url: ${ZXL_MYSQL_MASTER_URL:jdbc:mysql://172.18.78.240:3308/nginx_lens?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true&rewriteBatchedStatements=true}
           username: ${ZXL_MYSQL_MASTER_USERNAME:root}
           password: ${ZXL_MYSQL_MASTER_PASSWORD:}
       primary: master
@@ -35,10 +33,6 @@ spring:
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.quartz.QuartzAutoConfiguration
-  boot:
-    admin:
-      client:
-        enabled: false
 
 logging:
   file:

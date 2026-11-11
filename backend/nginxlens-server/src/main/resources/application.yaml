@@ -42,7 +42,7 @@ mybatis-plus:
       logic-delete-value: 1
       logic-not-delete-value: 0
     banner: false
-  type-aliases-package: ${zxl.info.base-package}.module.*.dal.dataobject
+  type-aliases-package: ${zxl.info.base-package}.module.*.dal.dataobject,com.suzzxl.nginxlens.*.dal.dataobject
 
 mybatis-plus-join:
   banner: false
