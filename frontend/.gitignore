@@ -1,0 +1,14 @@
+node_modules
+.DS_Store
+dist
+dist-ssr
+/dist*
+npm-debug.log*
+auto-*.d.ts
+.idea
+.history
+output/
+.playwright-cli/
+/.codex/
+/.env
+/.env.*.local

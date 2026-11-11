@@ -1,0 +1,74 @@
+:root {
+  --login-bg-color: #f5f4f0;
+
+  --left-menu-max-width: 232px;
+
+  --left-menu-min-width: 64px;
+
+  --left-menu-bg-color: #fff;
+
+  --left-menu-bg-light-color: #fff;
+
+  --left-menu-bg-active-color: var(--el-color-primary-light-9);
+
+  --left-menu-text-color: #59645f;
+
+  --left-menu-text-active-color: var(--el-color-primary);
+
+  --left-menu-collapse-bg-active-color: var(--el-color-primary-light-9);
+  /* left menu end */
+
+  /* logo start */
+  --logo-height: 64px;
+
+  --logo-title-text-color: #243b32;
+  /* logo end */
+
+  /* header start */
+  --top-header-bg-color: #fff;
+
+  --top-header-text-color: #46554d;
+
+  --top-header-hover-color: #f2f5f2;
+
+  --top-tool-height: var(--logo-height);
+
+  --top-tool-p-x: 20px;
+
+  --tags-view-height: 40px;
+  /* header start */
+
+  /* tab menu start */
+  --tab-menu-max-width: 80px;
+
+  --tab-menu-min-width: 30px;
+
+  --tab-menu-collapse-height: 36px;
+  /* tab menu end */
+
+  --app-content-padding: 28px;
+
+  --app-content-bg-color: #f5f4f0;
+
+  --app-footer-height: 44px;
+
+  --transition-time-02: 0.2s;
+}
+
+.dark {
+  --app-content-bg-color: var(--el-bg-color);
+}
+
+html,
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*,
+:after,
+:before {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
