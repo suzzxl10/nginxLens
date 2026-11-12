@@ -1,4 +1,18 @@
 export default {
+  site: {
+    title: '站点管理',
+    description: '管理站点名称；日志来源将在采集功能中配置。',
+    add: '添加站点',
+    edit: '编辑',
+    editTitle: '编辑站点',
+    name: '站点名称',
+    namePlaceholder: '例如：我的博客',
+    searchPlaceholder: '搜索站点名称',
+    nameRequired: '请输入站点名称',
+    actions: '操作',
+    loadError: '站点列表加载失败，请重试。',
+    retry: '重试'
+  },
   common: {
     inputText: '请输入',
     selectText: '请选择',
@@ -119,8 +133,14 @@ export default {
     small: '小'
   },
   login: {
-    welcome: '欢迎使用本系统',
-    message: '开箱即用的中后台管理系统',
+    productName: '流镜',
+    productLabel: '自托管访问分析',
+    headlineFirst: '看清每一次访问，',
+    headlineSecond: '掌握每一处变化。',
+    intro: '把分散的日志汇成清晰的视野，让流量、站点与采集状态，一处可见。',
+    welcomeBack: '欢迎回来',
+    welcome: '欢迎使用流镜',
+    message: '自托管 Nginx 访问分析',
     tenantname: '租户名称',
     username: '用户名',
     password: '密码',

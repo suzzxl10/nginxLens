@@ -1,9 +1,10 @@
 /**
- * 当前装配：基础系统（zxl-module-system）与文件服务（zxl-module-file）。
+ * 模块过滤范围包含基础模块和 nginxLens 业务模块。
+ * 注册模块只允许对应菜单、页面及权限通过过滤，不代表后端能力已实现。
  * 可选能力集中在此开启，开启前需装配对应后端依赖、SQL 和配置。
  */
 export const moduleConfig = {
-  enabledModules: ['system', 'infra', 'login'],
+  enabledModules: ['system', 'infra', 'login', 'nginxlens'],
   sharedViewModules: ['home', 'profile', 'iframe', 'error', 'redirect'],
   features: {
     sms: false,

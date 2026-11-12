@@ -1,0 +1,185 @@
+<template>
+  <section class="site-page">
+    <header class="site-heading">
+      <div
+        ><h1>{{ t('site.title') }}</h1
+        ><p>{{ t('site.description') }}</p></div
+      >
+      <el-button type="primary" v-hasPermi="['nginxlens:site:create']" @click="openCreate">
+        <Icon icon="ep:plus" class="mr-5px" />{{ t('site.add') }}
+      </el-button>
+    </header>
+    <ContentWrap>
+      <el-form :inline="true" @submit.prevent="search">
+        <el-form-item :label="t('site.name')">
+          <el-input
+            v-model="query.name"
+            :placeholder="t('site.searchPlaceholder')"
+            clearable
+            @keyup.enter="search"
+          />
+        </el-form-item>
+        <el-form-item
+          ><el-button native-type="submit">{{ t('common.query') }}</el-button></el-form-item
+        >
+      </el-form>
+      <div v-if="loadError" class="site-error" role="alert">
+        {{ t('site.loadError') }}
+        <el-button link type="primary" @click="loadSites">{{ t('site.retry') }}</el-button>
+      </div>
+      <el-table v-else v-loading="loading" :data="sites" row-key="id">
+        <el-table-column prop="name" :label="t('site.name')" min-width="180" />
+        <el-table-column
+          prop="createTime"
+          :label="t('common.createTime')"
+          :formatter="dateFormatter"
+          min-width="180"
+        />
+        <el-table-column :label="t('site.actions')" width="100">
+          <template #default="{ row }">
+            <el-button
+              link
+              type="primary"
+              v-hasPermi="['nginxlens:site:update']"
+              @click="openEdit(row as SiteApi.SiteVO)"
+            >
+              {{ t('site.edit') }}
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <Pagination
+        v-model:page="query.pageNo"
+        v-model:limit="query.pageSize"
+        :total="total"
+        @pagination="loadSites"
+      />
+    </ContentWrap>
+    <Dialog v-model="dialogVisible" :title="t(editId ? 'site.editTitle' : 'site.add')" width="480">
+      <el-form
+        ref="formRef"
+        :model="form"
+        :rules="rules"
+        label-position="top"
+        @submit.prevent="save"
+      >
+        <el-form-item :label="t('site.name')" prop="name">
+          <el-input
+            v-model="form.name"
+            :placeholder="t('site.namePlaceholder')"
+            maxlength="50"
+            show-word-limit
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button :disabled="saving" @click="dialogVisible = false">{{
+          t('common.cancel')
+        }}</el-button>
+        <el-button type="primary" :loading="saving" @click="save">{{ t('common.save') }}</el-button>
+      </template>
+    </Dialog>
+  </section>
+</template>
+<script setup lang="ts">
+import type { FormInstance } from 'element-plus'
+import { dateFormatter } from '@/utils/formatTime'
+import * as SiteApi from '@/api/nginxlens/site'
+
+defineOptions({ name: 'NginxLensSite' })
+const { t } = useI18n()
+const message = useMessage()
+const loading = ref(false)
+const loadError = ref(false)
+const sites = ref<SiteApi.SiteVO[]>([])
+const total = ref(0)
+const query = reactive({ pageNo: 1, pageSize: 10, name: '' })
+const dialogVisible = ref(false)
+const saving = ref(false)
+const editId = ref<string>()
+const form = reactive({ name: '' })
+const formRef = ref<FormInstance>()
+const rules = computed(() => ({
+  name: [{ required: true, whitespace: true, message: t('site.nameRequired'), trigger: 'blur' }]
+}))
+let requestVersion = 0
+const loadSites = async () => {
+  const version = ++requestVersion
+  loading.value = true
+  loadError.value = false
+  try {
+    const result = await SiteApi.getSitePage({ ...query, name: query.name.trim() })
+    if (version !== requestVersion) return
+    sites.value = result.list
+    total.value = result.total
+  } catch {
+    if (version === requestVersion) loadError.value = true
+  } finally {
+    if (version === requestVersion) loading.value = false
+  }
+}
+const search = () => {
+  query.pageNo = 1
+  void loadSites()
+}
+const openCreate = () => {
+  editId.value = undefined
+  form.name = ''
+  formRef.value?.clearValidate()
+  dialogVisible.value = true
+}
+const openEdit = (site: SiteApi.SiteVO) => {
+  editId.value = site.id
+  form.name = site.name
+  formRef.value?.clearValidate()
+  dialogVisible.value = true
+}
+const save = async () => {
+  if (saving.value || !formRef.value) return
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+  saving.value = true
+  try {
+    if (editId.value) await SiteApi.updateSite(editId.value, form.name.trim())
+    else await SiteApi.createSite(form.name.trim())
+    message.success(t(editId.value ? 'common.updateSuccess' : 'common.createSuccess'))
+    dialogVisible.value = false
+    await loadSites()
+  } finally {
+    saving.value = false
+  }
+}
+onMounted(loadSites)
+</script>
+<style scoped lang="scss">
+.site-page {
+  max-width: 1600px;
+  margin: 0 auto;
+  color: var(--workspace-ink);
+}
+.site-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 12px 0 26px;
+}
+.site-heading h1 {
+  margin: 0;
+  font-size: 28px;
+}
+.site-heading p {
+  margin: 8px 0 0;
+  color: var(--workspace-muted);
+}
+.site-error {
+  padding: 24px 0;
+  color: var(--el-color-danger);
+}
+@media (width <= 600px) {
+  .site-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+</style>

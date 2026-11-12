@@ -11,9 +11,9 @@
   >
     <el-row class="mx-[-10px]">
       <el-col :span="24" class="px-10px">
-        <el-form-item>
+        <div class="login-intro">
           <LoginFormTitle class="w-full" />
-        </el-form-item>
+        </div>
       </el-col>
       <el-col :span="24" class="px-10px">
         <el-form-item v-if="loginData.tenantEnable === 'true'" prop="tenantName">
@@ -33,6 +33,7 @@
             autocomplete="username"
             :placeholder="t('login.usernamePlaceholder')"
             :prefix-icon="iconAvatar"
+            @keyup.enter="getCode()"
           />
         </el-form-item>
       </el-col>

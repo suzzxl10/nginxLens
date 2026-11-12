@@ -1,4 +1,18 @@
 export default {
+  site: {
+    title: 'Sites',
+    description: 'Manage site names. Log sources will be configured with collection.',
+    add: 'Add site',
+    edit: 'Edit',
+    editTitle: 'Edit site',
+    name: 'Site name',
+    namePlaceholder: 'For example: My blog',
+    searchPlaceholder: 'Search site names',
+    nameRequired: 'Enter a site name',
+    actions: 'Actions',
+    loadError: 'Unable to load sites. Please try again.',
+    retry: 'Retry'
+  },
   common: {
     inputText: 'Please input',
     selectText: 'Please select',
@@ -118,8 +132,14 @@ export default {
     small: 'Small'
   },
   login: {
-    welcome: 'Welcome to the system',
-    message: 'Backstage management system',
+    productName: 'NginxLens',
+    productLabel: 'SELF-HOSTED ACCESS ANALYTICS',
+    headlineFirst: 'See every visit.',
+    headlineSecond: 'Understand every change.',
+    intro: 'Bring your logs together for a clear view of traffic, sites and collection.',
+    welcomeBack: 'Welcome back',
+    welcome: 'Welcome to NginxLens',
+    message: 'Self-hosted Nginx access analytics',
     tenantname: 'TenantName',
     username: 'Username',
     password: 'Password',
