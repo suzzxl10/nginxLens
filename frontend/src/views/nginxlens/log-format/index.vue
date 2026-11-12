@@ -138,9 +138,10 @@ const openEdit = (item: api.LogFormat) => {
   visible.value = true
 }
 const save = async () => {
-  if (saving.value || !formRef.value || !(await formRef.value.validate().catch(() => false))) return
+  if (saving.value || !formRef.value) return
   saving.value = true
   try {
+    if (!(await formRef.value.validate().catch(() => false))) return
     if (editId.value) await api.updateLogFormat(editId.value, { ...form })
     else await api.createLogFormat({ ...form })
     message.success(t(editId.value ? 'common.updateSuccess' : 'common.createSuccess'))

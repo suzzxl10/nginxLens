@@ -63,7 +63,14 @@
         @pagination="loadSites"
       />
     </ContentWrap>
-    <Dialog v-model="dialogVisible" :title="t(editId ? 'site.editTitle' : 'site.add')" width="480">
+    <Dialog
+      v-model="dialogVisible"
+      :title="t(editId ? 'site.editTitle' : 'site.add')"
+      width="480"
+      :close-on-click-modal="false"
+      :close-on-press-escape="!saving"
+      :show-close="!saving"
+    >
       <el-form
         ref="formRef"
         :model="form"
@@ -149,10 +156,10 @@ const openEdit = (site: SiteApi.SiteVO) => {
 }
 const save = async () => {
   if (saving.value || !formRef.value) return
-  const valid = await formRef.value.validate().catch(() => false)
-  if (!valid) return
   saving.value = true
   try {
+    const valid = await formRef.value.validate().catch(() => false)
+    if (!valid) return
     if (editId.value) await SiteApi.updateSite(editId.value, form.name.trim())
     else await SiteApi.createSite(form.name.trim())
     message.success(t(editId.value ? 'common.updateSuccess' : 'common.createSuccess'))
