@@ -5,7 +5,7 @@
     :description="t('analytics.visitors.description')"
   >
     <template #filters
-      ><el-select v-model="period" class="period"
+      ><el-select v-model="period" class="period" disabled
         ><el-option :label="t('analytics.period.today')" value="today" /><el-option
           :label="t('analytics.period.week')"
           value="week" /><el-option :label="t('analytics.period.month')" value="month" /></el-select

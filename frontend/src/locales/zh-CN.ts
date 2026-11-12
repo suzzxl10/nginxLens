@@ -45,7 +45,7 @@ export default {
       title: '流量日报',
       description: '按完整自然日回顾流量表现与变化。',
       selectDate: '选择日期',
-      pendingHint: '日报接口尚未实现；日期筛选和正式页面结构已按 UX 落地。',
+      pendingHint: '日报功能尚未开放，日期筛选暂不可用。',
       traffic: '近期每日流量',
       trafficHint: '按所选统计时区划分自然日',
       summary: '当日摘要',

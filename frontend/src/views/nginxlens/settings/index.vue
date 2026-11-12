@@ -33,9 +33,8 @@
           ><div
             ><strong>{{ t('analytics.settings.timezone') }}</strong
             ><p>{{ t('analytics.settings.timezoneHint') }}</p></div
-          ><el-select model-value="Asia/Shanghai" disabled
-            ><el-option label="Asia/Shanghai" value="Asia/Shanghai" /></el-select
-        ></div>
+          ><el-select :placeholder="t('analytics.waitingApi')" disabled
+        /></div>
       </article>
       <article class="settings-card">
         <header

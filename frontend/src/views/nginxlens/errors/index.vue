@@ -18,6 +18,12 @@
         :placeholder="t('analytics.selectSite')"
       />
       <el-segmented v-model="period" :options="periodOptions" />
+      <span v-if="siteError" role="alert"
+        >{{ t('analytics.siteLoadError') }}
+        <el-button link type="primary" @click="loadSites('')">{{
+          t('analytics.retry')
+        }}</el-button></span
+      >
     </template>
     <div v-loading="loading">
       <div v-if="error" class="error-state" role="alert"
@@ -50,18 +56,17 @@ import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
 import AnalyticsPanel from '../analytics/components/AnalyticsPanel.vue'
 import AnalyticsSiteFilter from '../analytics/components/AnalyticsSiteFilter.vue'
 import { useAnalyticsOverview } from '../analytics/useAnalyticsOverview'
+import { formatCount as number } from '../analytics/formatCount'
 
 defineOptions({ name: 'NginxLensErrors' })
 const { t } = useI18n()
-const { sites, siteId, period, data, loading, siteLoading, error, load, loadSites } =
+const { sites, siteId, period, data, loading, siteLoading, error, siteError, load, loadSites } =
   useAnalyticsOverview()
 const periodOptions = computed(() => [
   { label: t('analytics.period.today'), value: 'today' },
   { label: t('analytics.period.week'), value: 'week' },
   { label: t('analytics.period.month'), value: 'month' }
 ])
-const number = (value?: number | string) =>
-  value === undefined ? '—' : Number(value).toLocaleString()
 const metrics = computed(() => [
   {
     label: '4xx',

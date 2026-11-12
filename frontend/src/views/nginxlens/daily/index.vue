@@ -6,13 +6,15 @@
   >
     <template #filters>
       <AnalyticsSiteFilter
+        disabled
         v-model="siteId"
-        :sites="sites"
-        :loading="loading"
-        :load="load"
+        :sites="[]"
+        :loading="false"
+        :load="() => {}"
         :placeholder="t('analytics.selectSite')"
       />
       <el-date-picker
+        disabled
         v-model="date"
         type="date"
         :placeholder="t('analytics.daily.selectDate')"
@@ -45,11 +47,10 @@ import AnalyticsMetricGrid from '../analytics/components/AnalyticsMetricGrid.vue
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
 import AnalyticsPanel from '../analytics/components/AnalyticsPanel.vue'
 import AnalyticsSiteFilter from '../analytics/components/AnalyticsSiteFilter.vue'
-import { useSiteOptions } from '../analytics/useSiteOptions'
 
 defineOptions({ name: 'NginxLensDaily' })
 const { t } = useI18n()
-const { sites, siteId, loading, load } = useSiteOptions()
+const siteId = ref('')
 const date = ref(new Date())
 const metrics = computed(() => [
   { label: t('analytics.metrics.pv'), value: '—', hint: t('analytics.waitingApi') },

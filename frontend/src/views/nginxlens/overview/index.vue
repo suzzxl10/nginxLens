@@ -17,7 +17,12 @@
         :placeholder="t('analytics.selectSite')"
       />
       <el-segmented v-model="period" :options="periodOptions" />
-      <span v-if="siteError" class="filter-error">{{ t('analytics.siteLoadError') }}</span>
+      <span v-if="siteError" class="filter-error" role="alert"
+        >{{ t('analytics.siteLoadError') }}
+        <el-button link type="primary" @click="loadSites('')">{{
+          t('analytics.retry')
+        }}</el-button></span
+      >
     </template>
 
     <div v-loading="loading">
@@ -25,11 +30,11 @@
         <strong>{{ t('analytics.loadError') }}</strong
         ><el-button link type="primary" @click="load">{{ t('analytics.retry') }}</el-button>
       </div>
-      <div v-else-if="!siteId" class="load-state">
+      <div v-else-if="!siteId && sitesLoaded && !siteError" class="load-state">
         <strong>{{ t('analytics.noSite') }}</strong
         ><p>{{ t('analytics.noSiteHint') }}</p>
       </div>
-      <template v-else>
+      <template v-else-if="siteId">
         <AnalyticsMetricGrid :items="metrics" />
         <div class="overview-grid">
           <AnalyticsPanel
@@ -58,18 +63,28 @@ import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
 import AnalyticsPanel from '../analytics/components/AnalyticsPanel.vue'
 import AnalyticsSiteFilter from '../analytics/components/AnalyticsSiteFilter.vue'
 import { useAnalyticsOverview } from '../analytics/useAnalyticsOverview'
+import { formatCount as number } from '../analytics/formatCount'
 
 defineOptions({ name: 'NginxLensOverview' })
 const { t } = useI18n()
-const { sites, siteId, period, data, loading, siteLoading, error, siteError, load, loadSites } =
-  useAnalyticsOverview()
+const {
+  sites,
+  siteId,
+  period,
+  data,
+  loading,
+  siteLoading,
+  sitesLoaded,
+  error,
+  siteError,
+  load,
+  loadSites
+} = useAnalyticsOverview()
 const periodOptions = computed(() => [
   { label: t('analytics.period.today'), value: 'today' },
   { label: t('analytics.period.week'), value: 'week' },
   { label: t('analytics.period.month'), value: 'month' }
 ])
-const number = (value?: number | string) =>
-  value === undefined ? '—' : Number(value).toLocaleString()
 const metrics = computed(() => [
   {
     label: t('analytics.metrics.pv'),

@@ -45,7 +45,7 @@ export default {
       title: 'Daily report',
       description: 'Review traffic by complete calendar day.',
       selectDate: 'Select date',
-      pendingHint: 'The daily API is not implemented; the production page and filters are ready.',
+      pendingHint: 'Daily reports are not available yet; date filters are disabled.',
       traffic: 'Daily traffic',
       trafficHint: 'Calendar days follow the selected timezone',
       summary: 'Daily summary',

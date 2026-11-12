@@ -21,18 +21,27 @@ export const useAnalyticsOverview = () => {
   const error = ref(false)
   const siteError = ref(false)
   let requestVersion = 0
+  let siteRequestVersion = 0
+  const sitesLoaded = ref(false)
 
   const loadSites = async (name = '') => {
+    const version = ++siteRequestVersion
     siteLoading.value = true
     siteError.value = false
     try {
       const result = await SiteApi.getSitePage({ pageNo: 1, pageSize: 50, name: name.trim() })
-      sites.value = result.list
+      if (version !== siteRequestVersion) return
+      const selected = sites.value.find((site) => site.id === siteId.value)
+      sites.value =
+        selected && !result.list.some((site) => site.id === selected.id)
+          ? [selected, ...result.list]
+          : result.list
+      sitesLoaded.value = true
       if (!siteId.value && result.list.length) siteId.value = result.list[0]!.id
     } catch {
-      siteError.value = true
+      if (version === siteRequestVersion) siteError.value = true
     } finally {
-      siteLoading.value = false
+      if (version === siteRequestVersion) siteLoading.value = false
     }
   }
 
@@ -40,7 +49,10 @@ export const useAnalyticsOverview = () => {
     const version = ++requestVersion
     data.value = undefined
     error.value = false
-    if (!siteId.value) return
+    if (!siteId.value) {
+      loading.value = false
+      return
+    }
     loading.value = true
     try {
       const result = await AnalyticsApi.getOverview({
@@ -60,5 +72,17 @@ export const useAnalyticsOverview = () => {
   watch([siteId, period], load)
   onMounted(loadSites)
 
-  return { sites, siteId, period, data, loading, siteLoading, error, siteError, load, loadSites }
+  return {
+    sites,
+    siteId,
+    period,
+    data,
+    loading,
+    siteLoading,
+    sitesLoaded,
+    error,
+    siteError,
+    load,
+    loadSites
+  }
 }

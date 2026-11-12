@@ -6,6 +6,7 @@
     :remote-method="load"
     :loading="loading"
     :placeholder="placeholder"
+    :disabled="disabled"
     class="site-filter"
     @update:model-value="$emit('update:modelValue', $event)"
     @visible-change="(visible) => visible && load('')"
@@ -23,6 +24,7 @@ defineProps<{
   loading: boolean
   load: (name: string) => void
   placeholder: string
+  disabled?: boolean
 }>()
 defineEmits<{ (event: 'update:modelValue', value: string): void }>()
 </script>
