@@ -13,3 +13,6 @@ WHERE @nl_source_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM system_menu WHERE 
 INSERT INTO system_menu (name, permission, type, sort, parent_id, path, status, visible, keep_alive, always_show)
 SELECT '日志来源修改', 'nginxlens:source:update', 3, 3, @nl_source_id, '', 0, b'1', b'1', b'1'
 WHERE @nl_source_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM system_menu WHERE parent_id = @nl_source_id AND permission = 'nginxlens:source:update' AND deleted = b'0');
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, status, visible, keep_alive, always_show)
+SELECT '日志来源删除', 'nginxlens:source:delete', 3, 4, @nl_source_id, '', 0, b'1', b'1', b'1'
+WHERE @nl_source_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM system_menu WHERE parent_id = @nl_source_id AND permission = 'nginxlens:source:delete' AND deleted = b'0');

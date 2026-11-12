@@ -43,6 +43,13 @@ public class LogSourceController {
         return success(true);
     }
 
+    @DeleteMapping("/delete")
+    @PreAuthorize("@ss.hasPermission('nginxlens:source:delete')")
+    public CommonResult<Boolean> delete(@RequestParam Long id, @RequestParam Integer configVersion) {
+        service.deleteSource(id, configVersion);
+        return success(true);
+    }
+
     @GetMapping("/page")
     @PreAuthorize("@ss.hasPermission('nginxlens:source:query')")
     public CommonResult<PageResult<LogSourceRespVO>> page(@Valid LogSourcePageReqVO request) {

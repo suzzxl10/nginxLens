@@ -72,6 +72,17 @@ public class LogSourceServiceImpl implements LogSourceService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteSource(Long id, Integer configVersion) {
+        if (id == null) throw exception(SOURCE_NOT_FOUND);
+        if (configVersion == null || configVersion < 1) throw exception(SOURCE_VERSION_CONFLICT);
+        int deleted = mapper.deleteByIdAndVersion(id, configVersion);
+        if (deleted > 0) return;
+        if (mapper.selectById(id) == null) throw exception(SOURCE_NOT_FOUND);
+        throw exception(SOURCE_VERSION_CONFLICT);
+    }
+
+    @Override
     public LogSourceDO getSource(Long id) {
         if (id == null) throw exception(SOURCE_NOT_FOUND);
         LogSourceDO source = mapper.selectById(id);

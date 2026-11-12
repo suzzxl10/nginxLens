@@ -91,7 +91,7 @@
           :formatter="dateFormatter"
           min-width="180"
         />
-        <el-table-column :label="t('source.actions')" width="100">
+        <el-table-column :label="t('source.actions')" width="140">
           <template #default="{ row }">
             <el-button
               link
@@ -100,6 +100,14 @@
               @click="openEdit(row as SourceApi.LogSourceVO)"
             >
               {{ t('source.edit') }}
+            </el-button>
+            <el-button
+              link
+              type="danger"
+              v-hasPermi="['nginxlens:source:delete']"
+              @click="remove(row as SourceApi.LogSourceVO)"
+            >
+              {{ t('source.delete') }}
             </el-button>
           </template>
         </el-table-column>
@@ -429,6 +437,17 @@ const save = async () => {
   } finally {
     saving.value = false
   }
+}
+const remove = async (row: SourceApi.LogSourceVO) => {
+  try {
+    await message.confirm(t('source.deleteConfirm', { path: row.path }))
+  } catch {
+    return
+  }
+  await SourceApi.deleteSource(row.id, row.configVersion)
+  message.success(t('common.delSuccess'))
+  if (sources.value.length === 1 && query.pageNo > 1) query.pageNo--
+  await loadSources()
 }
 const routeSiteId = () => {
   const id = route.query.siteId

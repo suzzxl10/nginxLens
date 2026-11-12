@@ -13,6 +13,8 @@ export default {
     description: '登记站点在服务器上的日志文件；保存后不会自动开始采集。',
     add: '添加日志来源',
     edit: '编辑',
+    delete: '删除',
+    deleteConfirm: '确定删除日志来源“{path}”吗？删除后 Agent 下次同步将停止采集该来源。',
     editTitle: '编辑日志来源',
     site: '站点',
     server: '服务器',

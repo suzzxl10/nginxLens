@@ -8,6 +8,7 @@ import com.suzzxl.nginxlens.collection.dal.dataobject.LogSourceDO;
 public interface LogSourceService {
     Long createSource(LogSourceSaveReqVO request);
     void updateSource(LogSourceSaveReqVO request);
+    void deleteSource(Long id, Integer configVersion);
     LogSourceDO getSource(Long id);
     PageResult<LogSourceDO> getSourcePage(LogSourcePageReqVO request);
 }

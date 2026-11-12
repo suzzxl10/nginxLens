@@ -14,6 +14,9 @@ export default {
     description: 'Register site log files on servers. Saving does not start collection.',
     add: 'Add log source',
     edit: 'Edit',
+    delete: 'Delete',
+    deleteConfirm:
+      'Delete log source “{path}”? The Agent will stop collecting it after the next sync.',
     editTitle: 'Edit log source',
     site: 'Site',
     server: 'Server',
