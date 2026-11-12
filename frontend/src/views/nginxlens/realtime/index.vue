@@ -8,14 +8,6 @@
       ><el-tag effect="plain">{{ t('analytics.realtime.notRefreshing') }}</el-tag
       ><el-button disabled>{{ t('analytics.realtime.pause') }}</el-button></template
     >
-    <template #filters
-      ><AnalyticsSiteFilter
-        v-model="siteId"
-        :sites="sites"
-        :loading="loading"
-        :load="load"
-        :placeholder="t('analytics.selectSite')"
-    /></template>
     <template #notice
       ><strong>{{ t('analytics.capabilityPending') }}</strong
       >　{{ t('analytics.realtime.pendingHint') }}</template
@@ -41,11 +33,8 @@
 import AnalyticsMetricGrid from '../analytics/components/AnalyticsMetricGrid.vue'
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
 import AnalyticsPanel from '../analytics/components/AnalyticsPanel.vue'
-import AnalyticsSiteFilter from '../analytics/components/AnalyticsSiteFilter.vue'
-import { useSiteOptions } from '../analytics/useSiteOptions'
 defineOptions({ name: 'NginxLensRealtime' })
 const { t } = useI18n()
-const { sites, siteId, loading, load } = useSiteOptions()
 const metrics = computed(() => [
   { label: t('analytics.realtime.requests5m'), value: '—', hint: t('analytics.waitingApi') },
   { label: t('analytics.realtime.pv5m'), value: '—', hint: t('analytics.waitingApi') },

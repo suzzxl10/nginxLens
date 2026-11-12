@@ -4,11 +4,6 @@
     :title="t('analytics.overview.title')"
     :description="t('analytics.overview.description')"
   >
-    <template #actions>
-      <el-button :loading="loading" @click="load"
-        ><Icon icon="ep:refresh" class="mr-5px" />{{ t('analytics.refresh') }}</el-button
-      >
-    </template>
     <template #notice>
       <strong>{{ t('analytics.ruleV1') }}</strong
       >　{{ t('analytics.ruleV1Hint') }}
@@ -38,16 +33,18 @@
         <AnalyticsMetricGrid :items="metrics" />
         <div class="overview-grid">
           <AnalyticsPanel
+            open
             :title="t('analytics.overview.trend')"
             :description="t('analytics.overview.trendHint')"
             :empty-description="t('analytics.overview.trendPending')"
+            :status="updatedAt"
           />
           <AnalyticsPanel
-            :title="t('analytics.overview.status')"
-            :description="t('analytics.overview.statusHint')"
-            visual="bars"
-            :empty-description="statusDescription"
-            :status="updatedAt"
+            open
+            :title="t('analytics.overview.paths')"
+            :description="t('analytics.overview.pathsHint')"
+            visual="list"
+            :empty-description="t('analytics.overview.pathsPending')"
           />
         </div>
       </template>
@@ -80,19 +77,19 @@ const metrics = computed(() => [
     hint: t('analytics.metrics.pvHint')
   },
   {
+    label: t('analytics.metrics.uv'),
+    value: '—',
+    hint: t('analytics.metrics.uvPending')
+  },
+  {
+    label: t('analytics.metrics.uniqueIp'),
+    value: '—',
+    hint: t('analytics.metrics.uniqueIpPending')
+  },
+  {
     label: t('analytics.metrics.requests'),
     value: number(data.value?.requestCount),
     hint: t('analytics.metrics.requestsHint')
-  },
-  {
-    label: t('analytics.metrics.clientErrors'),
-    value: number(data.value?.status4xxCount),
-    hint: '4xx'
-  },
-  {
-    label: t('analytics.metrics.serverErrors'),
-    value: number(data.value?.status5xxCount),
-    hint: '5xx'
   }
 ])
 const updatedAt = computed(() =>
@@ -102,22 +99,12 @@ const updatedAt = computed(() =>
       )
     : t('analytics.waitingData')
 )
-const statusDescription = computed(() =>
-  data.value
-    ? t('analytics.overview.statusSummary', {
-        success: number(data.value.status2xxCount),
-        redirect: number(data.value.status3xxCount),
-        other: number(data.value.otherStatusCount)
-      })
-    : t('analytics.overview.noSummary')
-)
 </script>
 
 <style scoped lang="scss">
 .overview-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);
-  gap: 16px;
+  grid-template-columns: 1fr;
 }
 .load-state {
   display: grid;

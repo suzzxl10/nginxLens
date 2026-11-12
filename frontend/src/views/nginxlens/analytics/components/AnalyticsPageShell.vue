@@ -6,10 +6,11 @@
         <h1 :id="titleId">{{ title }}</h1>
         <p>{{ description }}</p>
       </div>
-      <div v-if="$slots.actions" class="analytics-page__actions"><slot name="actions"></slot></div>
+      <div v-if="$slots.actions || $slots.filters" class="analytics-page__actions">
+        <slot name="filters"></slot><slot name="actions"></slot>
+      </div>
     </header>
     <div v-if="$slots.notice" class="analytics-page__notice"><slot name="notice"></slot></div>
-    <div v-if="$slots.filters" class="analytics-page__filters"><slot name="filters"></slot></div>
     <slot></slot>
     <p class="analytics-page__privacy">{{ privacyText }}</p>
   </section>
@@ -36,8 +37,11 @@ const privacyText = computed(() => props.privacy ?? t('analytics.privacy'))
 <style scoped lang="scss">
 .analytics-page {
   max-width: 1600px;
+  min-height: calc(100vh - 150px);
+  padding: 8px 0 32px;
   margin: 0 auto;
   color: var(--workspace-ink);
+  background: var(--workspace-surface);
 }
 .analytics-page__heading {
   display: flex;
@@ -47,10 +51,7 @@ const privacyText = computed(() => props.privacy ?? t('analytics.privacy'))
   margin: 12px 0 28px;
 }
 .analytics-page__eyebrow {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 2.4px;
-  color: var(--workspace-accent);
+  display: none;
 }
 h1 {
   margin: 8px 0 6px;
@@ -66,8 +67,7 @@ h1 {
   line-height: 1.7;
   color: var(--workspace-muted);
 }
-.analytics-page__actions,
-.analytics-page__filters {
+.analytics-page__actions {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -82,14 +82,6 @@ h1 {
   border: 1px solid var(--workspace-accent-border);
   border-radius: 10px;
 }
-.analytics-page__filters {
-  padding: 16px 18px;
-  margin-bottom: 16px;
-  background: var(--workspace-surface);
-  border: 1px solid var(--workspace-line);
-  border-radius: 12px;
-  box-shadow: var(--workspace-shadow);
-}
 .analytics-page__privacy {
   margin-top: 20px;
 }
@@ -98,8 +90,7 @@ h1 {
     align-items: flex-start;
     flex-direction: column;
   }
-  .analytics-page__actions,
-  .analytics-page__filters {
+  .analytics-page__actions {
     width: 100%;
   }
 }

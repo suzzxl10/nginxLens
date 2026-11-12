@@ -9,6 +9,7 @@ export default {
     noSite: '还没有可分析的站点',
     noSiteHint: '请先创建站点并关联日志来源。',
     waitingData: '等待数据',
+    noData: '暂无数据',
     waitingApi: '接口待接入',
     capabilityPending: '页面已就绪，数据能力待接入',
     ruleV1: '统计规则 v1',
@@ -19,6 +20,10 @@ export default {
       pvHint: 'GET / HEAD 请求',
       requests: '请求总数',
       requestsHint: '成功解析的日志行',
+      uv: '独立访客 UV',
+      uvPending: '去重口径待实现',
+      uniqueIp: '独立 IP',
+      uniqueIpPending: '跨节点去重待实现',
       clientErrors: '客户端错误',
       serverErrors: '服务端错误'
     },
@@ -31,7 +36,10 @@ export default {
       status: '状态码结构',
       statusHint: '理解请求结果的组成',
       statusSummary: '2xx {success}，3xx {redirect}，其他状态 {other}。',
-      noSummary: '收到汇总批次后展示状态码组成。'
+      noSummary: '收到汇总批次后展示状态码组成。',
+      paths: '热门访问路径',
+      pathsHint: '按浏览量排序',
+      pathsPending: '路径维度汇总接口接入后在这里展示。'
     },
     daily: {
       title: '流量日报',
@@ -89,7 +97,7 @@ export default {
       pathsPending: '路径维度汇总接入后展示，当前不会保存逐条请求。'
     },
     request: {
-      title: '请求明细',
+      title: '日志明细',
       description: '在显式开启明细策略后筛选和查看请求。',
       export: '导出明细',
       disabled: '请求明细存储当前关闭',
@@ -121,6 +129,12 @@ export default {
       detailRetentionHint: '关闭后已有明细不会立即删除',
       fields:
         '允许字段：请求时间、方法、路径、状态码和客户端 IP；不采集请求体、Cookie 或 Authorization。'
+    },
+    collection: {
+      tabs: '站点与采集页面',
+      sites: '站点',
+      sources: '日志来源',
+      formats: '日志格式'
     }
   },
   logFormat: {

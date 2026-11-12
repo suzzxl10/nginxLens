@@ -456,10 +456,13 @@ const routeSiteId = () => {
     : undefined
 }
 watch(
-  () => [route.path, route.query.siteId],
+  () => [route.path, route.query.tab, route.query.siteId],
   async () => {
     const siteId = routeSiteId()
-    if (route.path !== '/nginxlens/source' || !siteId) return
+    const active =
+      route.path === '/nginxlens/source' ||
+      (route.path === '/nginxlens/collection' && route.query.tab === 'sources')
+    if (!active || !siteId) return
     const version = ++routeSiteVersion
     filterSiteVersion++
     filterSiteLoading.value = true

@@ -9,6 +9,7 @@ export default {
     noSite: 'No site is ready for analysis',
     noSiteHint: 'Create a site and connect a log source first.',
     waitingData: 'Waiting for data',
+    noData: 'No data',
     waitingApi: 'API pending',
     capabilityPending: 'Page ready; data capability pending',
     ruleV1: 'Rule version 1',
@@ -19,6 +20,10 @@ export default {
       pvHint: 'GET / HEAD requests',
       requests: 'Total requests',
       requestsHint: 'Successfully parsed log rows',
+      uv: 'Unique visitors',
+      uvPending: 'Deduplication pending',
+      uniqueIp: 'Unique IPs',
+      uniqueIpPending: 'Cross-node deduplication pending',
       clientErrors: 'Client errors',
       serverErrors: 'Server errors'
     },
@@ -31,7 +36,10 @@ export default {
       status: 'Status composition',
       statusHint: 'Understand request outcomes',
       statusSummary: '2xx {success}, 3xx {redirect}, other {other}.',
-      noSummary: 'Status composition appears after aggregate batches arrive.'
+      noSummary: 'Status composition appears after aggregate batches arrive.',
+      paths: 'Popular paths',
+      pathsHint: 'Ranked by page views',
+      pathsPending: 'Path aggregates will appear here when available.'
     },
     daily: {
       title: 'Daily report',
@@ -92,7 +100,7 @@ export default {
       pathsPending: 'Path aggregates will appear without storing individual requests.'
     },
     request: {
-      title: 'Request records',
+      title: 'Log details',
       description: 'Filter requests after explicitly enabling the detail policy.',
       export: 'Export',
       disabled: 'Request storage is off',
@@ -124,6 +132,12 @@ export default {
       detailRetentionHint: 'Turning storage off does not immediately delete history',
       fields:
         'Allowed fields: time, method, path, status, and client IP. Bodies, Cookie, and Authorization are excluded.'
+    },
+    collection: {
+      tabs: 'Sites and collection',
+      sites: 'Sites',
+      sources: 'Log sources',
+      formats: 'Log formats'
     }
   },
   logFormat: {

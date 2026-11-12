@@ -1,16 +1,16 @@
 <template>
-  <article class="analytics-panel">
+  <article class="analytics-panel" :class="{ 'is-open': open }">
     <header
       ><div
         ><h2>{{ title }}</h2
         ><p>{{ description }}</p></div
-      ><span>{{ status }}</span></header
+      ><span>{{ statusText }}</span></header
     >
     <div class="analytics-panel__visual" :class="`is-${visual}`" aria-hidden="true">
       <i v-for="index in visual === 'bars' ? 8 : 4" :key="index"></i>
     </div>
     <div class="analytics-panel__empty"
-      ><strong>{{ emptyTitle }}</strong
+      ><strong>{{ emptyTitleText }}</strong
       ><p>{{ emptyDescription }}</p
       ><slot></slot
     ></div>
@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-withDefaults(
+const props = withDefaults(
   defineProps<{
     title: string
     description: string
@@ -26,9 +26,13 @@ withDefaults(
     emptyTitle?: string
     emptyDescription: string
     visual?: 'chart' | 'bars' | 'list'
+    open?: boolean
   }>(),
-  { status: '等待数据', emptyTitle: '暂无数据', visual: 'chart' }
+  { status: undefined, emptyTitle: undefined, visual: 'chart', open: false }
 )
+const { t } = useI18n()
+const statusText = computed(() => props.status ?? t('analytics.waitingData'))
+const emptyTitleText = computed(() => props.emptyTitle ?? t('analytics.noData'))
 </script>
 
 <style scoped lang="scss">
@@ -39,6 +43,14 @@ withDefaults(
   border: 1px solid var(--workspace-line);
   border-radius: 12px;
   box-shadow: var(--workspace-shadow);
+}
+.analytics-panel.is-open {
+  padding: 28px 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--workspace-line);
+  border-radius: 0;
+  box-shadow: none;
 }
 header {
   display: flex;

@@ -133,7 +133,7 @@ const search = () => {
   void loadSites()
 }
 const viewSources = (site: SiteApi.SiteVO) => {
-  void router.push({ path: '/nginxlens/source', query: { siteId: site.id } })
+  void router.push({ path: '/nginxlens/collection', query: { tab: 'sources', siteId: site.id } })
 }
 const openCreate = () => {
   editId.value = undefined

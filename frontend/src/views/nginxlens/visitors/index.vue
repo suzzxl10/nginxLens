@@ -5,12 +5,7 @@
     :description="t('analytics.visitors.description')"
   >
     <template #filters
-      ><AnalyticsSiteFilter
-        v-model="siteId"
-        :sites="sites"
-        :loading="loading"
-        :load="load"
-        :placeholder="t('analytics.selectSite')" /><el-select v-model="period" class="period"
+      ><el-select v-model="period" class="period"
         ><el-option :label="t('analytics.period.today')" value="today" /><el-option
           :label="t('analytics.period.week')"
           value="week" /><el-option :label="t('analytics.period.month')" value="month" /></el-select
@@ -45,11 +40,8 @@
 <script setup lang="ts">
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
 import AnalyticsPanel from '../analytics/components/AnalyticsPanel.vue'
-import AnalyticsSiteFilter from '../analytics/components/AnalyticsSiteFilter.vue'
-import { useSiteOptions } from '../analytics/useSiteOptions'
 defineOptions({ name: 'NginxLensVisitors' })
 const { t } = useI18n()
-const { sites, siteId, loading, load } = useSiteOptions()
 const period = ref('today')
 </script>
 
