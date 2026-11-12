@@ -35,7 +35,7 @@
           :formatter="dateFormatter"
           min-width="180"
         />
-        <el-table-column :label="t('site.actions')" width="100">
+        <el-table-column :label="t('site.actions')" width="200">
           <template #default="{ row }">
             <el-button
               link
@@ -44,6 +44,14 @@
               @click="openEdit(row as SiteApi.SiteVO)"
             >
               {{ t('site.edit') }}
+            </el-button>
+            <el-button
+              link
+              type="primary"
+              v-hasPermi="['nginxlens:source:query']"
+              @click="viewSources(row as SiteApi.SiteVO)"
+            >
+              {{ t('site.viewSources') }}
             </el-button>
           </template>
         </el-table-column>
@@ -83,12 +91,14 @@
 </template>
 <script setup lang="ts">
 import type { FormInstance } from 'element-plus'
+import { useRouter } from 'vue-router'
 import { dateFormatter } from '@/utils/formatTime'
 import * as SiteApi from '@/api/nginxlens/site'
 
 defineOptions({ name: 'NginxLensSite' })
 const { t } = useI18n()
 const message = useMessage()
+const router = useRouter()
 const loading = ref(false)
 const loadError = ref(false)
 const sites = ref<SiteApi.SiteVO[]>([])
@@ -121,6 +131,9 @@ const loadSites = async () => {
 const search = () => {
   query.pageNo = 1
   void loadSites()
+}
+const viewSources = (site: SiteApi.SiteVO) => {
+  void router.push({ path: '/nginxlens/source', query: { siteId: site.id } })
 }
 const openCreate = () => {
   editId.value = undefined

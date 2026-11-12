@@ -89,6 +89,7 @@ export default {
     name: 'Site name',
     namePlaceholder: 'For example: My blog',
     searchPlaceholder: 'Search site names',
+    viewSources: 'View sources',
     nameRequired: 'Enter a site name',
     actions: 'Actions',
     loadError: 'Unable to load sites. Please try again.',

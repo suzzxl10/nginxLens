@@ -198,6 +198,7 @@
 </template>
 <script setup lang="ts">
 import type { FormInstance } from 'element-plus'
+import { useRoute, useRouter } from 'vue-router'
 import { dateFormatter } from '@/utils/formatTime'
 import * as SourceApi from '@/api/nginxlens/source'
 import * as SiteApi from '@/api/nginxlens/site'
@@ -206,6 +207,8 @@ import * as ServerApi from '@/api/nginxlens/server'
 defineOptions({ name: 'NginxLensSource' })
 const { t } = useI18n()
 const message = useMessage()
+const route = useRoute()
+const router = useRouter()
 const loading = ref(false)
 const loadError = ref(false)
 const sources = ref<SourceApi.LogSourceVO[]>([])
@@ -221,6 +224,7 @@ const filterSiteError = ref(false)
 const filterServerError = ref(false)
 let filterSiteVersion = 0
 let filterServerVersion = 0
+let routeSiteVersion = 0
 const dialogVisible = ref(false)
 const saving = ref(false)
 const formats = ref<SourceApi.LogFormat[]>([])
@@ -282,6 +286,13 @@ const loadSources = async () => {
   }
 }
 const searchSources = () => {
+  routeSiteVersion++
+  filterSiteLoading.value = false
+  if (route.query.siteId !== undefined) {
+    const nextQuery = { ...route.query }
+    delete nextQuery.siteId
+    void router.replace({ query: nextQuery })
+  }
   appliedFilters.siteId = filters.siteId || undefined
   appliedFilters.serverId = filters.serverId || undefined
   query.pageNo = 1
@@ -293,12 +304,19 @@ const resetFilters = () => {
   searchSources()
 }
 const loadFilterSites = async (name: string) => {
+  routeSiteVersion++
   const version = ++filterSiteVersion
   filterSiteLoading.value = true
   filterSiteError.value = false
   try {
     const result = await SiteApi.getSitePage({ pageNo: 1, pageSize: 50, name: name.trim() })
-    if (version === filterSiteVersion) filterSites.value = result.list
+    if (version === filterSiteVersion) {
+      const selected = filterSites.value.find((item) => item.id === filters.siteId)
+      filterSites.value =
+        selected && !result.list.some((item) => item.id === selected.id)
+          ? [selected, ...result.list]
+          : result.list
+    }
   } catch {
     if (version === filterSiteVersion) filterSiteError.value = true
   } finally {
@@ -401,8 +419,40 @@ const save = async () => {
     saving.value = false
   }
 }
+const routeSiteId = () => {
+  const id = route.query.siteId
+  return typeof id === 'string' && /^[1-9]\d{0,18}$/.test(id) && BigInt(id) <= 9223372036854775807n
+    ? id
+    : undefined
+}
+watch(
+  () => [route.path, route.query.siteId],
+  async () => {
+    const siteId = routeSiteId()
+    if (route.path !== '/nginxlens/source' || !siteId) return
+    const version = ++routeSiteVersion
+    filterSiteVersion++
+    filterSiteLoading.value = true
+    filterSiteError.value = false
+    filters.siteId = siteId
+    filters.serverId = undefined
+    appliedFilters.siteId = siteId
+    appliedFilters.serverId = undefined
+    query.pageNo = 1
+    void loadSources()
+    try {
+      const site = await SiteApi.getSite(siteId)
+      if (version === routeSiteVersion) filterSites.value = [site]
+    } catch {
+      if (version === routeSiteVersion) filterSiteError.value = true
+    } finally {
+      if (version === routeSiteVersion) filterSiteLoading.value = false
+    }
+  },
+  { immediate: true }
+)
 onMounted(() => {
-  loadSources()
+  if (!routeSiteId()) loadSources()
   loadFormats()
 })
 onActivated(loadFormats)

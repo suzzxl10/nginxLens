@@ -85,6 +85,7 @@ export default {
     name: '站点名称',
     namePlaceholder: '例如：我的博客',
     searchPlaceholder: '搜索站点名称',
+    viewSources: '查看来源',
     nameRequired: '请输入站点名称',
     actions: '操作',
     loadError: '站点列表加载失败，请重试。',
