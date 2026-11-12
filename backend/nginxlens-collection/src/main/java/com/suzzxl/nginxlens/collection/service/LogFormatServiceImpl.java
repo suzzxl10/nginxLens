@@ -16,6 +16,8 @@ import static com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.ex
 
 @Service
 public class LogFormatServiceImpl implements LogFormatService {
+    static final String COMBINED_CONTENT = "$remote_addr - $remote_user [$time_local] \"$request\" "
+            + "$status $body_bytes_sent \"$http_referer\" \"$http_user_agent\"";
     private static final ErrorCode NOT_FOUND = new ErrorCode(1010003001, "日志格式不存在");
     private static final ErrorCode IN_USE = new ErrorCode(1010003002, "日志格式已被来源使用，不能修改或删除");
     private final LogFormatMapper mapper;
@@ -28,8 +30,7 @@ public class LogFormatServiceImpl implements LogFormatService {
         LogFormatRespVO builtIn = new LogFormatRespVO();
         builtIn.setId("nginx_combined");
         builtIn.setName("Nginx combined");
-        builtIn.setContent("$remote_addr - $remote_user [$time_local] \"$request\" "
-                + "$status $body_bytes_sent \"$http_referer\" \"$http_user_agent\"");
+        builtIn.setContent(COMBINED_CONTENT);
         result.add(builtIn);
         for (LogFormatDO format : mapper.selectList()) {
             LogFormatRespVO item = new LogFormatRespVO();

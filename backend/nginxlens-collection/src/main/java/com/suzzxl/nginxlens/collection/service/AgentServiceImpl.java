@@ -96,7 +96,7 @@ public class AgentServiceImpl implements AgentService {
         return mapper.heartbeat(serverId, hashCredential(credential), LocalDateTime.now(ZoneOffset.UTC)) == 1;
     }
 
-    private static String hashCredential(String credential) {
+    static String hashCredential(String credential) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(credential.getBytes(StandardCharsets.US_ASCII)));
