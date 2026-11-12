@@ -1,6 +1,7 @@
 package com.suzzxl.nginxlens.collection.service;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.suzzxl.framework.common.exception.ErrorCode;
 import com.suzzxl.framework.tenant.core.aop.TenantIgnore;
 import com.suzzxl.nginxlens.collection.controller.admin.vo.AgentStatusRespVO;
@@ -17,6 +18,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import static com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception;
 
 @Service
@@ -73,7 +77,24 @@ public class AgentServiceImpl implements AgentService {
     @Override
     public AgentStatusRespVO getStatus(Long serverId) {
         serverService.getServer(serverId);
-        AgentDO agent = mapper.selectById(serverId);
+        return toStatus(mapper.selectById(serverId), LocalDateTime.now(ZoneOffset.UTC));
+    }
+
+    @Override
+    public Map<Long, AgentStatusRespVO> getStatuses(Collection<Long> serverIds) {
+        Map<Long, AgentStatusRespVO> result = new HashMap<>();
+        if (serverIds.isEmpty()) return result;
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        for (AgentDO agent : mapper.selectList(new LambdaQueryWrapper<AgentDO>()
+                .select(AgentDO::getServerId, AgentDO::getRevoked, AgentDO::getLastHeartbeat)
+                .in(AgentDO::getServerId, serverIds))) {
+            result.put(agent.getServerId(), toStatus(agent, now));
+        }
+        for (Long id : serverIds) result.putIfAbsent(id, toStatus(null, now));
+        return result;
+    }
+
+    private AgentStatusRespVO toStatus(AgentDO agent, LocalDateTime now) {
         AgentStatusRespVO result = new AgentStatusRespVO();
         if (agent == null) {
             result.setStatus("not_registered");
@@ -83,7 +104,7 @@ public class AgentServiceImpl implements AgentService {
             }
             if (Boolean.TRUE.equals(agent.getRevoked())) result.setStatus("revoked");
             else if (agent.getLastHeartbeat() == null) result.setStatus("not_connected");
-            else if (agent.getLastHeartbeat().isBefore(LocalDateTime.now(ZoneOffset.UTC).minusMinutes(2))) result.setStatus("offline");
+            else if (agent.getLastHeartbeat().isBefore(now.minusMinutes(2))) result.setStatus("offline");
             else result.setStatus("online");
         }
         return result;

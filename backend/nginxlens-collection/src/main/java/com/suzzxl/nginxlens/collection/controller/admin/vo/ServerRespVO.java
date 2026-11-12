@@ -12,4 +12,5 @@ public class ServerRespVO {
     private String name;
     private String description;
     private LocalDateTime createTime;
+    private AgentStatusRespVO agentStatus;
 }

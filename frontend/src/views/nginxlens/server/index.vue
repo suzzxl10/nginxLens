@@ -22,6 +22,9 @@
         <el-form-item
           ><el-button native-type="submit">{{ t('common.query') }}</el-button></el-form-item
         >
+        <el-form-item
+          ><el-button @click="loadServers">{{ t('common.reload') }}</el-button></el-form-item
+        >
       </el-form>
       <div v-if="loadError" class="server-error" role="alert">
         {{ t('server.loadError') }}
@@ -30,6 +33,19 @@
       <el-table v-else v-loading="loading" :data="servers" row-key="id">
         <el-table-column prop="name" :label="t('server.name')" min-width="180" />
         <el-table-column prop="description" :label="t('server.remark')" min-width="180" />
+        <el-table-column :label="t('agent.status')" min-width="150">
+          <template #default="{ row }">
+            <el-tag v-if="row.agentStatus" :type="statusTag(row.agentStatus.status)">{{
+              t('agent.states.' + row.agentStatus.status)
+            }}</el-tag>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('agent.lastHeartbeat')" min-width="180">
+          <template #default="{ row }">{{
+            row.agentStatus?.lastHeartbeat ? formatDate(row.agentStatus.lastHeartbeat) : '—'
+          }}</template>
+        </el-table-column>
         <el-table-column
           prop="createTime"
           :label="t('common.createTime')"
@@ -98,13 +114,14 @@
         <el-button type="primary" :loading="saving" @click="save">{{ t('common.save') }}</el-button>
       </template>
     </Dialog>
-    <AgentPanel ref="agentPanel" />
+    <AgentPanel ref="agentPanel" @changed="loadServers" />
   </section>
 </template>
 <script setup lang="ts">
 import type { FormInstance } from 'element-plus'
-import { dateFormatter } from '@/utils/formatTime'
+import { dateFormatter, formatDate } from '@/utils/formatTime'
 import * as ServerApi from '@/api/nginxlens/server'
+import type { AgentStatus } from '@/api/nginxlens/agent'
 import AgentPanel from './AgentPanel.vue'
 
 defineOptions({ name: 'NginxLensServer' })
@@ -120,6 +137,11 @@ const saving = ref(false)
 const editId = ref<string>()
 const form = reactive({ name: '', description: '' })
 const formRef = ref<FormInstance>()
+const statusTag = (status: AgentStatus['status']) => {
+  if (status === 'online') return 'success'
+  if (status === 'offline' || status === 'revoked') return 'danger'
+  return 'info'
+}
 const agentPanel = ref<InstanceType<typeof AgentPanel>>()
 const rules = computed(() => ({
   name: [{ required: true, whitespace: true, message: t('server.nameRequired'), trigger: 'blur' }]

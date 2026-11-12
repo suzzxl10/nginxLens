@@ -67,7 +67,8 @@ export default {
   },
   server: {
     title: 'Servers',
-    description: 'Register servers. Agent identities and log sources will be available later.',
+    description:
+      'Register servers and view Agent connections. A heartbeat does not mean logs are being collected.',
     add: 'Add server',
     edit: 'Edit',
     editTitle: 'Edit server',

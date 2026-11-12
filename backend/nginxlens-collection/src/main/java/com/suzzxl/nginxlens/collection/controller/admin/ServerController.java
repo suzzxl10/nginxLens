@@ -8,6 +8,7 @@ import com.suzzxl.nginxlens.collection.controller.admin.vo.ServerRespVO;
 import com.suzzxl.nginxlens.collection.controller.admin.vo.ServerSaveReqVO;
 import com.suzzxl.nginxlens.collection.dal.dataobject.ServerDO;
 import com.suzzxl.nginxlens.collection.service.ServerService;
+import com.suzzxl.nginxlens.collection.service.AgentService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -19,9 +20,11 @@ import static com.suzzxl.framework.common.pojo.CommonResult.success;
 @Validated
 public class ServerController {
     private final ServerService service;
+    private final AgentService agentService;
 
-    public ServerController(ServerService service) {
+    public ServerController(ServerService service, AgentService agentService) {
         this.service = service;
+        this.agentService = agentService;
     }
 
     @PostMapping("/create")
@@ -47,6 +50,9 @@ public class ServerController {
     @PreAuthorize("@ss.hasPermission('nginxlens:server:query')")
     public CommonResult<PageResult<ServerRespVO>> page(@Valid ServerPageReqVO request) {
         PageResult<ServerDO> page = service.getServerPage(request);
-        return success(new PageResult<>(BeanUtils.toBean(page.getList(), ServerRespVO.class), page.getTotal()));
+        var statuses = agentService.getStatuses(page.getList().stream().map(ServerDO::getId).toList());
+        var result = BeanUtils.toBean(page.getList(), ServerRespVO.class);
+        result.forEach(server -> server.setAgentStatus(statuses.get(server.getId())));
+        return success(new PageResult<>(result, page.getTotal()));
     }
 }

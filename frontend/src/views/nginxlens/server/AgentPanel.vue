@@ -55,6 +55,7 @@ import { ElMessageBox } from 'element-plus'
 import { formatDate } from '@/utils/formatTime'
 import * as AgentApi from '@/api/nginxlens/agent'
 
+const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const visible = ref(false)
 const busy = ref(false)
@@ -99,6 +100,7 @@ const rotate = async () => {
   credential.value = ''
   try {
     credential.value = await AgentApi.rotateAgentCredential(serverId.value)
+    emit('changed')
   } finally {
     busy.value = false
   }
@@ -113,6 +115,7 @@ const revoke = async () => {
   busy.value = true
   try {
     await AgentApi.revokeAgentCredential(serverId.value)
+    emit('changed')
     credential.value = ''
   } finally {
     busy.value = false

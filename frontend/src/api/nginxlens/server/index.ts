@@ -1,10 +1,12 @@
 import request from '@/config/axios'
+import type { AgentStatus } from '@/api/nginxlens/agent'
 
 export interface ServerVO {
   id: string
   name: string
   description: string
   createTime: number
+  agentStatus?: AgentStatus
 }
 
 export interface ServerPageParams {

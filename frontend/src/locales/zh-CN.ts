@@ -63,7 +63,7 @@ export default {
   },
   server: {
     title: '服务器',
-    description: '登记服务器，Agent 身份和日志来源将在后续接入。',
+    description: '登记服务器并查看 Agent 连接状态。心跳正常不代表日志已采集。',
     add: '添加服务器',
     edit: '编辑',
     editTitle: '编辑服务器',
