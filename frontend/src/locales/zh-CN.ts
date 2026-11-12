@@ -18,6 +18,7 @@ export default {
     server: '服务器',
     path: '绝对文件路径',
     pathPlaceholder: '例如：/var/log/nginx/access.log',
+    pathSearch: '搜索日志路径',
     pathHint: '填写单个绝对文件路径，暂不支持通配符。',
     format: '日志格式',
     combined: 'Nginx combined 格式',

@@ -39,6 +39,7 @@ export const getSourcePage = (params: {
   pageSize: number
   siteId?: string
   serverId?: string
+  path?: string
 }) => request.get<{ list: LogSourceVO[]; total: number }>({ url: '/nginxlens/source/page', params })
 export const createSource = (data: LogSourceSave) =>
   request.post<string>({ url: '/nginxlens/source/create', data })

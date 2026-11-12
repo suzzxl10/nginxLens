@@ -19,6 +19,7 @@ export default {
     server: 'Server',
     path: 'Absolute file path',
     pathPlaceholder: 'For example: /var/log/nginx/access.log',
+    pathSearch: 'Search log paths',
     pathHint: 'Enter one absolute file path. Wildcards are not yet supported.',
     format: 'Log format',
     combined: 'Nginx combined format',

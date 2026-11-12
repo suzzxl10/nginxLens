@@ -9,10 +9,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
 public interface LogSourceMapper extends BaseMapperX<LogSourceDO> {
-    default PageResult<LogSourceDO> selectPage(PageParam page, Long siteId, Long serverId) {
+    default PageResult<LogSourceDO> selectPage(PageParam page, Long siteId, Long serverId, String path) {
         return selectPage(page, new LambdaQueryWrapperX<LogSourceDO>()
                 .eqIfPresent(LogSourceDO::getSiteId, siteId)
                 .eqIfPresent(LogSourceDO::getServerId, serverId)
+                .apply(path != null && !path.isBlank(), "LOCATE({0}, path) > 0", path)
                 .orderByDesc(LogSourceDO::getId));
     }
 

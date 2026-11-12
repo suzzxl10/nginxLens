@@ -51,6 +51,15 @@
             />
           </el-select>
         </el-form-item>
+        <el-form-item :label="t('source.path')">
+          <el-input
+            v-model="filters.path"
+            :placeholder="t('source.pathSearch')"
+            maxlength="512"
+            clearable
+            class="source-filter-select"
+          />
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" native-type="submit">{{ t('common.query') }}</el-button>
           <el-button @click="resetFilters">{{ t('common.reset') }}</el-button>
@@ -214,8 +223,8 @@ const loadError = ref(false)
 const sources = ref<SourceApi.LogSourceVO[]>([])
 const total = ref(0)
 const query = reactive({ pageNo: 1, pageSize: 10 })
-const filters = reactive<{ siteId?: string; serverId?: string }>({})
-const appliedFilters = reactive<{ siteId?: string; serverId?: string }>({})
+const filters = reactive<{ siteId?: string; serverId?: string; path?: string }>({})
+const appliedFilters = reactive<{ siteId?: string; serverId?: string; path?: string }>({})
 const filterSites = ref<SiteApi.SiteVO[]>([])
 const filterServers = ref<ServerApi.ServerVO[]>([])
 const filterSiteLoading = ref(false)
@@ -295,12 +304,14 @@ const searchSources = () => {
   }
   appliedFilters.siteId = filters.siteId || undefined
   appliedFilters.serverId = filters.serverId || undefined
+  appliedFilters.path = filters.path?.trim() || undefined
   query.pageNo = 1
   void loadSources()
 }
 const resetFilters = () => {
   filters.siteId = undefined
   filters.serverId = undefined
+  filters.path = undefined
   searchSources()
 }
 const loadFilterSites = async (name: string) => {
@@ -436,8 +447,10 @@ watch(
     filterSiteError.value = false
     filters.siteId = siteId
     filters.serverId = undefined
+    filters.path = undefined
     appliedFilters.siteId = siteId
     appliedFilters.serverId = undefined
+    appliedFilters.path = undefined
     query.pageNo = 1
     void loadSources()
     try {
