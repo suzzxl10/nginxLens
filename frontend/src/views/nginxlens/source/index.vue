@@ -10,6 +10,55 @@
       </el-button>
     </header>
     <ContentWrap>
+      <el-form :inline="true" class="source-filters" @submit.prevent="searchSources">
+        <el-form-item :label="t('source.site')">
+          <el-select
+            v-model="filters.siteId"
+            filterable
+            remote
+            clearable
+            :remote-method="loadFilterSites"
+            :loading="filterSiteLoading"
+            :placeholder="t('source.selectSite')"
+            class="source-filter-select"
+            @visible-change="(visible) => visible && loadFilterSites('')"
+          >
+            <el-option
+              v-for="item in filterSites"
+              :key="item.id"
+              :label="item.name"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="t('source.server')">
+          <el-select
+            v-model="filters.serverId"
+            filterable
+            remote
+            clearable
+            :remote-method="loadFilterServers"
+            :loading="filterServerLoading"
+            :placeholder="t('source.selectServer')"
+            class="source-filter-select"
+            @visible-change="(visible) => visible && loadFilterServers('')"
+          >
+            <el-option
+              v-for="item in filterServers"
+              :key="item.id"
+              :label="item.name"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" native-type="submit">{{ t('common.query') }}</el-button>
+          <el-button @click="resetFilters">{{ t('common.reset') }}</el-button>
+        </el-form-item>
+      </el-form>
+      <div v-if="filterSiteError || filterServerError" class="source-error" role="alert">{{
+        t('source.optionsError')
+      }}</div>
       <div v-if="loadError" class="source-error" role="alert">
         {{ t('source.loadError') }}
         <el-button link type="primary" @click="loadSources">{{ t('source.retry') }}</el-button>
@@ -162,6 +211,16 @@ const loadError = ref(false)
 const sources = ref<SourceApi.LogSourceVO[]>([])
 const total = ref(0)
 const query = reactive({ pageNo: 1, pageSize: 10 })
+const filters = reactive<{ siteId?: string; serverId?: string }>({})
+const appliedFilters = reactive<{ siteId?: string; serverId?: string }>({})
+const filterSites = ref<SiteApi.SiteVO[]>([])
+const filterServers = ref<ServerApi.ServerVO[]>([])
+const filterSiteLoading = ref(false)
+const filterServerLoading = ref(false)
+const filterSiteError = ref(false)
+const filterServerError = ref(false)
+let filterSiteVersion = 0
+let filterServerVersion = 0
 const dialogVisible = ref(false)
 const saving = ref(false)
 const formats = ref<SourceApi.LogFormat[]>([])
@@ -212,7 +271,7 @@ const loadSources = async () => {
   loading.value = true
   loadError.value = false
   try {
-    const result = await SourceApi.getSourcePage({ ...query })
+    const result = await SourceApi.getSourcePage({ ...query, ...appliedFilters })
     if (version !== pageVersion) return
     sources.value = result.list
     total.value = result.total
@@ -220,6 +279,43 @@ const loadSources = async () => {
     if (version === pageVersion) loadError.value = true
   } finally {
     if (version === pageVersion) loading.value = false
+  }
+}
+const searchSources = () => {
+  appliedFilters.siteId = filters.siteId || undefined
+  appliedFilters.serverId = filters.serverId || undefined
+  query.pageNo = 1
+  void loadSources()
+}
+const resetFilters = () => {
+  filters.siteId = undefined
+  filters.serverId = undefined
+  searchSources()
+}
+const loadFilterSites = async (name: string) => {
+  const version = ++filterSiteVersion
+  filterSiteLoading.value = true
+  filterSiteError.value = false
+  try {
+    const result = await SiteApi.getSitePage({ pageNo: 1, pageSize: 50, name: name.trim() })
+    if (version === filterSiteVersion) filterSites.value = result.list
+  } catch {
+    if (version === filterSiteVersion) filterSiteError.value = true
+  } finally {
+    if (version === filterSiteVersion) filterSiteLoading.value = false
+  }
+}
+const loadFilterServers = async (name: string) => {
+  const version = ++filterServerVersion
+  filterServerLoading.value = true
+  filterServerError.value = false
+  try {
+    const result = await ServerApi.getServerPage({ pageNo: 1, pageSize: 50, name: name.trim() })
+    if (version === filterServerVersion) filterServers.value = result.list
+  } catch {
+    if (version === filterServerVersion) filterServerError.value = true
+  } finally {
+    if (version === filterServerVersion) filterServerLoading.value = false
   }
 }
 const loadSites = async (name: string) => {
@@ -338,6 +434,10 @@ onActivated(loadFormats)
 
 .source-error {
   color: var(--el-color-danger);
+}
+
+.source-filter-select {
+  width: 220px;
 }
 
 .format-content {

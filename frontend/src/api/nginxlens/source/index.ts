@@ -34,8 +34,12 @@ export interface LogSourceSave {
   historyMode: string
   configVersion?: number
 }
-export const getSourcePage = (params: { pageNo: number; pageSize: number }) =>
-  request.get<{ list: LogSourceVO[]; total: number }>({ url: '/nginxlens/source/page', params })
+export const getSourcePage = (params: {
+  pageNo: number
+  pageSize: number
+  siteId?: string
+  serverId?: string
+}) => request.get<{ list: LogSourceVO[]; total: number }>({ url: '/nginxlens/source/page', params })
 export const createSource = (data: LogSourceSave) =>
   request.post<string>({ url: '/nginxlens/source/create', data })
 export const updateSource = (data: LogSourceSave) =>
