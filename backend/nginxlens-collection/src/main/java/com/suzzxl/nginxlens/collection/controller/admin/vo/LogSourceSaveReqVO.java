@@ -19,7 +19,7 @@ public class LogSourceSaveReqVO {
             message = "请输入不含通配符或相对目录的绝对文件路径")
     private String path;
     @NotBlank(message = "请选择日志格式")
-    @Pattern(regexp = "nginx_combined", message = "不支持的日志格式")
+    @Size(max = 32, message = "日志格式标识过长")
     private String format;
     @NotBlank(message = "请选择历史日志处理方式")
     @Pattern(regexp = "from_beginning|new_only", message = "不支持的历史日志处理方式")

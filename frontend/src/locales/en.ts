@@ -1,4 +1,13 @@
 export default {
+  logFormat: {
+    title: 'Log formats',
+    description:
+      'Manage Nginx formats used by log sources. Formats in use cannot be edited or deleted.',
+    edit: 'Edit log format',
+    builtIn: 'Built-in',
+    deleteConfirm: 'Delete this log format?',
+    search: 'Search format names'
+  },
   source: {
     title: 'Log sources',
     description: 'Register site log files on servers. Saving does not start collection.',
@@ -12,6 +21,12 @@ export default {
     pathHint: 'Enter one absolute file path. Wildcards are not yet supported.',
     format: 'Log format',
     combined: 'Nginx combined format',
+    addFormat: 'New log format',
+    formatName: 'Format name',
+    formatContent: 'Format content',
+    formatHint:
+      'Enter the format actually written by Nginx. This only saves the configuration; collection and parsing are not available yet.',
+    formatLoadError: 'Could not load log formats. Please retry.',
     historyMode: 'Existing log data',
     newOnly: 'Start with new content',
     fromBeginning: 'Read from the beginning',

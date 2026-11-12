@@ -1,5 +1,18 @@
 import request from '@/config/axios'
 
+export interface LogFormat {
+  id: string
+  name: string
+  content: string
+}
+export const getLogFormats = () => request.get<LogFormat[]>({ url: '/nginxlens/log-format/list' })
+export const createLogFormat = (data: { name: string; content: string }) =>
+  request.post<string>({ url: '/nginxlens/log-format/create', data })
+export const updateLogFormat = (id: string, data: { name: string; content: string }) =>
+  request.put<boolean>({ url: '/nginxlens/log-format/update', params: { id }, data })
+export const deleteLogFormat = (id: string) =>
+  request.delete<boolean>({ url: '/nginxlens/log-format/delete', params: { id } })
+
 export interface LogSourceVO {
   id: string
   siteId: string

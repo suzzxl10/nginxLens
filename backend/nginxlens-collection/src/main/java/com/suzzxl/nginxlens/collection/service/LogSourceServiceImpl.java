@@ -11,6 +11,7 @@ import com.suzzxl.nginxlens.site.service.SiteService;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.Objects;
 import static com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception;
 
@@ -23,14 +24,17 @@ public class LogSourceServiceImpl implements LogSourceService {
     private final LogSourceMapper mapper;
     private final SiteService siteService;
     private final ServerService serverService;
+    private final LogFormatService logFormatService;
 
-    public LogSourceServiceImpl(LogSourceMapper mapper, SiteService siteService, ServerService serverService) {
+    public LogSourceServiceImpl(LogSourceMapper mapper, SiteService siteService, ServerService serverService, LogFormatService logFormatService) {
         this.mapper = mapper;
         this.siteService = siteService;
         this.serverService = serverService;
+        this.logFormatService = logFormatService;
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Long createSource(LogSourceSaveReqVO request) {
         validate(request, null);
         LogSourceDO source = toSource(request);
@@ -44,6 +48,7 @@ public class LogSourceServiceImpl implements LogSourceService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateSource(LogSourceSaveReqVO request) {
         getSource(request.getId());
         validate(request, request.getId());
@@ -80,6 +85,7 @@ public class LogSourceServiceImpl implements LogSourceService {
     }
 
     private void validate(LogSourceSaveReqVO request, Long id) {
+        logFormatService.validate(request.getFormat());
         siteService.getSite(request.getSiteId());
         serverService.getServer(request.getServerId());
         LogSourceDO existing = mapper.selectByServerAndPath(request.getServerId(), request.getPath());

@@ -1,4 +1,12 @@
 export default {
+  logFormat: {
+    title: '日志格式管理',
+    description: '管理日志来源使用的 Nginx 格式。已被来源使用的格式不可修改或删除。',
+    edit: '编辑日志格式',
+    builtIn: '内置',
+    deleteConfirm: '确定删除此日志格式吗？',
+    search: '搜索格式名称'
+  },
   source: {
     title: '日志来源',
     description: '登记站点在服务器上的日志文件；保存后不会自动开始采集。',
@@ -12,6 +20,11 @@ export default {
     pathHint: '填写单个绝对文件路径，暂不支持通配符。',
     format: '日志格式',
     combined: 'Nginx combined 格式',
+    addFormat: '新建日志格式',
+    formatName: '格式名称',
+    formatContent: '格式内容',
+    formatHint: '请填写与 Nginx 实际写入内容一致的格式。当前仅保存配置，尚未开始采集或解析。',
+    formatLoadError: '日志格式加载失败，请重试。',
     historyMode: '历史日志处理',
     newOnly: '仅从新增内容开始',
     fromBeginning: '从文件开头读取',

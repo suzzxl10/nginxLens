@@ -23,6 +23,9 @@
           min-width="220"
           show-overflow-tooltip
         />
+        <el-table-column :label="t('source.format')" min-width="160">
+          <template #default="{ row }">{{ formatName(row.format) }}</template>
+        </el-table-column>
         <el-table-column prop="configVersion" :label="t('source.configVersion')" width="110" />
         <el-table-column
           prop="createTime"
@@ -119,8 +122,14 @@
         </el-form-item>
         <el-form-item :label="t('source.format')" prop="format">
           <el-select v-model="form.format" class="w-full">
-            <el-option :label="t('source.combined')" value="nginx_combined" />
+            <el-option v-for="item in formats" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
+          <div v-if="formatError" class="source-error" role="alert">
+            {{ t('source.formatLoadError') }}
+            <el-button link type="primary" @click="loadFormats">{{ t('source.retry') }}</el-button>
+          </div>
+          <pre v-if="selectedFormat" class="format-content">{{ selectedFormat.content }}</pre>
+          <small>{{ t('source.formatHint') }}</small>
         </el-form-item>
         <el-form-item :label="t('source.historyMode')" prop="historyMode">
           <el-select v-model="form.historyMode" class="w-full">
@@ -155,6 +164,8 @@ const total = ref(0)
 const query = reactive({ pageNo: 1, pageSize: 10 })
 const dialogVisible = ref(false)
 const saving = ref(false)
+const formats = ref<SourceApi.LogFormat[]>([])
+const formatError = ref(false)
 const form = reactive<SourceApi.LogSourceSave>({
   siteId: '',
   serverId: '',
@@ -163,6 +174,16 @@ const form = reactive<SourceApi.LogSourceSave>({
   historyMode: 'new_only'
 })
 const formRef = ref<FormInstance>()
+const selectedFormat = computed(() => formats.value.find((item) => item.id === form.format))
+const formatName = (id: string) => formats.value.find((item) => item.id === id)?.name || id
+const loadFormats = async () => {
+  try {
+    formats.value = await SourceApi.getLogFormats()
+    formatError.value = false
+  } catch {
+    formatError.value = true
+  }
+}
 const siteOptions = ref<SiteApi.SiteVO[]>([])
 const serverOptions = ref<ServerApi.ServerVO[]>([])
 const siteLoading = ref(false)
@@ -172,6 +193,7 @@ const serverError = ref(false)
 const rules = computed(() => ({
   siteId: [{ required: true, message: t('source.required'), trigger: 'change' }],
   serverId: [{ required: true, message: t('source.required'), trigger: 'change' }],
+  format: [{ required: true, message: t('source.required'), trigger: 'change' }],
   path: [
     { required: true, message: t('source.required'), trigger: 'blur' },
     {
@@ -283,7 +305,11 @@ const save = async () => {
     saving.value = false
   }
 }
-onMounted(loadSources)
+onMounted(() => {
+  loadSources()
+  loadFormats()
+})
+onActivated(loadFormats)
 </script>
 <style scoped>
 .source-page {
@@ -312,6 +338,15 @@ onMounted(loadSources)
 
 .source-error {
   color: var(--el-color-danger);
+}
+
+.format-content {
+  width: 100%;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: var(--el-fill-color-light);
+  border-radius: 4px;
 }
 
 small {

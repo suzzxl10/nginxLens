@@ -1,0 +1,14 @@
+-- 自定义格式仅登记配置，不会启动采集或解析。
+CREATE TABLE IF NOT EXISTS nl_log_format (
+  id BIGINT NOT NULL AUTO_INCREMENT,
+  name VARCHAR(100) NOT NULL,
+  content VARCHAR(4096) NOT NULL,
+  tenant_id BIGINT NOT NULL DEFAULT 0,
+  creator VARCHAR(64) DEFAULT '',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updater VARCHAR(64) DEFAULT '',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted BIT(1) NOT NULL DEFAULT b'0',
+  PRIMARY KEY (id),
+  KEY idx_nl_log_format_tenant (tenant_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
