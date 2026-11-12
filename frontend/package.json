@@ -1,6 +1,6 @@
 {
   "name": "yudao-ui-admin-vue3",
-  "version": "2026.08-snapshot",
+  "version": "0.1.0-SNAPSHOT",
   "description": "基于 Vue 3、Vite 8、Element Plus 和 TypeScript",
   "author": "xingyu",
   "private": false,
