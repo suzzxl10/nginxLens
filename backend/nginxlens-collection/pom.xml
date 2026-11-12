@@ -11,6 +11,11 @@
     <dependencies>
         <dependency>
             <groupId>com.suzzxl.nginxlens</groupId>
+            <artifactId>nginxlens-analytics</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.suzzxl.nginxlens</groupId>
             <artifactId>nginxlens-managed-site</artifactId>
             <version>${project.version}</version>
         </dependency>
