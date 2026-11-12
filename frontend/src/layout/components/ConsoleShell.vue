@@ -77,6 +77,7 @@ const canVisitTenant = computed(
   --tags-view-height: 40px;
   --app-content-padding: 28px;
   --top-tool-height: 64px;
+  --app-content-bg-color: var(--workspace-surface);
   --workspace-accent: #078c80;
   --workspace-accent-bg: #e8f8f5;
   --workspace-accent-border: #a7ddd5;
