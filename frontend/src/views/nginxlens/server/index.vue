@@ -1,0 +1,213 @@
+<template>
+  <section class="server-page">
+    <header class="server-heading">
+      <div
+        ><h1>{{ t('server.title') }}</h1
+        ><p>{{ t('server.description') }}</p></div
+      >
+      <el-button type="primary" v-hasPermi="['nginxlens:server:create']" @click="openCreate">
+        <Icon icon="ep:plus" class="mr-5px" />{{ t('server.add') }}
+      </el-button>
+    </header>
+    <ContentWrap>
+      <el-form :inline="true" @submit.prevent="search">
+        <el-form-item :label="t('server.name')">
+          <el-input
+            v-model="query.name"
+            :placeholder="t('server.searchPlaceholder')"
+            clearable
+            @keyup.enter="search"
+          />
+        </el-form-item>
+        <el-form-item
+          ><el-button native-type="submit">{{ t('common.query') }}</el-button></el-form-item
+        >
+      </el-form>
+      <div v-if="loadError" class="server-error" role="alert">
+        {{ t('server.loadError') }}
+        <el-button link type="primary" @click="loadServers">{{ t('server.retry') }}</el-button>
+      </div>
+      <el-table v-else v-loading="loading" :data="servers" row-key="id">
+        <el-table-column prop="name" :label="t('server.name')" min-width="180" />
+        <el-table-column prop="description" :label="t('server.remark')" min-width="180" />
+        <el-table-column
+          prop="createTime"
+          :label="t('common.createTime')"
+          :formatter="dateFormatter"
+          min-width="180"
+        />
+        <el-table-column :label="t('server.actions')" width="180">
+          <template #default="{ row }">
+            <el-button
+              link
+              type="primary"
+              v-hasPermi="['nginxlens:server:update']"
+              @click="openEdit(row as ServerApi.ServerVO)"
+            >
+              {{ t('server.edit') }}
+            </el-button>
+            <el-button link type="primary" @click="openAgent(row as ServerApi.ServerVO)">
+              {{ t('agent.title') }}
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <Pagination
+        v-model:page="query.pageNo"
+        v-model:limit="query.pageSize"
+        :total="total"
+        @pagination="loadServers"
+      />
+    </ContentWrap>
+    <Dialog
+      v-model="dialogVisible"
+      :title="t(editId ? 'server.editTitle' : 'server.add')"
+      width="480"
+      :close-on-click-modal="false"
+      :close-on-press-escape="!saving"
+      :show-close="!saving"
+    >
+      <el-form
+        ref="formRef"
+        :model="form"
+        :rules="rules"
+        label-position="top"
+        @submit.prevent="save"
+      >
+        <el-form-item :label="t('server.name')" prop="name">
+          <el-input
+            v-model="form.name"
+            :placeholder="t('server.namePlaceholder')"
+            maxlength="50"
+            show-word-limit
+          />
+        </el-form-item>
+        <el-form-item :label="t('server.remark')">
+          <el-input
+            v-model="form.description"
+            :placeholder="t('server.remarkPlaceholder')"
+            maxlength="200"
+            show-word-limit
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button :disabled="saving" @click="dialogVisible = false">{{
+          t('common.cancel')
+        }}</el-button>
+        <el-button type="primary" :loading="saving" @click="save">{{ t('common.save') }}</el-button>
+      </template>
+    </Dialog>
+    <AgentPanel ref="agentPanel" />
+  </section>
+</template>
+<script setup lang="ts">
+import type { FormInstance } from 'element-plus'
+import { dateFormatter } from '@/utils/formatTime'
+import * as ServerApi from '@/api/nginxlens/server'
+import AgentPanel from './AgentPanel.vue'
+
+defineOptions({ name: 'NginxLensServer' })
+const { t } = useI18n()
+const message = useMessage()
+const loading = ref(false)
+const loadError = ref(false)
+const servers = ref<ServerApi.ServerVO[]>([])
+const total = ref(0)
+const query = reactive({ pageNo: 1, pageSize: 10, name: '' })
+const dialogVisible = ref(false)
+const saving = ref(false)
+const editId = ref<string>()
+const form = reactive({ name: '', description: '' })
+const formRef = ref<FormInstance>()
+const agentPanel = ref<InstanceType<typeof AgentPanel>>()
+const rules = computed(() => ({
+  name: [{ required: true, whitespace: true, message: t('server.nameRequired'), trigger: 'blur' }]
+}))
+let requestVersion = 0
+const loadServers = async () => {
+  const version = ++requestVersion
+  loading.value = true
+  loadError.value = false
+  try {
+    const result = await ServerApi.getServerPage({ ...query, name: query.name.trim() })
+    if (version !== requestVersion) return
+    servers.value = result.list
+    total.value = result.total
+  } catch {
+    if (version === requestVersion) loadError.value = true
+  } finally {
+    if (version === requestVersion) loading.value = false
+  }
+}
+const search = () => {
+  query.pageNo = 1
+  void loadServers()
+}
+const openCreate = () => {
+  editId.value = undefined
+  form.name = ''
+  form.description = ''
+  formRef.value?.clearValidate()
+  dialogVisible.value = true
+}
+const openEdit = (server: ServerApi.ServerVO) => {
+  editId.value = server.id
+  form.name = server.name
+  form.description = server.description || ''
+  formRef.value?.clearValidate()
+  dialogVisible.value = true
+}
+const openAgent = (server: ServerApi.ServerVO) => {
+  void agentPanel.value?.open(server.id, server.name)
+}
+const save = async () => {
+  if (saving.value || !formRef.value) return
+  saving.value = true
+  try {
+    const valid = await formRef.value.validate().catch(() => false)
+    if (!valid) return
+    if (editId.value)
+      await ServerApi.updateServer(editId.value, form.name.trim(), form.description.trim())
+    else await ServerApi.createServer(form.name.trim(), form.description.trim())
+    message.success(t(editId.value ? 'common.updateSuccess' : 'common.createSuccess'))
+    dialogVisible.value = false
+    await loadServers()
+  } finally {
+    saving.value = false
+  }
+}
+onMounted(loadServers)
+</script>
+<style scoped lang="scss">
+.server-page {
+  max-width: 1600px;
+  margin: 0 auto;
+  color: var(--workspace-ink);
+}
+.server-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 12px 0 26px;
+}
+.server-heading h1 {
+  margin: 0;
+  font-size: 28px;
+}
+.server-heading p {
+  margin: 8px 0 0;
+  color: var(--workspace-muted);
+}
+.server-error {
+  padding: 24px 0;
+  color: var(--el-color-danger);
+}
+@media (width <= 600px) {
+  .server-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+</style>

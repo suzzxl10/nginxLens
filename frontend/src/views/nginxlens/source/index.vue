@@ -1,0 +1,327 @@
+<template>
+  <section class="source-page">
+    <header class="source-heading">
+      <div
+        ><h1>{{ t('source.title') }}</h1
+        ><p>{{ t('source.description') }}</p></div
+      >
+      <el-button type="primary" v-hasPermi="['nginxlens:source:create']" @click="openCreate">
+        <Icon icon="ep:plus" class="mr-5px" />{{ t('source.add') }}
+      </el-button>
+    </header>
+    <ContentWrap>
+      <div v-if="loadError" class="source-error" role="alert">
+        {{ t('source.loadError') }}
+        <el-button link type="primary" @click="loadSources">{{ t('source.retry') }}</el-button>
+      </div>
+      <el-table v-else v-loading="loading" :data="sources" row-key="id">
+        <el-table-column prop="siteName" :label="t('source.site')" min-width="140" />
+        <el-table-column prop="serverName" :label="t('source.server')" min-width="140" />
+        <el-table-column
+          prop="path"
+          :label="t('source.path')"
+          min-width="220"
+          show-overflow-tooltip
+        />
+        <el-table-column prop="configVersion" :label="t('source.configVersion')" width="110" />
+        <el-table-column
+          prop="createTime"
+          :label="t('common.createTime')"
+          :formatter="dateFormatter"
+          min-width="180"
+        />
+        <el-table-column :label="t('source.actions')" width="100">
+          <template #default="{ row }">
+            <el-button
+              link
+              type="primary"
+              v-hasPermi="['nginxlens:source:update']"
+              @click="openEdit(row as SourceApi.LogSourceVO)"
+            >
+              {{ t('source.edit') }}
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <Pagination
+        v-model:page="query.pageNo"
+        v-model:limit="query.pageSize"
+        :total="total"
+        @pagination="loadSources"
+      />
+    </ContentWrap>
+    <Dialog
+      v-model="dialogVisible"
+      :title="t(form.id ? 'source.editTitle' : 'source.add')"
+      width="560"
+      :close-on-click-modal="false"
+      :close-on-press-escape="!saving"
+      :show-close="!saving"
+    >
+      <el-form
+        ref="formRef"
+        :model="form"
+        :rules="rules"
+        label-position="top"
+        @submit.prevent="save"
+      >
+        <el-form-item :label="t('source.site')" prop="siteId">
+          <el-select
+            v-model="form.siteId"
+            filterable
+            remote
+            :remote-method="loadSites"
+            :loading="siteLoading"
+            :placeholder="t('source.selectSite')"
+            class="w-full"
+            @visible-change="(visible) => visible && loadSites('')"
+          >
+            <el-option
+              v-for="item in siteOptions"
+              :key="item.id"
+              :label="item.name"
+              :value="item.id"
+            />
+          </el-select>
+          <span v-if="siteError" class="source-error" role="alert">{{
+            t('source.optionsError')
+          }}</span>
+        </el-form-item>
+        <el-form-item :label="t('source.server')" prop="serverId">
+          <el-select
+            v-model="form.serverId"
+            filterable
+            remote
+            :remote-method="loadServers"
+            :loading="serverLoading"
+            :placeholder="t('source.selectServer')"
+            class="w-full"
+            @visible-change="(visible) => visible && loadServers('')"
+          >
+            <el-option
+              v-for="item in serverOptions"
+              :key="item.id"
+              :label="item.name"
+              :value="item.id"
+            />
+          </el-select>
+          <span v-if="serverError" class="source-error" role="alert">{{
+            t('source.optionsError')
+          }}</span>
+        </el-form-item>
+        <el-form-item :label="t('source.path')" prop="path">
+          <el-input
+            v-model="form.path"
+            maxlength="512"
+            :placeholder="t('source.pathPlaceholder')"
+          />
+          <small>{{ t('source.pathHint') }}</small>
+        </el-form-item>
+        <el-form-item :label="t('source.format')" prop="format">
+          <el-select v-model="form.format" class="w-full">
+            <el-option :label="t('source.combined')" value="nginx_combined" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="t('source.historyMode')" prop="historyMode">
+          <el-select v-model="form.historyMode" class="w-full">
+            <el-option :label="t('source.newOnly')" value="new_only" />
+            <el-option :label="t('source.fromBeginning')" value="from_beginning" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button :disabled="saving" @click="dialogVisible = false">{{
+          t('common.cancel')
+        }}</el-button>
+        <el-button type="primary" :loading="saving" @click="save">{{ t('common.save') }}</el-button>
+      </template>
+    </Dialog>
+  </section>
+</template>
+<script setup lang="ts">
+import type { FormInstance } from 'element-plus'
+import { dateFormatter } from '@/utils/formatTime'
+import * as SourceApi from '@/api/nginxlens/source'
+import * as SiteApi from '@/api/nginxlens/site'
+import * as ServerApi from '@/api/nginxlens/server'
+
+defineOptions({ name: 'NginxLensSource' })
+const { t } = useI18n()
+const message = useMessage()
+const loading = ref(false)
+const loadError = ref(false)
+const sources = ref<SourceApi.LogSourceVO[]>([])
+const total = ref(0)
+const query = reactive({ pageNo: 1, pageSize: 10 })
+const dialogVisible = ref(false)
+const saving = ref(false)
+const form = reactive<SourceApi.LogSourceSave>({
+  siteId: '',
+  serverId: '',
+  path: '',
+  format: 'nginx_combined',
+  historyMode: 'new_only'
+})
+const formRef = ref<FormInstance>()
+const siteOptions = ref<SiteApi.SiteVO[]>([])
+const serverOptions = ref<ServerApi.ServerVO[]>([])
+const siteLoading = ref(false)
+const serverLoading = ref(false)
+const siteError = ref(false)
+const serverError = ref(false)
+const rules = computed(() => ({
+  siteId: [{ required: true, message: t('source.required'), trigger: 'change' }],
+  serverId: [{ required: true, message: t('source.required'), trigger: 'change' }],
+  path: [
+    { required: true, message: t('source.required'), trigger: 'blur' },
+    {
+      pattern:
+        /^\/(?!\/)(?!.*\/\/)(?!.*\/$)(?!\.\.?(?:\/|$))(?!.*?\/\.\.?(?:\/|$))[^\x00-\x1f\x7f*?\[\]]+$/,
+      message: t('source.invalidPath'),
+      trigger: 'blur'
+    }
+  ]
+}))
+let pageVersion = 0
+let siteVersion = 0
+let serverVersion = 0
+const loadSources = async () => {
+  const version = ++pageVersion
+  loading.value = true
+  loadError.value = false
+  try {
+    const result = await SourceApi.getSourcePage({ ...query })
+    if (version !== pageVersion) return
+    sources.value = result.list
+    total.value = result.total
+  } catch {
+    if (version === pageVersion) loadError.value = true
+  } finally {
+    if (version === pageVersion) loading.value = false
+  }
+}
+const loadSites = async (name: string) => {
+  const version = ++siteVersion
+  siteLoading.value = true
+  siteError.value = false
+  try {
+    const result = await SiteApi.getSitePage({ pageNo: 1, pageSize: 50, name: name.trim() })
+    if (version === siteVersion) siteOptions.value = result.list
+  } catch {
+    if (version === siteVersion) siteError.value = true
+  } finally {
+    if (version === siteVersion) siteLoading.value = false
+  }
+}
+const loadServers = async (name: string) => {
+  const version = ++serverVersion
+  serverLoading.value = true
+  serverError.value = false
+  try {
+    const result = await ServerApi.getServerPage({ pageNo: 1, pageSize: 50, name: name.trim() })
+    if (version === serverVersion) serverOptions.value = result.list
+  } catch {
+    if (version === serverVersion) serverError.value = true
+  } finally {
+    if (version === serverVersion) serverLoading.value = false
+  }
+}
+const openCreate = () => {
+  siteVersion++
+  serverVersion++
+  siteLoading.value = false
+  serverLoading.value = false
+  siteError.value = false
+  serverError.value = false
+  Object.assign(form, {
+    id: undefined,
+    siteId: '',
+    serverId: '',
+    path: '',
+    format: 'nginx_combined',
+    historyMode: 'new_only',
+    configVersion: undefined
+  })
+  siteOptions.value = []
+  serverOptions.value = []
+  formRef.value?.clearValidate()
+  dialogVisible.value = true
+}
+const openEdit = (row: SourceApi.LogSourceVO) => {
+  siteVersion++
+  serverVersion++
+  siteLoading.value = false
+  serverLoading.value = false
+  siteError.value = false
+  serverError.value = false
+  Object.assign(form, {
+    id: row.id,
+    siteId: row.siteId,
+    serverId: row.serverId,
+    path: row.path,
+    format: row.format,
+    historyMode: row.historyMode,
+    configVersion: row.configVersion
+  })
+  siteOptions.value = [{ id: row.siteId, name: row.siteName, createTime: 0 }]
+  serverOptions.value = [{ id: row.serverId, name: row.serverName, description: '', createTime: 0 }]
+  formRef.value?.clearValidate()
+  dialogVisible.value = true
+}
+const save = async () => {
+  if (saving.value || !formRef.value) return
+  saving.value = true
+  try {
+    const valid = await formRef.value.validate().catch(() => false)
+    if (!valid) return
+    if (form.id) await SourceApi.updateSource({ ...form })
+    else await SourceApi.createSource({ ...form })
+    message.success(t(form.id ? 'common.updateSuccess' : 'common.createSuccess'))
+    dialogVisible.value = false
+    await loadSources()
+  } finally {
+    saving.value = false
+  }
+}
+onMounted(loadSources)
+</script>
+<style scoped>
+.source-page {
+  max-width: 1600px;
+  margin: 0 auto;
+  color: var(--workspace-ink);
+}
+
+.source-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 12px 0 26px;
+}
+
+.source-heading h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.source-heading p {
+  margin: 8px 0 0;
+  color: var(--workspace-muted);
+}
+
+.source-error {
+  color: var(--el-color-danger);
+}
+
+small {
+  color: var(--workspace-muted);
+}
+
+@media (width <= 600px) {
+  .source-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+</style>

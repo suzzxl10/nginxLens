@@ -1,0 +1,14 @@
+-- 凭据仅保存 SHA-256 摘要；原始凭据只在轮换时返回一次。
+CREATE TABLE IF NOT EXISTS nl_agent (
+  server_id BIGINT NOT NULL,
+  credential_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  revoked BIT(1) NOT NULL DEFAULT b'0',
+  last_heartbeat DATETIME DEFAULT NULL COMMENT 'UTC',
+  tenant_id BIGINT NOT NULL DEFAULT 0,
+  creator VARCHAR(64) DEFAULT '',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updater VARCHAR(64) DEFAULT '',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted BIT(1) NOT NULL DEFAULT b'0',
+  PRIMARY KEY (server_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
