@@ -1,5 +1,6 @@
 -- 执行前先执行站点菜单脚本；创建分析页面菜单但不自动分配角色权限。
 SET @nl_root_id = (SELECT id FROM system_menu WHERE parent_id = 0 AND path = '/nginxlens' AND deleted = b'0' ORDER BY id LIMIT 1);
+UPDATE system_menu SET name = '流镜', icon = 'ep:data-analysis', always_show = b'0' WHERE id = @nl_root_id;
 INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show)
 SELECT '访问概览', '', 2, 1, @nl_root_id, 'overview', 'ep:data-analysis', 'nginxlens/overview/index', 'NginxLensOverview', 0, b'1', b'1', b'1'
 WHERE @nl_root_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM system_menu WHERE parent_id = @nl_root_id AND component = 'nginxlens/overview/index' AND deleted = b'0');

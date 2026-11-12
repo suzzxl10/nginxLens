@@ -98,12 +98,21 @@ export default defineComponent({
       }
     }
 
+    const flattenWorkspaceRoot = (routes: AppRouteRecordRaw[]) =>
+      routes.flatMap((route) => {
+        const rootPath = pathResolve('/', route.path)
+        if (rootPath !== '/nginxlens' || !route.children?.length) return [route]
+        return route.children
+          .filter((child) => !child.meta?.hidden)
+          .map((child) => ({ ...child, path: pathResolve(rootPath, child.path) }))
+      })
+
     const routers = computed(() => {
       const sourceRouters =
         props.menus ||
         (props.split ? permissionStore.getMenuTabRouters : permissionStore.getRouters)
       if (!props.rootOnly) {
-        return sourceRouters
+        return flattenWorkspaceRoot(sourceRouters)
       }
       return sourceRouters.map(getRootOnlyMenuRoute)
     })

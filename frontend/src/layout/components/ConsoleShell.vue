@@ -72,6 +72,24 @@ const canVisitTenant = computed(
   --tags-view-height: 40px;
   --app-content-padding: 28px;
   --top-tool-height: 64px;
+  --workspace-accent: #078c80;
+  --workspace-accent-bg: #e8f8f5;
+  --workspace-accent-border: #a7ddd5;
+  --el-color-primary: #078c80;
+  --el-color-primary-light-3: #4daea5;
+  --el-color-primary-light-5: #83c8c2;
+  --el-color-primary-light-7: #b8e2de;
+  --el-color-primary-light-8: #d4efec;
+  --el-color-primary-light-9: #eaf7f5;
+  --el-color-primary-dark-2: #067269;
+  --left-menu-bg-color: #0d223a;
+  --left-menu-bg-light-color: #0d223a;
+  --left-menu-bg-active-color: #078c80;
+  --left-menu-collapse-bg-active-color: #078c80;
+  --left-menu-text-color: #c8d8e7;
+  --left-menu-text-active-color: #fff;
+  --left-menu-border-color: #18344f;
+  --logo-title-text-color: #fff;
 
   display: grid;
   height: 100%;
@@ -100,7 +118,7 @@ const canVisitTenant = computed(
     font-weight: 600;
     color: var(--logo-title-text-color);
     text-decoration: none;
-    background: var(--left-menu-bg-color);
+    background: #0d223a;
     gap: 12px;
     align-items: center;
   }
@@ -165,31 +183,28 @@ const canVisitTenant = computed(
 
   & &__menu :deep(.el-menu-item),
   & &__menu :deep(.el-sub-menu__title) {
-    height: 40px;
-    margin: 3px 12px;
-    font-size: 13px;
-    line-height: 40px;
-    border-radius: 6px;
+    height: 44px;
+    margin: 2px 16px;
+    font-size: 14px;
+    line-height: 44px;
+    background: transparent !important;
+    border-radius: 8px;
   }
 
   & &__menu :deep(.el-menu-item.is-active) {
     font-weight: 600;
-    color: var(--left-menu-text-active-color) !important;
-    background: var(--left-menu-bg-active-color) !important;
+    color: #fff !important;
+    background: #078c80 !important;
   }
 
   & &__menu :deep(.el-menu-item.is-active::before) {
-    top: 12px;
-    left: 0;
-    display: block;
-    width: 3px;
-    height: 16px;
+    display: none;
   }
 
-  & &__menu :deep(.el-menu-item:hover),
+  & &__menu :deep(.el-menu-item:not(.is-active):hover),
   & &__menu :deep(.el-sub-menu__title:hover) {
-    color: var(--left-menu-text-active-color) !important;
-    background: var(--left-menu-bg-active-color) !important;
+    color: #fff !important;
+    background: #153550 !important;
   }
 
   & &__menu :deep(.el-sub-menu.is-active > .el-sub-menu__title:not(:hover)) {
