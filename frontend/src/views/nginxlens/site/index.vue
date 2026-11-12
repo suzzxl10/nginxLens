@@ -29,6 +29,7 @@
       </div>
       <el-table v-else v-loading="loading" :data="sites" row-key="id">
         <el-table-column prop="name" :label="t('site.name')" min-width="180" />
+        <el-table-column prop="domain" :label="t('site.domain')" min-width="180" />
         <el-table-column
           prop="createTime"
           :label="t('common.createTime')"
@@ -86,6 +87,13 @@
             show-word-limit
           />
         </el-form-item>
+        <el-form-item :label="t('site.domain')" prop="domain">
+          <el-input
+            v-model="form.domain"
+            :placeholder="t('site.domainPlaceholder')"
+            maxlength="253"
+          />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button :disabled="saving" @click="dialogVisible = false">{{
@@ -114,10 +122,18 @@ const query = reactive({ pageNo: 1, pageSize: 10, name: '' })
 const dialogVisible = ref(false)
 const saving = ref(false)
 const editId = ref<string>()
-const form = reactive({ name: '' })
+const form = reactive({ name: '', domain: '' })
 const formRef = ref<FormInstance>()
 const rules = computed(() => ({
-  name: [{ required: true, whitespace: true, message: t('site.nameRequired'), trigger: 'blur' }]
+  name: [{ required: true, whitespace: true, message: t('site.nameRequired'), trigger: 'blur' }],
+  domain: [
+    {
+      pattern:
+        /^(?:$|(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*)$/,
+      message: t('site.domainInvalid'),
+      trigger: 'blur'
+    }
+  ]
 }))
 let requestVersion = 0
 const loadSites = async () => {
@@ -145,12 +161,14 @@ const viewSources = (site: SiteApi.SiteVO) => {
 const openCreate = () => {
   editId.value = undefined
   form.name = ''
+  form.domain = ''
   formRef.value?.clearValidate()
   dialogVisible.value = true
 }
 const openEdit = (site: SiteApi.SiteVO) => {
   editId.value = site.id
   form.name = site.name
+  form.domain = site.domain || ''
   formRef.value?.clearValidate()
   dialogVisible.value = true
 }
@@ -160,8 +178,8 @@ const save = async () => {
   try {
     const valid = await formRef.value.validate().catch(() => false)
     if (!valid) return
-    if (editId.value) await SiteApi.updateSite(editId.value, form.name.trim())
-    else await SiteApi.createSite(form.name.trim())
+    if (editId.value) await SiteApi.updateSite(editId.value, form.name.trim(), form.domain)
+    else await SiteApi.createSite(form.name.trim(), form.domain)
     message.success(t(editId.value ? 'common.updateSuccess' : 'common.createSuccess'))
     dialogVisible.value = false
     await loadSites()

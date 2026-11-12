@@ -27,6 +27,7 @@ public class SiteServiceImpl implements SiteService {
         validateName(name, null);
         SiteDO site = new SiteDO();
         site.setName(name);
+        site.setDomain(request.getDomain() == null ? "" : request.getDomain().toLowerCase(java.util.Locale.ROOT));
         try {
             mapper.insert(site);
         } catch (DuplicateKeyException ex) {
@@ -43,6 +44,7 @@ public class SiteServiceImpl implements SiteService {
         SiteDO site = new SiteDO();
         site.setId(request.getId());
         site.setName(name);
+        if (request.getDomain() != null) site.setDomain(request.getDomain().toLowerCase(java.util.Locale.ROOT));
         try {
             if (mapper.updateById(site) == 0) throw exception(SITE_NOT_FOUND);
         } catch (DuplicateKeyException ex) {

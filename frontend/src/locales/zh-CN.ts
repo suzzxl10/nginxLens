@@ -218,6 +218,9 @@ export default {
     retry: '重试'
   },
   site: {
+    domain: '域名（可选）',
+    domainPlaceholder: '例如：example.com',
+    domainInvalid: '请输入有效域名，不包含协议、端口或路径',
     title: '站点管理',
     description: '管理站点名称；日志来源将在采集功能中配置。',
     add: '添加站点',

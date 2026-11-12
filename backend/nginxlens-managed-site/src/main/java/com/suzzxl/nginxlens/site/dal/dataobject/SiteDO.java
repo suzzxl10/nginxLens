@@ -14,4 +14,5 @@ public class SiteDO extends TenantBaseDO {
     @TableId(type = IdType.AUTO)
     private Long id;
     private String name;
+    private String domain;
 }

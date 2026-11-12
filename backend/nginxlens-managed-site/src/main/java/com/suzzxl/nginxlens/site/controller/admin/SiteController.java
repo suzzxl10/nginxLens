@@ -50,6 +50,7 @@ public class SiteController {
         SiteRespVO response = new SiteRespVO();
         response.setId(site.getId());
         response.setName(site.getName());
+        response.setDomain(site.getDomain());
         response.setCreateTime(site.getCreateTime());
         return response;
     }

@@ -227,6 +227,9 @@ export default {
     retry: 'Retry'
   },
   site: {
+    domain: 'Domain (optional)',
+    domainPlaceholder: 'For example: example.com',
+    domainInvalid: 'Enter a valid domain without a scheme, port, or path',
     title: 'Sites',
     description: 'Manage site names. Log sources will be configured with collection.',
     add: 'Add site',
