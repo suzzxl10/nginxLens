@@ -1,4 +1,131 @@
 export default {
+  analytics: {
+    privacy: 'Only aggregates are retained by default. Request records require explicit opt-in.',
+    refresh: 'Refresh',
+    retry: 'Retry',
+    selectSite: 'Select a site',
+    siteLoadError: 'Unable to load sites.',
+    loadError: 'Unable to load data.',
+    noSite: 'No site is ready for analysis',
+    noSiteHint: 'Create a site and connect a log source first.',
+    waitingData: 'Waiting for data',
+    waitingApi: 'API pending',
+    capabilityPending: 'Page ready; data capability pending',
+    ruleV1: 'Rule version 1',
+    ruleV1Hint: 'PV counts GET / HEAD requests. Unverified UV or unique-IP figures are not shown.',
+    period: { today: 'Today', week: 'Last 7 days', month: 'Last 30 days' },
+    metrics: {
+      pv: 'Page views',
+      pvHint: 'GET / HEAD requests',
+      requests: 'Total requests',
+      requestsHint: 'Successfully parsed log rows',
+      clientErrors: 'Client errors',
+      serverErrors: 'Server errors'
+    },
+    overview: {
+      title: 'Traffic overview',
+      description: 'See the core site metrics within one consistent time range.',
+      trend: 'Traffic trend',
+      trendHint: 'Observe changes by minute or day',
+      trendPending: 'Trend data will appear here when its API uses the same filters.',
+      status: 'Status composition',
+      statusHint: 'Understand request outcomes',
+      statusSummary: '2xx {success}, 3xx {redirect}, other {other}.',
+      noSummary: 'Status composition appears after aggregate batches arrive.'
+    },
+    daily: {
+      title: 'Daily report',
+      description: 'Review traffic by complete calendar day.',
+      selectDate: 'Select date',
+      pendingHint: 'The daily API is not implemented; the production page and filters are ready.',
+      traffic: 'Daily traffic',
+      trafficHint: 'Calendar days follow the selected timezone',
+      summary: 'Daily summary',
+      summaryHint: 'Paths, statuses, and collection completeness',
+      summaryPending:
+        'The summary appears once complete-day boundaries and completeness are available.'
+    },
+    realtime: {
+      title: 'Live activity',
+      description: 'Monitor short-window traffic and collection health.',
+      notRefreshing: 'Not refreshing',
+      pause: 'Pause',
+      pendingHint:
+        'The short-window API is not implemented; no fabricated live requests are shown.',
+      requests5m: 'Requests in 5 min',
+      pv5m: 'PV in 5 min',
+      lastUpdate: 'Last update',
+      nodes: 'Active nodes',
+      window: 'Live traffic',
+      windowHint: 'Recent aggregate changes',
+      health: 'Collection health',
+      healthHint: 'Node heartbeats and watermarks',
+      healthPending:
+        'Delays, offline nodes, and incomplete data appear when watermarks are available.'
+    },
+    visitors: {
+      title: 'Audience insights',
+      description: 'Understand visitors by region, client, and referrer.',
+      notEstimated: 'Unverified visitor figures are hidden',
+      privacyHint: 'UV, unique IP, and region metrics require mergeable privacy-aware rules.',
+      region: 'Regions',
+      regionHint: 'Resolved regions and unknown share',
+      client: 'Clients and devices',
+      clientHint: 'Browsers, systems, and device types',
+      referrer: 'Referrers',
+      referrerHint: 'Direct and external traffic',
+      pending: 'Shown after dimension aggregates and query APIs are available.'
+    },
+    errors: {
+      title: 'Error analysis',
+      description: 'Track error rates and find paths that need attention.',
+      clientHint: 'Client error requests',
+      serverHint: 'Server error requests',
+      other: 'Other statuses',
+      otherHint: 'Outside 2xx–5xx',
+      denominator: 'Error-rate denominator',
+      statusTrend: 'Status trend',
+      statusTrendHint: 'Observe errors over time',
+      trendPending: 'Status series will use the current filters when the trend API is ready.',
+      paths: 'Error paths',
+      pathsHint: 'Find frequently failing paths',
+      pathsPending: 'Path aggregates will appear without storing individual requests.'
+    },
+    request: {
+      title: 'Request records',
+      description: 'Filter requests after explicitly enabling the detail policy.',
+      export: 'Export',
+      disabled: 'Request storage is off',
+      disabledHint: 'Default mode stores aggregates only.',
+      search: 'Search IP or path',
+      allStatus: 'All statuses',
+      filter: 'Filter',
+      emptyTitle: 'Request records unavailable',
+      emptyHint: 'Confirm fields, scope, and retention before enabling.',
+      goSettings: 'Open analytics settings'
+    },
+    settings: {
+      title: 'Analytics settings',
+      description: 'Manage counting rules, retention, and request-record policy.',
+      pendingHint: 'The settings API is not implemented; controls remain read-only.',
+      statistics: 'Statistics and data',
+      statisticsHint: 'Control aggregation rules and history',
+      rule: 'Current rule',
+      ruleHint: 'Rule upgrades never mix historical definitions',
+      retention: 'Aggregate retention',
+      retentionHint: 'Cleanup removes expired buckets',
+      timezone: 'Analytics timezone',
+      timezoneHint: 'Defines daily-report boundaries',
+      details: 'Request-record storage',
+      detailsHint: 'Off by default; aggregates only',
+      storeDetails: 'Store request records',
+      storeDetailsHint: 'Requires explicit privacy and storage confirmation',
+      detailRetention: 'Record retention',
+      detailRetentionHint: 'Turning storage off does not immediately delete history',
+      fields:
+        'Allowed fields: time, method, path, status, and client IP. Bodies, Cookie, and Authorization are excluded.'
+    }
+  },
   logFormat: {
     title: 'Log formats',
     description:

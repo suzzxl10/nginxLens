@@ -1,5 +1,6 @@
 <template>
-  <section class="console-home" aria-labelledby="home-welcome">
+  <Overview v-if="true" />
+  <section v-else class="console-home" aria-labelledby="home-welcome">
     <nav class="product-nav" aria-label="访问分析页面">
       <button
         v-for="page in pages"
@@ -15,7 +16,7 @@
     <template v-else>
       <div class="console-home__welcome">
         <span class="console-home__eyebrow">NGINXLENS / OVERVIEW</span>
-        <h1 id="home-welcome">欢迎回来，{{ userStore.getUser.nickname }}。</h1>
+        <h1 id="home-welcome">欢迎回来。</h1>
         <p>在一个工作空间里，了解站点流量与采集情况。</p>
       </div>
       <div class="overview-hero">
@@ -68,11 +69,10 @@
   </section>
 </template>
 <script lang="ts" setup>
-import { useUserStore } from '@/store/modules/user'
+import Overview from '@/views/nginxlens/overview/index.vue'
 import ProductPages from './ProductPages.vue'
 
 defineOptions({ name: 'Index' })
-const userStore = useUserStore()
 const currentPage = ref('overview')
 const pages = [
   { id: 'overview', label: '访问概览' },
