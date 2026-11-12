@@ -29,7 +29,12 @@
     </header>
 
     <aside class="console-shell__directory" aria-label="主导航">
-      <Menu :key="String(appStore.getCollapse)" mode="vertical" class="console-shell__menu" />
+      <Menu
+        :key="String(appStore.getCollapse)"
+        mode="vertical"
+        workspace-first
+        class="console-shell__menu"
+      />
     </aside>
 
     <main class="console-shell__main">

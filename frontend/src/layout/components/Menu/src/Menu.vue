@@ -49,6 +49,10 @@ export default defineComponent({
     menus: {
       type: Array as PropType<AppRouteRecordRaw[]>,
       default: undefined
+    },
+    workspaceFirst: {
+      type: Boolean,
+      default: false
     }
   },
   setup(props) {
@@ -98,21 +102,30 @@ export default defineComponent({
       }
     }
 
-    const flattenWorkspaceRoot = (routes: AppRouteRecordRaw[]) =>
-      routes.flatMap((route) => {
+    const flattenWorkspaceRoot = (routes: AppRouteRecordRaw[]) => {
+      const workspace: AppRouteRecordRaw[] = []
+      const other: AppRouteRecordRaw[] = []
+      for (const route of routes) {
         const rootPath = pathResolve('/', route.path)
-        if (rootPath !== '/nginxlens' || !route.children?.length) return [route]
-        return route.children
-          .filter((child) => !child.meta?.hidden)
-          .map((child) => ({ ...child, path: pathResolve(rootPath, child.path) }))
-      })
+        if (rootPath === '/nginxlens' && !route.meta?.hidden && route.children?.length) {
+          workspace.push(
+            ...route.children
+              .filter((child) => !child.meta?.hidden)
+              .map((child) => ({ ...child, path: pathResolve(rootPath, child.path) }))
+          )
+        } else {
+          other.push(route)
+        }
+      }
+      return [...workspace, ...other]
+    }
 
     const routers = computed(() => {
       const sourceRouters =
         props.menus ||
         (props.split ? permissionStore.getMenuTabRouters : permissionStore.getRouters)
       if (!props.rootOnly) {
-        return flattenWorkspaceRoot(sourceRouters)
+        return props.workspaceFirst ? flattenWorkspaceRoot(sourceRouters) : sourceRouters
       }
       return sourceRouters.map(getRootOnlyMenuRoute)
     })
