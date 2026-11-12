@@ -113,6 +113,8 @@ export default defineComponent({
               .filter((child) => !child.meta?.hidden)
               .map((child) => ({ ...child, path: pathResolve(rootPath, child.path) }))
           )
+        } else if (rootPath.startsWith('/nginxlens/') && !route.meta?.hidden) {
+          workspace.push(route)
         } else {
           other.push(route)
         }
