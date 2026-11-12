@@ -117,7 +117,8 @@ export default defineComponent({
           other.push(route)
         }
       }
-      return [...workspace, ...other]
+      const hasOverview = workspace.some((route) => route.path === '/nginxlens/overview')
+      return [...workspace, ...other.filter((route) => !hasOverview || route.name !== 'Home')]
     }
 
     const routers = computed(() => {
@@ -133,6 +134,13 @@ export default defineComponent({
     const activeMenu = computed(() => {
       const { meta, path } = unref(currentRoute)
       const currentPath = (meta.activeMenu as string) || path
+      if (
+        props.workspaceFirst &&
+        currentPath === '/index' &&
+        unref(routers).some((route) => route.path === '/nginxlens/overview')
+      ) {
+        return '/nginxlens/overview'
+      }
       if (props.rootOnly) {
         return (
           permissionStore.getMenuRootPath ||
