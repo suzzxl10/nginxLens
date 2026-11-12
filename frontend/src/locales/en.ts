@@ -4,6 +4,7 @@ export default {
     description:
       'Manage Nginx formats used by log sources. Formats in use cannot be edited or deleted.',
     edit: 'Edit log format',
+    delete: 'Delete',
     builtIn: 'Built-in',
     deleteConfirm: 'Delete this log format?',
     search: 'Search format names'

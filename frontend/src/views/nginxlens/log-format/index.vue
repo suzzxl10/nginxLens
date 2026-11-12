@@ -21,7 +21,7 @@
         <el-button link @click="load">{{ t('source.retry') }}</el-button></div
       >
       <el-table v-else v-loading="loading" :data="filtered" row-key="id">
-        <el-table-column :label="t('source.formatName')" min-width="180">
+        <el-table-column :label="t('source.formatName')" min-width="160">
           <template #default="{ row }"
             >{{ row.name }}
             <el-tag v-if="row.id === 'nginx_combined'" size="small">{{
@@ -29,14 +29,14 @@
             }}</el-tag></template
           >
         </el-table-column>
-        <el-table-column :label="t('source.formatContent')" min-width="300"
+        <el-table-column :label="t('source.formatContent')" min-width="420"
           ><template #default="{ row }"
             ><code class="format-code">{{ row.content }}</code></template
           ></el-table-column
         >
-        <el-table-column :label="t('source.actions')" width="150"
+        <el-table-column :label="t('source.actions')" width="160"
           ><template #default="{ row }">
-            <template v-if="row.id !== 'nginx_combined'">
+            <div v-if="row.id !== 'nginx_combined'" class="format-actions">
               <el-button
                 link
                 type="primary"
@@ -49,9 +49,9 @@
                 type="danger"
                 v-hasPermi="['nginxlens:log-format:delete']"
                 @click="remove(row as api.LogFormat)"
-                >{{ t('common.del') }}</el-button
+                >{{ t('logFormat.delete') }}</el-button
               >
-            </template>
+            </div>
           </template></el-table-column
         >
       </el-table>
@@ -193,8 +193,26 @@ onMounted(load)
 }
 
 .format-code {
+  display: block;
+  padding: 10px 12px;
+  line-height: 1.65;
+  color: var(--el-text-color-regular);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+
+.format-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  white-space: nowrap;
+}
+
+.format-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 
 small {

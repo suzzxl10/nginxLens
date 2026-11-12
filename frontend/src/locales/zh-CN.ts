@@ -3,6 +3,7 @@ export default {
     title: '日志格式管理',
     description: '管理日志来源使用的 Nginx 格式。已被来源使用的格式不可修改或删除。',
     edit: '编辑日志格式',
+    delete: '删除',
     builtIn: '内置',
     deleteConfirm: '确定删除此日志格式吗？',
     search: '搜索格式名称'
