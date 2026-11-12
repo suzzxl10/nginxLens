@@ -117,8 +117,12 @@ export default defineComponent({
           other.push(route)
         }
       }
-      const hasOverview = workspace.some((route) => route.path === '/nginxlens/overview')
-      return [...workspace, ...other.filter((route) => !hasOverview || route.name !== 'Home')]
+      const home = other.filter((route) => route.name === 'Home')
+      return [
+        ...home,
+        ...workspace.filter((route) => route.path !== '/nginxlens/overview'),
+        ...other.filter((route) => route.name !== 'Home')
+      ]
     }
 
     const routers = computed(() => {
@@ -134,12 +138,8 @@ export default defineComponent({
     const activeMenu = computed(() => {
       const { meta, path } = unref(currentRoute)
       const currentPath = (meta.activeMenu as string) || path
-      if (
-        props.workspaceFirst &&
-        currentPath === '/index' &&
-        unref(routers).some((route) => route.path === '/nginxlens/overview')
-      ) {
-        return '/nginxlens/overview'
+      if (props.workspaceFirst && currentPath === '/nginxlens/overview') {
+        return '/index'
       }
       if (props.rootOnly) {
         return (
