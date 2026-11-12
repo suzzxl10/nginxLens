@@ -15,12 +15,12 @@
 
 | 目标 | 入口 |
 | --- | --- |
-| 了解文档结构与当前边界 | [文档导航](docs/README.md) |
-| 查看产品范围与隐私要求 | [产品设计](docs/product-design.md) |
-| 查看已确定的页面与交互 | [工作台 UX](docs/pulse-prototype/index.html) · [登录 UX](docs/pulse-prototype/login.html) |
-| 配置并启动现有项目 | [本地开发指南](docs/local-development.md) |
-| 开始开发业务 | [开发计划](docs/development-plan.md) · [框架设计](docs/framework-design.md) |
-| 核对交互完成标准 | [UX 验收](docs/ux-acceptance.md) |
+| 了解文档结构与当前边界 | [文档导航](doc/README.md) |
+| 查看产品范围与隐私要求 | [产品设计](doc/product-design.md) |
+| 查看已确定的页面与交互 | [工作台 UX](doc/pulse-prototype/index.html) · [登录 UX](doc/pulse-prototype/login.html) |
+| 配置并启动现有项目 | [本地开发指南](doc/local-development.md) |
+| 开始开发业务 | [开发计划](doc/development-plan.md) · [框架设计](doc/framework-design.md) |
+| 核对交互完成标准 | [UX 验收](doc/ux-acceptance.md) |
 
 ## 项目目录
 
@@ -30,21 +30,21 @@
 | [backend/](backend/README.md) | Java 21、Spring Boot、Maven 多模块中央服务 |
 | agent/ | 采集 Agent 预留目录，尚无 Go 工程 |
 | deploy/ | 部署预留目录，尚无 Compose 或安装脚本 |
-| docs/ | 产品、设计、开发、验收及独立原型 |
-| [sketches/](sketches/README.md) | 设计方向比较记录，后续开发以主 UX 为准 |
+| doc/ | 产品、设计、开发、验收及独立原型 |
+| [doc/sketches/](doc/sketches/README.md) | 设计方向比较记录，后续开发以主 UX 为准 |
 
 ## 查看 UX
 
 在仓库根目录使用 PowerShell：
 
 ```powershell
-Start-Process docs/pulse-prototype/index.html
-Start-Process docs/pulse-prototype/login.html
+Start-Process doc/pulse-prototype/index.html
+Start-Process doc/pulse-prototype/login.html
 ```
 
 无需运行前后端。所有数据和操作均为本地演示，不要输入真实凭据或日志。
 
-实际应用启动需要 Node.js、JDK、Maven，以及 ZXL 依赖、数据库初始化和 Redis 环境，见[本地开发指南](docs/local-development.md)。当前配置中，前端默认端口为 80，后端 local 端口为 18080；端口以实际配置和启动输出为准。
+实际应用启动需要 Node.js、JDK、Maven，以及 ZXL 依赖、数据库初始化和 Redis 环境，见[本地开发指南](doc/local-development.md)。当前配置中，前端默认端口为 80，后端 local 端口为 18080；端口以实际配置和启动输出为准。
 
 ## 协作与验证
 

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>登录 · 流镜</title>
+<style>
+:root{--ink:#223f49;--muted:#7b908c;--accent:#087f80;--line:#dce7e2;--mint:#b5eddb}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#fff;font:14px/1.6 "Aptos","PingFang SC","Microsoft YaHei",sans-serif}
+button,input,select{font:inherit}button,a,input{ -webkit-tap-highlight-color:transparent}button{cursor:pointer}a{color:inherit;text-decoration:none}
+.login-layout{display:grid;grid-template-columns:minmax(400px,.95fr) minmax(480px,1.05fr);min-height:100dvh}
+.brand-side{display:flex;position:relative;flex-direction:column;padding:44px 56px 32px;background:#14333f;color:#f0f8f4;overflow:hidden}
+.brand{display:inline-flex;align-items:center;gap:12px;font-size:21px;font-weight:600;width:fit-content}
+.brand-mark{display:block;width:40px;height:40px;flex-shrink:0}.brand span{letter-spacing:1px}
+.brand-copy{margin:auto 0;padding:65px 0 20px;position:relative;z-index:1}
+.eyebrow{font-size:11px;color:#8fb3b6;letter-spacing:2px;margin-bottom:22px}
+.brand-copy h1{font-size:clamp(32px,3.1vw,47px);font-weight:400;line-height:1.45;letter-spacing:-1px;margin:0 0 24px}
+.brand-copy>p{max-width:360px;color:#96b7bb;font-size:14px;line-height:1.9;margin:0}
+.signal{display:block;width:min(100%,465px);height:auto;margin:40px 0 25px;overflow:visible}
+.brand-foot{font-size:11px;letter-spacing:.3px;color:#80a3ab;display:flex;align-items:center;gap:8px}.brand-foot:before{content:'';width:5px;height:5px;background:#9acdb9;border-radius:50%}
+.form-side{display:flex;min-width:0;flex-direction:column;padding:36px 56px 24px;position:relative}
+.top-tools{display:flex;align-items:center;justify-content:flex-end;gap:22px}
+.back-link{font-size:12px;color:#84978e;display:inline-flex;align-items:center;gap:5px}.back-link:hover{color:#087f80}
+.languages{display:inline-flex;padding:3px;gap:2px;background:#f5f8f6;border:1px solid #e3eae6;border-radius:8px}
+.languages button{font-size:11px;padding:5px 9px;color:#81938a;background:none;border:0;border-radius:5px;min-height:28px}.languages button[aria-pressed=true]{background:white;color:#2a6354;box-shadow:0 1px 4px #193c2a12}
+.login-stage{flex:1;display:flex;align-items:center;justify-content:center;padding:65px 0}
+.login-form{width:100%;max-width:370px}
+.form-kicker{font-size:11px;color:#6f9383;letter-spacing:1.3px;margin-bottom:13px}
+.login-form h2{font-size:32px;font-weight:500;letter-spacing:-.7px;margin:0 0 10px}
+.form-description{color:#85958e;font-size:13px;margin:0 0 34px;line-height:1.8}
+.field{margin-top:23px}.field>label{display:block;font-size:12px;font-weight:600;color:#3f6054;margin-bottom:9px}
+.field input:not([type=checkbox]){width:100%;height:48px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:12px 14px;outline:0;color:#294d42;transition:border-color .15s,box-shadow .15s}
+.field input::placeholder{color:#a3b1aa;font-size:13px}.field input:focus{border-color:#69aaa1;box-shadow:0 0 0 3px #edf6f2}.field input[aria-invalid=true]{border-color:#ca8877;box-shadow:0 0 0 3px #fff4ef}
+.password-wrap{position:relative}.password-wrap input{padding-right:48px!important}
+.password-button{position:absolute;right:4px;top:4px;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:6px;background:none;color:#92a39a}.password-button:hover{color:#386e5a;background:#f3f8f4}
+.icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.remember{display:flex;gap:8px;align-items:center;width:fit-content;font-size:12px;color:#718b7d;margin:20px 0 25px;cursor:pointer}.remember input{accent-color:#087f80;width:14px;height:14px;margin:0}
+.submit{width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:10px;background:#087f80;color:white;border:1px solid #087f80;border-radius:8px;font-weight:500;transition:background .15s}
+.submit:hover{background:#076e70}.submit:disabled{cursor:wait;background:#428e89;border-color:#428e89}.submit:active:not(:disabled){transform:translateY(1px)}
+.login-hint{margin:22px 0 0;color:#97a69e;font-size:11px;line-height:1.8;text-align:center}
+.field-error{display:block;margin:7px 0 0;color:#b26755;font-size:12px}
+.form-error{margin:0 0 23px;padding:13px 15px;background:#fff6f2;border:1px solid #ecd9cf;border-radius:8px;color:#a26753;font-size:12px;line-height:1.7}
+[hidden]{display:none!important}
+.form-foot{font-size:10px;color:#a0afa6;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.review{font-size:11px;color:#8da092;margin-top:20px;border-top:1px solid #edf2ee;padding-top:14px}.review summary{cursor:pointer;width:fit-content}.review label{display:block;margin:12px 0 6px}.review select{width:100%;padding:7px 9px;color:#658171;border:1px solid #dfe8e2;border-radius:6px;background:#fff;font-size:12px}.review p{font-size:11px;line-height:1.8}
+.spinner{display:none;width:15px;height:15px;border:1.5px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}.submit:disabled .spinner{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+button:focus-visible,a:focus-visible,summary:focus-visible,select:focus-visible,input[type=checkbox]:focus-visible{outline:2px solid #6ab4a4;outline-offset:3px}
+html[lang=en] .brand-copy h1{font-size:clamp(31px,3vw,45px);letter-spacing:-1.4px;line-height:1.3}
+@media(min-width:1500px){.brand-side{padding:50px 76px 36px}.form-side{padding:40px 70px 28px}.brand-copy{padding-top:70px}}
+@media(max-width:1050px){.login-layout{grid-template-columns:minmax(300px,.85fr) minmax(400px,1.15fr)}.brand-side{padding:35px 32px 28px}.form-side{padding:30px 32px 24px}.brand-copy h1{font-size:33px}.signal{margin-top:30px}}
+@media(max-width:760px){.login-layout{display:block}.brand-side{padding:24px;background:#14333f;overflow:visible}.brand{font-size:18px;gap:10px}.brand-mark{width:33px;height:33px}.brand-copy,.brand-foot{display:none}.form-side{padding:24px 26px;min-height:calc(100dvh - 81px)}.top-tools{justify-content:space-between;gap:16px}.login-stage{padding:48px 0 42px;align-items:flex-start}.login-form{max-width:390px}.login-form h2{font-size:29px}.form-description{margin-bottom:28px}.form-foot{padding-top:5px}}
+@media(max-width:360px){.form-side{padding:20px}.login-stage{padding:35px 0}.login-form h2{font-size:27px}.back-link{font-size:11px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
+.form-description,.remember,.login-hint,.form-foot,.review,.back-link{color:#5f756a}
+.form-kicker{color:#4f7866}.languages button{color:#5f756a}
+.field input::placeholder{color:#61786b}
+.field input:not([type=checkbox]),.review select{border-color:#82978b}
+.brand-side{background:#0c1e36}.brand-foot{color:#abc3db}.eyebrow{color:#9cbdda}
+.brand-copy>p{color:#b4cadf}
+.form-side{background:#fff;color:#0f172a}
+.login-form h2{color:#0f172a}
+.form-description,.remember,.login-hint,.form-foot,.review,.back-link,.languages button{color:#52647b}
+.form-kicker,.field>label{color:#30576a}
+.field input:not([type=checkbox]),.review select{border-color:#7b8ca5;color:#25344c}
+.field input::placeholder{color:#52647b}
+.field input:focus{border-color:#008b75;box-shadow:0 0 0 3px #d9f8ed}
+.submit{background:#00796f;border-color:#00796f}.submit:hover{background:#00675e}
+.submit:disabled{background:#00796f;border-color:#00796f;opacity:.7}
+.languages{background:#f1f5f9;border-color:#d7e0ea}
+.languages button[aria-pressed=true]{color:#006d61;box-shadow:none}
+.form-error{background:#fff1f0;border-color:#efb3ac;color:#a62b21}
+.field-error{color:#a62b21}
+.brand-mark rect{fill:#42e0b1}.brand-mark path{stroke:#073b40}.brand-mark circle{fill:#073b40}
+.signal>path:nth-of-type(-n+2){stroke:#294564}
+.signal>path:nth-of-type(3){stroke:#42e0b1;stroke-width:2.6}
+.signal>path:nth-of-type(4){stroke:#54a3ee;stroke-width:1.8}
+.signal>circle:first-of-type{fill:#0c1e36;stroke:#1eb99a}.signal>circle:last-of-type{fill:#42e0b1}
+@media(max-width:760px){
+ .languages button{min-width:44px;min-height:44px}
+ .password-button{width:44px;height:44px;right:2px;top:2px}
+ .remember{min-height:44px;margin:12px 0 18px}
+ .back-link,.review summary{min-height:44px;display:inline-flex;align-items:center}
+}
+
+.brand-copy{padding-top:40px}
+.scene-3d{width:100%;height:320px;position:relative;perspective:1100px;margin:20px 0 10px;pointer-events:none}
+.scene-world{--scene-scale:1;position:absolute;left:50%;top:0;width:360px;height:300px;margin-left:-180px;transform-style:preserve-3d}
+.scene-3d:after{content:'';position:absolute;left:50%;bottom:18px;width:210px;height:25px;margin-left:-105px;background:#061425;border-radius:50%}
+.scene-3d.motion-paused,.scene-3d.motion-paused *{animation-play-state:paused!important}
+.scene-controls{text-align:center;margin-top:0}
+.motion-toggle{min-height:36px;padding:6px 13px;background:transparent;border:1px solid #31556d;border-radius:7px;color:#b5ddd4;font-size:11px}
+.motion-toggle:hover{background:#163a50}.motion-toggle:disabled{opacity:.65;cursor:default}
+@media(min-width:761px) and (max-width:1050px){.scene-world{--scene-scale:.8}.scene-3d{height:270px}.brand-copy{padding-top:30px}}
+@media(prefers-reduced-motion:reduce){.scene-world{--scene-x:0deg!important;--scene-y:0deg!important}}
+@supports not (transform-style:preserve-3d){.scene-3d{display:none}}
+.scene-world{transform:scale(var(--scene-scale)) rotateX(-23deg) rotateZ(-9deg);animation:cube-bob 8s ease-in-out infinite}
+  .cube-spin{position:absolute;left:100px;top:65px;width:160px;height:160px;transform-style:preserve-3d;transform:rotateY(28deg);animation:cube-turn 28s linear infinite}
+  .cube-face{position:absolute;inset:0;display:grid;place-items:center;border:1.5px solid #56eac0;border-radius:2px;backface-visibility:hidden;color:#c1ffe7;background:#087b69}
+  .cube-face svg{width:104px;height:104px}
+  .cube-face--front{transform:translateZ(80px);background:#087b69}
+  .cube-face--right{transform:rotateY(90deg) translateZ(80px);background:#104a6c;border-color:#64b5df;color:#a6dcff}
+  .cube-face--back{transform:rotateY(180deg) translateZ(80px);background:#0a5363}
+  .cube-face--left{transform:rotateY(-90deg) translateZ(80px);background:#07675c}
+  .cube-face--top{transform:rotateX(90deg) translateZ(80px);background:#43dfb0;color:#07584e;border-color:#a6ffe1}
+  .cube-face--bottom{transform:rotateX(-90deg) translateZ(80px);background:#082d40;color:#83c9cc}
+  @keyframes cube-turn{from{transform:rotateY(28deg)}to{transform:rotateY(388deg)}}
+  @keyframes cube-bob{0%,100%{transform:translateY(0) scale(var(--scene-scale)) rotateX(calc(-23deg + var(--scene-x,0deg))) rotateZ(-9deg) rotateY(var(--scene-y,0deg))}50%{transform:translateY(-12px) scale(var(--scene-scale)) rotateX(calc(-19deg + var(--scene-x,0deg))) rotateZ(-6deg) rotateY(var(--scene-y,0deg))}}
+</style>
+</head>
+<body>
+<main class="login-layout">
+ <section class="brand-side" aria-label="流镜">
+  <a class="brand" href="../../pulse-prototype/index.html" aria-label="流镜工作台">
+   <svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#B5EDDB"/><path d="M10 27V15a5 5 0 0 1 5-5h10M30 13v12a5 5 0 0 1-5 5H15" stroke="#1D5054" stroke-width="2.2" stroke-linecap="round"/><path d="m14 25 6-6 4 3 5-7" stroke="#1D5054" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="29" cy="15" r="2.2" fill="#1D5054"/></svg>
+   <span data-text="brand">流镜</span>
+  </a>
+  <div class="brand-copy">
+   <div class="eyebrow" data-text="product">自托管访问分析</div>
+   <h1><span data-text="headline1">看清每一次访问，</span><br><span data-text="headline2">掌握每一处变化。</span></h1>
+   <p data-text="intro">把分散的日志汇成清晰的视野，让流量、站点与采集状态，一处可见。</p>
+   <div class="scene-3d" aria-hidden="true"><div class="scene-world"><div class="cube-spin"><div class="cube-face cube-face--front"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M13 47V24a9 9 0 0 1 9-9h24M51 17v23a9 9 0 0 1-9 9H18" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><path d="m21 40 10-11 7 5 11-14" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="cube-face cube-face--right"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 48h36M14 36h36M14 24h36" fill="none" stroke="currentColor" opacity=".2"/><path d="M14 44 23 38 31 41 39 27 49 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49" cy="18" r="3" fill="currentColor"/></svg></div><div class="cube-face cube-face--back"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M13 47V24a9 9 0 0 1 9-9h24M51 17v23a9 9 0 0 1-9 9H18" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><path d="m21 40 10-11 7 5 11-14" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="cube-face cube-face--left"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 48h36M14 36h36M14 24h36" fill="none" stroke="currentColor" opacity=".2"/><path d="M14 44 23 38 31 41 39 27 49 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49" cy="18" r="3" fill="currentColor"/></svg></div><div class="cube-face cube-face--top"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M13 47V24a9 9 0 0 1 9-9h24M51 17v23a9 9 0 0 1-9 9H18" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><path d="m21 40 10-11 7 5 11-14" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="cube-face cube-face--bottom"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 48h36M14 36h36M14 24h36" fill="none" stroke="currentColor" opacity=".2"/><path d="M14 44 23 38 31 41 39 27 49 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49" cy="18" r="3" fill="currentColor"/></svg></div></div></div></div>
+  </div>
+  <div class="brand-foot" data-text="privacy">默认仅保存汇总，请求明细由你决定。</div>
+ </section>
+ <section class="form-side" aria-labelledby="login-title">
+  <header class="top-tools">
+   <a class="back-link" href="../../pulse-prototype/index.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span data-text="preview">浏览 UX 原型</span></a>
+   <div class="languages" aria-label="界面语言"><button type="button" data-lang="zh" lang="zh-CN">中文</button><button type="button" data-lang="en" lang="en">EN</button></div>
+  </header>
+  <div class="login-stage">
+   <form class="login-form" id="login-form" novalidate>
+    <div class="form-kicker" data-text="workspace">你的分析工作空间</div>
+    <h2 id="login-title" data-text="welcome">欢迎回来</h2>
+    <p class="form-description" data-text="description">登录流镜，继续了解你的网站。</p>
+    <div class="form-error" id="login-error" role="alert" tabindex="-1" hidden></div>
+    <div class="field"><label for="login-account" data-text="account">账号</label><input id="login-account" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required data-placeholder="accountPlaceholder" placeholder="请输入账号"><span id="account-error" class="field-error" hidden></span></div>
+    <div class="field"><label for="login-password" data-text="password">密码</label><div class="password-wrap"><input id="login-password" name="password" type="password" autocomplete="current-password" required data-placeholder="passwordPlaceholder" placeholder="请输入密码"><button class="password-button" id="password-toggle" type="button" aria-label="显示密码" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path id="eye-slash" d="m4 3 16 18" hidden/></svg></button></div><span id="password-error" class="field-error" hidden></span></div>
+    <label class="remember"><input id="remember-account" type="checkbox"><span data-text="remember">记住账号</span></label>
+    <button class="submit" id="login-submit" type="submit"><span class="spinner" aria-hidden="true"></span><span id="submit-text" data-text="submit" aria-live="polite">登录工作台</span><svg class="icon" id="submit-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+    <p class="login-hint" data-text="help">无法登录？请联系系统管理员。</p>
+    <details class="review"><summary data-text="review">体验登录状态</summary><label for="login-scenario" data-text="scenario">模拟登录结果</label><select id="login-scenario"><option value="success" data-text="success">登录成功</option><option value="invalid" data-text="invalidOption">账号或密码错误</option><option value="network" data-text="networkOption">连接失败</option><option value="disabled" data-text="disabledOption">账号停用</option><option value="limited" data-text="limitedOption">尝试次数过多</option></select><p data-text="demoHelp">演示时输入任意非空账号和密码。请勿使用真实凭据；内容不会提交或保存，勾选记住账号时仅在本机保存账号。</p></details>
+   </form>
+  </div>
+  <footer class="form-foot"><span data-text="footer">UX 交互原型 · 不连接后端</span><span>·</span><span data-text="copyright">流镜</span></footer>
+ </section>
+</main>
+<script>
+(function(){
+ // 与工作台共享语言偏好；演示不发送登录请求，也不存储密码。
+ const copy={
+  zh:{brand:'流镜',product:'自托管访问分析',headline1:'看清每一次访问，',headline2:'掌握每一处变化。',intro:'把分散的日志汇成清晰的视野，让流量、站点与采集状态，一处可见。',privacy:'默认仅保存汇总，请求明细由你决定。',preview:'浏览 UX 原型',workspace:'你的分析工作空间',welcome:'欢迎回来',description:'登录流镜，继续了解你的网站。',account:'账号',password:'密码',accountPlaceholder:'请输入账号',passwordPlaceholder:'请输入密码',remember:'记住账号',submit:'登录工作台',help:'无法登录？请联系系统管理员。',footer:'UX 交互原型 · 不连接后端',copyright:'流镜',review:'体验登录状态',scenario:'模拟登录结果',success:'登录成功',invalidOption:'账号或密码错误',networkOption:'连接失败',disabledOption:'账号停用',limitedOption:'尝试次数过多',demoHelp:'演示时输入任意非空账号和密码。请勿使用真实凭据；内容不会提交或保存，勾选记住账号时仅在本机保存账号。',requiredAccount:'请输入账号',requiredPassword:'请输入密码',invalid:'账号或密码不正确，请检查后重试。',network:'暂时无法连接服务，请稍后重试。输入内容已保留。',disabled:'该账号已停用，请联系管理员。',limited:'尝试次数过多，请稍后重试。',busy:'正在登录…',entering:'正在进入工作台…',retry:'重试登录',show:'显示密码',hide:'隐藏密码',title:'登录 · 流镜',language:'界面语言'},
+  en:{brand:'NginxLens',product:'SELF-HOSTED ACCESS ANALYTICS',headline1:'Every visit, in focus.',headline2:'Every change, in view.',intro:'Bring distributed logs into one clear view of your traffic, sites and collection health.',privacy:'Aggregates by default. Request storage is your choice.',preview:'Explore UX prototype',workspace:'YOUR ANALYTICS WORKSPACE',welcome:'Welcome back',description:'Sign in to continue exploring your website.',account:'Account',password:'Password',accountPlaceholder:'Enter your account',passwordPlaceholder:'Enter your password',remember:'Remember account',submit:'Sign in',help:'Need help signing in? Contact your administrator.',footer:'UX prototype · No backend connection',copyright:'NginxLens',review:'Preview login states',scenario:'Simulated result',success:'Successful sign-in',invalidOption:'Invalid credentials',networkOption:'Connection failed',disabledOption:'Account disabled',limitedOption:'Too many attempts',demoHelp:'Use any non-empty account and password for this demo. Do not use real credentials. Nothing is submitted or stored, except the account locally if Remember account is selected.',requiredAccount:'Enter your account',requiredPassword:'Enter your password',invalid:'The account or password is incorrect. Check and try again.',network:'Unable to connect. Please try again later. Your input is preserved.',disabled:'This account is disabled. Contact your administrator.',limited:'Too many attempts. Please try again later.',busy:'Signing in…',entering:'Opening workspace…',retry:'Try again',show:'Show password',hide:'Hide password',title:'Sign in · NginxLens',language:'Interface language'}
+ };
+ let locale='zh',busy=false,errorKey='',submitKey='submit',fieldErrors={};
+ const form=document.getElementById('login-form'),account=document.getElementById('login-account'),password=document.getElementById('login-password'),remember=document.getElementById('remember-account'),submit=document.getElementById('login-submit'),banner=document.getElementById('login-error'),toggle=document.getElementById('password-toggle');
+ try{locale=localStorage.getItem('nginxlens-ux-language')==='en'?'en':'zh';const cached=localStorage.getItem('nginxlens-ux-demo-account');if(cached){account.value=cached;remember.checked=true}}catch{}
+ function render(){
+  document.documentElement.lang=locale==='zh'?'zh-CN':'en';document.title=copy[locale].title;
+  document.querySelectorAll('[data-text]').forEach(el=>el.textContent=copy[locale][el.dataset.text]);
+  document.querySelectorAll('[data-placeholder]').forEach(el=>el.placeholder=copy[locale][el.dataset.placeholder]);
+  document.querySelectorAll('[data-lang]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.lang===locale)));
+  document.querySelector('.languages').setAttribute('aria-label',copy[locale].language);
+  document.querySelector('.brand').setAttribute('aria-label',copy[locale].brand);document.querySelector('.brand-side').setAttribute('aria-label',copy[locale].brand);
+  document.getElementById('submit-text').textContent=copy[locale][submitKey];
+  banner.hidden=!errorKey;if(errorKey)banner.textContent=copy[locale][errorKey];
+  for(const [key,input] of Object.entries({account,password})){const error=document.getElementById(key+'-error');error.hidden=!fieldErrors[key];if(fieldErrors[key]){error.textContent=copy[locale][fieldErrors[key]];input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',error.id)}else{input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby')}}
+  toggle.setAttribute('aria-label',copy[locale][password.type==='password'?'show':'hide']);toggle.setAttribute('aria-pressed',String(password.type==='text'));document.getElementById('eye-slash').hidden=password.type==='password';
+ }
+ document.querySelectorAll('[data-lang]').forEach(button=>button.onclick=()=>{locale=button.dataset.lang;try{localStorage.setItem('nginxlens-ux-language',locale)}catch{}render()});
+ toggle.onclick=()=>{password.type=password.type==='password'?'text':'password';render();password.focus({preventScroll:true})};
+ for(const [key,input] of Object.entries({account,password}))input.addEventListener('input',()=>{delete fieldErrors[key];errorKey='';submitKey='submit';render()});
+ remember.onchange=()=>{if(!remember.checked)try{localStorage.removeItem('nginxlens-ux-demo-account')}catch{}};
+ form.onsubmit=event=>{
+  event.preventDefault();if(busy)return;fieldErrors={};errorKey='';
+  if(!account.value.trim())fieldErrors.account='requiredAccount';
+  if(!password.value)fieldErrors.password='requiredPassword';
+  render();if(Object.keys(fieldErrors).length){(fieldErrors.account?account:password).focus();return}
+  busy=true;submit.disabled=true;account.readOnly=true;password.readOnly=true;toggle.disabled=true;document.getElementById('submit-arrow').hidden=true;submitKey='busy';form.setAttribute('aria-busy','true');render();
+  const scenario=document.getElementById('login-scenario').value;
+  setTimeout(()=>{
+   if(scenario==='success'){try{if(remember.checked)localStorage.setItem('nginxlens-ux-demo-account',account.value.trim());else localStorage.removeItem('nginxlens-ux-demo-account')}catch{}submitKey='entering';password.value='';render();setTimeout(()=>location.assign('../../pulse-prototype/index.html#overview'),400);return}
+   busy=false;submit.disabled=false;account.readOnly=false;password.readOnly=false;toggle.disabled=false;document.getElementById('submit-arrow').hidden=false;form.setAttribute('aria-busy','false');errorKey=scenario;submitKey='retry';render();banner.focus({preventScroll:true});
+  },650);
+ };
+ // 页面离开时清空密码，返回页面不保留登录中的按钮状态。
+ window.addEventListener('pagehide',()=>{password.value=''});
+ window.addEventListener('pageshow',event=>{if(event.persisted){busy=false;submit.disabled=false;account.readOnly=false;password.readOnly=false;toggle.disabled=false;document.getElementById('submit-arrow').hidden=false;form.setAttribute('aria-busy','false');submitKey='submit';render()}});
+ render();
+})();
+</script>
+<script>
+(function(){
+ // 只对精确指针启用轻微视差，表单不参与三维变换。
+ const side=document.querySelector('.brand-side'),world=document.querySelector('.scene-world');
+ const fine=matchMedia('(pointer:fine)'),reduce=matchMedia('(prefers-reduced-motion:reduce)');
+ let frame=0,pending=null;
+ function reset(){cancelAnimationFrame(frame);frame=0;pending=null;world.style.removeProperty('--scene-x');world.style.removeProperty('--scene-y')}
+ side.addEventListener('pointermove',event=>{
+  if(!fine.matches||reduce.matches||innerWidth<=760||world.closest('.scene-3d').classList.contains('motion-paused'))return;
+  const rect=side.getBoundingClientRect();pending={x:((event.clientY-rect.top)/rect.height-.5)*5,y:((event.clientX-rect.left)/rect.width-.5)*5};
+  if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(pending&&!world.closest('.scene-3d').classList.contains('motion-paused')){world.style.setProperty('--scene-x',pending.x+'deg');world.style.setProperty('--scene-y',pending.y+'deg')}});
+ });
+ side.addEventListener('pointerleave',reset);reduce.addEventListener('change',reset);fine.addEventListener('change',reset);window.addEventListener('resize',reset);window.addEventListener('pagehide',reset);
+})();
+</script>
+<script>
+(function(){
+ // 动效独立于登录表单，自动播放并支持暂停、后台暂停与减少动态效果。
+ const scene=document.querySelector('.scene-3d'),controls=document.createElement('div'),button=document.createElement('button');
+ controls.className='scene-controls';button.type='button';button.className='motion-toggle';controls.appendChild(button);scene.after(controls);
+ const reduce=matchMedia('(prefers-reduced-motion:reduce)');let paused=false;
+ try{paused=localStorage.getItem('nginxlens-ux-login-motion')==='paused'}catch{}
+ function update(){
+  scene.classList.toggle('motion-paused',paused||reduce.matches||document.hidden);
+  const en=document.documentElement.lang==='en';
+  button.textContent=reduce.matches?(en?'Motion is reduced':'已减少动态效果'):paused?(en?'Resume animation':'继续动效'):(en?'Pause animation':'暂停动效');
+  button.setAttribute('aria-pressed',String(paused));button.disabled=reduce.matches;
+  document.querySelectorAll('[data-variant-zh]').forEach(el=>el.textContent=el.getAttribute(en?'data-variant-en':'data-variant-zh'));
+ }
+ button.onclick=()=>{paused=!paused;try{localStorage.setItem('nginxlens-ux-login-motion',paused?'paused':'auto')}catch{}update()};
+ reduce.addEventListener('change',update);document.addEventListener('visibilitychange',update);new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});update();
+})();
+</script>
+<style>.variant-info{position:fixed;right:18px;bottom:16px;padding:8px 12px;border:1px solid #dce7e2;border-radius:7px;background:#fff;color:#52647b;font-size:11px;z-index:5}.variant-info a{margin-left:10px;color:#00796f}@media(max-width:760px){.variant-info{position:static;text-align:center;border:0}}</style><div class="variant-info"><span data-variant-zh="数据立方体" data-variant-en="Data cube">数据立方体</span><a href="../login-3d.html" data-variant-zh="对比方案" data-variant-en="Compare">对比方案</a></div><script>document.querySelectorAll("[data-variant-zh]").forEach(el=>el.textContent=el.getAttribute(document.documentElement.lang==="en"?"data-variant-en":"data-variant-zh"))</script></body>
+</html>
