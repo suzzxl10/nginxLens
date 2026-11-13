@@ -7,13 +7,17 @@
       >
       <div class="workspace-list__actions"><slot name="actions"></slot></div>
     </header>
-    <div class="workspace-list__mobile-controls">
-      <el-button v-if="$slots.aside" :aria-expanded="asideOpen" @click="asideOpen = !asideOpen"
+    <div v-if="$slots.aside" class="workspace-list__mobile-controls">
+      <el-button :aria-expanded="asideOpen" :aria-controls="asideId" @click="asideOpen = !asideOpen"
         ><Icon icon="ep:office-building" />部门目录</el-button
       >
     </div>
     <div class="workspace-list__layout" :class="{ 'has-aside': $slots.aside }">
-      <aside v-if="$slots.aside" class="workspace-list__aside" :class="{ 'is-open': asideOpen }"
+      <aside
+        v-if="$slots.aside"
+        :id="asideId"
+        class="workspace-list__aside"
+        :class="{ 'is-open': asideOpen }"
         ><div class="workspace-list__aside-title"><Icon icon="ep:office-building" />组织部门</div
         ><slot name="aside"></slot
       ></aside>
@@ -104,6 +108,7 @@ defineEmits<{ refresh: []; 'clear-selection': [] }>()
 const compact = ref(false)
 const asideOpen = ref(false)
 const filtersOpen = ref(false)
+const asideId = useId()
 const filtersId = useId()
 </script>
 <style scoped lang="scss">
@@ -420,6 +425,18 @@ const filtersId = useId()
     &__filters :deep(.el-select__wrapper) {
       min-height: 44px;
     }
+  }
+}
+
+@media (width <= 480px) {
+  .workspace-list__toolbar {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    flex-wrap: wrap;
+  }
+
+  .workspace-list__active-tab {
+    min-height: 38px;
   }
 }
 </style>
