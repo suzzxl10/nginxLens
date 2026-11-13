@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -35,8 +36,12 @@ type client struct {
 
 func newClient(baseURL, id, token string) (*client, error) {
 	u, err := url.Parse(baseURL)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return nil, errors.New("服务地址必须是无凭据、查询参数和片段的 HTTPS 地址")
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return nil, errors.New("服务地址无效")
+	}
+	ip := net.ParseIP(u.Hostname())
+	if u.Scheme != "https" && !(u.Scheme == "http" && ip != nil && ip.IsLoopback()) {
+		return nil, errors.New("服务地址须使用 HTTPS；本机回环 IP 可使用 HTTP")
 	}
 	if id == "" || token == "" {
 		return nil, errors.New("必须设置 Agent ID 和凭据")
