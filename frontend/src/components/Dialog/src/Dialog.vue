@@ -15,7 +15,8 @@ const props = defineProps({
   width: propTypes.oneOfType([String, Number]).def('40%'),
   scroll: propTypes.bool.def(false), // 是否开启滚动条。如果是的话，按照 maxHeight 设置最大高度
   maxHeight: propTypes.oneOfType([String, Number]).def('400px'),
-  loading: propTypes.bool.def(false)
+  loading: propTypes.bool.def(false),
+  showClose: propTypes.bool.def(true)
 })
 
 const getBindValue = computed(() => {
@@ -25,7 +26,8 @@ const getBindValue = computed(() => {
     'title',
     'maxHeight',
     'appendToBody',
-    'loading'
+    'loading',
+    'showClose'
   ]
   const attrs = useAttrs()
   const obj = { ...attrs, ...props }
@@ -119,6 +121,7 @@ function closedHandler() {
             @click="toggleFull"
           />
           <Icon
+            v-if="showClose"
             class="is-hover cursor-pointer"
             icon="ep:close"
             hover-color="var(--el-color-primary)"
