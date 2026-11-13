@@ -81,7 +81,11 @@ func (c *client) request(ctx context.Context, method, path string, target any) e
 }
 
 func main() {
-	c, err := newClient(os.Getenv("NGINXLENS_URL"), os.Getenv("NGINXLENS_AGENT_ID"), os.Getenv("NGINXLENS_AGENT_TOKEN"))
+	cfg, err := loadConfig("config.json", os.LookupEnv)
+	if err != nil {
+		log.Fatal(err)
+	}
+	c, err := newClient(cfg.URL, cfg.AgentID, cfg.AgentToken)
 	if err != nil {
 		log.Fatal(err)
 	}
