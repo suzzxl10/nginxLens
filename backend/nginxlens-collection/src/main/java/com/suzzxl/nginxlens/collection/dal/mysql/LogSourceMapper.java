@@ -8,9 +8,25 @@ import com.suzzxl.nginxlens.collection.dal.dataobject.LogSourceDO;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface LogSourceMapper extends BaseMapperX<LogSourceDO> {
+    @Insert("""
+        INSERT IGNORE INTO nl_source_revision
+          (tenant_id,source_id,config_version,site_id,server_id,path,log_format,history_mode)
+        VALUES (#{tenantId},#{id},#{configVersion},#{siteId},#{serverId},#{path},#{format},#{historyMode})
+        """)
+    int archiveRevision(LogSourceDO source);
+
+    @Select("""
+        SELECT source_id AS id,config_version,site_id,server_id,path,log_format AS format,history_mode,tenant_id
+        FROM nl_source_revision WHERE tenant_id=#{tenantId} AND source_id=#{sourceId}
+          AND server_id=#{serverId} AND config_version=#{version}
+        """)
+    LogSourceDO selectRevision(@Param("tenantId") Long tenantId, @Param("sourceId") Long sourceId,
+            @Param("serverId") Long serverId, @Param("version") Integer version);
     default PageResult<LogSourceDO> selectPage(PageParam page, Long siteId, Long serverId, String path) {
         return selectPage(page, new LambdaQueryWrapperX<LogSourceDO>()
                 .eqIfPresent(LogSourceDO::getSiteId, siteId)
@@ -25,4 +41,7 @@ public interface LogSourceMapper extends BaseMapperX<LogSourceDO> {
 
     @Delete("DELETE FROM nl_log_source WHERE id = #{id} AND config_version = #{configVersion}")
     int deleteByIdAndVersion(@Param("id") Long id, @Param("configVersion") Integer configVersion);
+
+    @Delete("DELETE FROM nl_source_revision WHERE tenant_id = #{tenantId} AND source_id = #{sourceId}")
+    int deleteRevisions(@Param("tenantId") Long tenantId, @Param("sourceId") Long sourceId);
 }

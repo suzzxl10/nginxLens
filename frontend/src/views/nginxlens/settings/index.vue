@@ -4,65 +4,228 @@
     :title="t('analytics.settings.title')"
     :description="t('analytics.settings.description')"
   >
-    <template #actions
-      ><el-button type="primary" disabled>{{ t('common.save') }}</el-button></template
-    >
-    <template #notice
-      ><strong>{{ t('analytics.capabilityPending') }}</strong
-      >　{{ t('analytics.settings.pendingHint') }}</template
-    >
-    <div class="settings-grid">
-      <article class="settings-card">
-        <header
-          ><h2>{{ t('analytics.settings.statistics') }}</h2
-          ><p>{{ t('analytics.settings.statisticsHint') }}</p></header
-        >
-        <div class="setting-row"
-          ><div
-            ><strong>{{ t('analytics.settings.rule') }}</strong
-            ><p>{{ t('analytics.settings.ruleHint') }}</p></div
-          ><el-tag effect="plain">v1</el-tag></div
-        >
-        <div class="setting-row"
-          ><div
-            ><strong>{{ t('analytics.settings.retention') }}</strong
-            ><p>{{ t('analytics.settings.retentionHint') }}</p></div
-          ><el-select :placeholder="t('analytics.waitingApi')" disabled
-        /></div>
-        <div class="setting-row"
-          ><div
-            ><strong>{{ t('analytics.settings.timezone') }}</strong
-            ><p>{{ t('analytics.settings.timezoneHint') }}</p></div
-          ><el-select :placeholder="t('analytics.waitingApi')" disabled
-        /></div>
-      </article>
-      <article class="settings-card">
-        <header
-          ><h2>{{ t('analytics.settings.details') }}</h2
-          ><p>{{ t('analytics.settings.detailsHint') }}</p></header
-        >
-        <div class="setting-row"
-          ><div
-            ><strong>{{ t('analytics.settings.storeDetails') }}</strong
-            ><p>{{ t('analytics.settings.storeDetailsHint') }}</p></div
-          ><el-switch disabled
-        /></div>
-        <div class="setting-row"
-          ><div
-            ><strong>{{ t('analytics.settings.detailRetention') }}</strong
-            ><p>{{ t('analytics.settings.detailRetentionHint') }}</p></div
-          ><el-select :placeholder="t('analytics.waitingApi')" disabled
-        /></div>
-        <div class="privacy-box">{{ t('analytics.settings.fields') }}</div>
-      </article>
+    <template #actions>
+      <el-tag v-if="dirty" type="warning">{{ t('analytics.settings.unsaved') }}</el-tag>
+      <el-button :disabled="saving || loading || !saved" @click="reset">{{
+        t('common.reset')
+      }}</el-button>
+      <el-button
+        v-hasPermi="['nginxlens:settings:update']"
+        type="primary"
+        :loading="saving"
+        :disabled="loading || !saved || !dirty"
+        @click="submit"
+        >{{ t('common.save') }}</el-button
+      >
+    </template>
+    <div v-if="loadError" class="settings-state" role="alert">
+      {{ t('analytics.loadError') }}
+      <el-button link @click="load">{{ t('analytics.retry') }}</el-button>
     </div>
+    <el-alert
+      v-if="saveError"
+      :title="t('analytics.settings.saveError')"
+      type="error"
+      :closable="false"
+      show-icon
+    />
+    <el-form
+      ref="formRef"
+      v-loading="loading"
+      :model="form"
+      :rules="rules"
+      :disabled="!canUpdate || !saved || saving || loading"
+      label-position="top"
+      @submit.prevent="submit"
+    >
+      <div class="settings-grid">
+        <article class="settings-card">
+          <header
+            ><h2>{{ t('analytics.settings.statistics') }}</h2
+            ><p>{{ t('analytics.settings.statisticsHint') }}</p></header
+          >
+          <div class="setting-row"
+            ><div
+              ><strong>{{ t('analytics.settings.rule') }}</strong
+              ><p>{{ t('analytics.ruleV1Hint') }}</p></div
+            ><el-tag effect="plain">v{{ form.ruleVersion }}</el-tag></div
+          >
+          <div class="setting-row"
+            ><div
+              ><strong>{{ t('analytics.settings.retention') }}</strong
+              ><p>{{ t('analytics.settings.retentionHint') }}</p></div
+            ><el-form-item prop="aggregateRetentionDays"
+              ><el-input-number
+                v-model="form.aggregateRetentionDays"
+                :min="1"
+                :max="3650"
+                :precision="0"
+                :aria-label="t('analytics.settings.retention')"
+              /><small>{{ t('analytics.days') }}</small></el-form-item
+            ></div
+          >
+          <div class="setting-row"
+            ><div
+              ><strong>{{ t('analytics.settings.timezone') }}</strong
+              ><p>{{ t('analytics.settings.timezoneHint') }}</p></div
+            ><el-form-item prop="timezone"
+              ><el-input
+                v-model="form.timezone"
+                maxlength="64"
+                :aria-label="t('analytics.settings.timezone')"
+                placeholder="UTC / Asia/Shanghai" /></el-form-item
+          ></div>
+        </article>
+        <article class="settings-card">
+          <header
+            ><h2>{{ t('analytics.settings.details') }}</h2
+            ><p>{{ t('analytics.settings.detailsHint') }}</p></header
+          >
+          <div class="setting-row"
+            ><div
+              ><strong>{{ t('analytics.settings.storeDetails') }}</strong
+              ><p>{{ t('analytics.settings.storeDetailsHint') }}</p></div
+            ><el-switch
+              v-model="form.detailsEnabled"
+              :aria-label="t('analytics.settings.storeDetails')"
+          /></div>
+          <div class="setting-row"
+            ><div
+              ><strong>{{ t('analytics.settings.detailRetention') }}</strong
+              ><p>{{ t('analytics.settings.detailRetentionHint') }}</p></div
+            ><el-form-item prop="detailRetentionDays"
+              ><el-input-number
+                v-model="form.detailRetentionDays"
+                :min="1"
+                :max="30"
+                :precision="0"
+                :aria-label="t('analytics.settings.detailRetention')"
+              /><small>{{ t('analytics.days') }}</small></el-form-item
+            ></div
+          >
+          <div class="privacy-box">{{ t('analytics.settings.fields') }}</div>
+          <p>{{ t('analytics.settings.saveHint') }}</p>
+        </article>
+      </div>
+    </el-form>
+    <div class="cleanup-actions">
+      <el-button
+        v-hasPermi="['nginxlens:settings:update']"
+        :loading="cleaning"
+        :disabled="saving || loading || !saved"
+        @click="cleanup"
+        >{{ t('analytics.settings.cleanup') }}</el-button
+      >
+      <span>{{ t('analytics.settings.cleanupHint') }}</span>
+    </div>
+    <p v-if="latestCleanup" class="cleanup-result">
+      {{
+        t('analytics.settings.lastCleanup', {
+          time: new Date(latestCleanup.completedAtEpochMillis).toLocaleString(),
+          aggregate: latestCleanup.aggregateDeleted,
+          details: latestCleanup.detailsDeleted
+        })
+      }}
+      <strong v-if="latestCleanup.partial">{{ t('analytics.settings.cleanupPartial') }}</strong>
+    </p>
+    <p v-else-if="cleanupError" class="cleanup-result" role="alert">
+      {{ t('analytics.settings.cleanupLoadError') }}
+      <el-button link @click="loadCleanup">{{ t('analytics.retry') }}</el-button>
+    </p>
   </AnalyticsPageShell>
 </template>
 
 <script setup lang="ts">
+import type { FormInstance, FormRules } from 'element-plus'
+import { hasPermission } from '@/directives/permission/hasPermi'
+import { cleanupExpired, getLatestCleanup, type CleanupResult } from '@/api/nginxlens/settings'
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
+import { useAnalyticsSettings } from '../analytics/useAnalyticsSettings'
+
 defineOptions({ name: 'NginxLensSettings' })
 const { t } = useI18n()
+const message = useMessage()
+const canUpdate = hasPermission(['nginxlens:settings:update'])
+const { form, saved, dirty, loading, saving, loadError, saveError, load, save, reset } =
+  useAnalyticsSettings(message.confirm, t)
+const formRef = ref<FormInstance>()
+const cleaning = ref(false)
+const latestCleanup = ref<CleanupResult | null>()
+const cleanupError = ref(false)
+const loadCleanup = async () => {
+  cleanupError.value = false
+  try {
+    latestCleanup.value = await getLatestCleanup()
+  } catch {
+    cleanupError.value = true
+  }
+}
+const rules = computed<FormRules>(() => ({
+  aggregateRetentionDays: [
+    {
+      type: 'integer',
+      required: true,
+      min: 1,
+      max: 3650,
+      message: t('analytics.settings.invalidRetention'),
+      trigger: 'change'
+    }
+  ],
+  detailRetentionDays: [
+    {
+      type: 'integer',
+      required: true,
+      min: 1,
+      max: 30,
+      message: t('analytics.settings.invalidRetention'),
+      trigger: 'change'
+    }
+  ],
+  timezone: [
+    {
+      required: true,
+      validator: (_rule, value: string, callback) => {
+        try {
+          if (!value || value.trim() !== value) throw new Error()
+          new Intl.DateTimeFormat(undefined, { timeZone: value }).format()
+          callback()
+        } catch {
+          callback(new Error(t('analytics.settings.invalidTimezone')))
+        }
+      },
+      trigger: 'blur'
+    }
+  ]
+}))
+const submit = async () => {
+  if (!canUpdate || !formRef.value || !(await formRef.value.validate().catch(() => false))) return
+  if (await save()) message.success(t('common.updateSuccess'))
+}
+const cleanup = async () => {
+  if (cleaning.value) return
+  try {
+    await message.confirm(t('analytics.settings.cleanupConfirm'))
+  } catch {
+    return
+  }
+  cleaning.value = true
+  try {
+    const result = await cleanupExpired()
+    latestCleanup.value = result
+    message.success(
+      t('analytics.settings.cleanupResult', {
+        aggregate: result.aggregateDeleted,
+        details: result.detailsDeleted
+      })
+    )
+  } finally {
+    cleaning.value = false
+  }
+}
+onMounted(() => {
+  void load()
+  void loadCleanup()
+})
 </script>
 
 <style scoped lang="scss">
@@ -116,5 +279,31 @@ header p,
   .settings-grid {
     grid-template-columns: 1fr;
   }
+}
+.settings-state {
+  padding: 24px 0;
+}
+.cleanup-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  font-size: 12px;
+  color: var(--workspace-muted);
+}
+.cleanup-result {
+  font-size: 12px;
+  color: var(--workspace-muted);
+}
+.setting-row :deep(.el-form-item) {
+  margin: 18px 0;
+  max-width: 180px;
+}
+.setting-row :deep(.el-input-number) {
+  width: 150px;
+}
+.setting-row small {
+  margin-left: 6px;
 }
 </style>

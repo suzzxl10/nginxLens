@@ -1,0 +1,38 @@
+# 安装到 /etc/systemd/system 后手动 daemon-reload / enable --now。
+# 创建 nginxlens-agent 系统用户，加入实际 Nginx 日志组；安装 binary 到 /usr/local/bin。
+# /etc/nginxlens-agent/config.json 使用 0640 root:nginxlens-agent，目录使用 0750。
+# 确保日志目录可遍历、旧文件可读；logrotate create 后的新日志也需同组可读。
+[Unit]
+Description=nginxLens log collection agent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=nginxlens-agent
+Group=nginxlens-agent
+WorkingDirectory=/etc/nginxlens-agent
+ExecStart=/usr/local/bin/nginxlens-agent
+Environment=NGINXLENS_DATA_DIR=/var/lib/nginxlens-agent
+StateDirectory=nginxlens-agent
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=20s
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+ReadOnlyPaths=/var/log/nginx
+ReadWritePaths=/var/lib/nginxlens-agent
+# 若日志位于其他目录，追加 ReadOnlyPaths；不为解决权限而授予 root。
+
+[Install]
+WantedBy=multi-user.target

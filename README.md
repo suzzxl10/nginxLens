@@ -4,12 +4,13 @@
 
 ## 当前进度
 
-当前处于“基础框架已纳入，业务闭环待实现”阶段：
+当前已补齐首版主要业务源码，进入真实环境联调与发布验收准备阶段：
 
-- 前端已有 Vue 3 管理框架、登录、权限菜单、系统管理、基础设施相关页面及 nginxLens 展示骨架。
-- 中央服务已有 Java 21 / Spring Boot 多模块结构与 ZXL 系统、安全、数据库相关依赖配置；五个 nginxLens 业务模块仍为占位。
+- 前端沿用 Vue 3 管理框架、登录、权限菜单、系统管理和基础设施；业务概览、日报、实时汇总、异常、采集状态、设置和可选明细已接真实 API。
+- 中央服务实现元数据管理、Agent 认证与心跳、汇总幂等接收、分析查询、版本化设置、明细开关与保留期清理；业务表及权限初始化见 backend/doc/sql/。
 - 独立 UX 已包含业务页面、登录页、中英文、表单和异常状态演示。UX 中的成功反馈不代表真实服务已实现。
-- Agent、业务数据库迁移和部署脚本尚未实现。现有系统管理与基础设施功能按原框架保留。
+- Go Agent 支持默认 frontend_log / combined 及兼容字段格式、增量读取、本地汇总缓冲、重启恢复和常见轮转检测；默认不落盘原始行或逐条请求。
+- deploy/ 提供 Compose、环境模板、Agent systemd 样例及备份恢复工具。真实 ZXL 初始化、数据库迁移、多机器联调、容量与恢复演练仍须在目标环境完成，不能把单元测试通过当作上线验收。
 
 ## 从哪里开始
 
@@ -19,8 +20,8 @@
 | 查看产品范围与隐私要求 | [产品设计](doc/product-design.md) |
 | 查看已确定的页面与交互 | [工作台 UX](doc/pulse-prototype/index.html) · [登录 UX](doc/pulse-prototype/login.html) |
 | 配置并启动现有项目 | [本地开发指南](doc/local-development.md) |
-| 开始开发业务 | [开发计划](doc/development-plan.md) · [框架设计](doc/framework-design.md) |
-| 核对交互完成标准 | [UX 验收](doc/ux-acceptance.md) |
+| 开始开发业务 | [开发计划](doc/development-plan.md) · [框架复用](doc/product-design.md#framework-boundaries) |
+| 核对交互完成标准 | [UX 验收](doc/development-plan.md#ux-acceptance) |
 
 ## 项目目录
 
@@ -28,10 +29,9 @@
 | --- | --- |
 | [frontend/](frontend/README.md) | Vue 3、TypeScript、Vite、Element Plus 管理前端 |
 | [backend/](backend/README.md) | Java 21、Spring Boot、Maven 多模块中央服务 |
-| agent/ | 采集 Agent 预留目录，尚无 Go 工程 |
-| deploy/ | 部署预留目录，尚无 Compose 或安装脚本 |
+| [agent/](agent/README.md) | Go 采集程序、解析与故障恢复测试 |
+| deploy/ | 中央服务与 Agent 部署样例、环境模板和维护工具 |
 | doc/ | 产品、设计、开发、验收及独立原型 |
-| [doc/sketches/](doc/sketches/README.md) | 设计方向比较记录，后续开发以主 UX 为准 |
 
 ## 查看 UX
 

@@ -1,0 +1,5 @@
+# 本次和后续任务的隔离检查缓存；不纳入产品交付。
+/.task-cache/
+# Agent 默认状态只含汇总与必要元数据，仍需保护密钥和本机采集进度。
+/agent/data/
+/agent/nginxlens-agent*

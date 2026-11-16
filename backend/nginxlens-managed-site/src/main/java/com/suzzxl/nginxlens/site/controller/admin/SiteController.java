@@ -39,6 +39,13 @@ public class SiteController {
         return success(toResponse(service.getSite(id)));
     }
 
+    @DeleteMapping("/delete")
+    @PreAuthorize("@ss.hasPermission('nginxlens:site:delete')")
+    public CommonResult<Boolean> delete(@RequestParam("id") Long id) {
+        service.deleteSite(id);
+        return success(true);
+    }
+
     @GetMapping("/page")
     @PreAuthorize("@ss.hasPermission('nginxlens:site:query')")
     public CommonResult<PageResult<SiteRespVO>> page(@Valid SitePageReqVO request) {

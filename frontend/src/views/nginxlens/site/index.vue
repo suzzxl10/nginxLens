@@ -36,7 +36,7 @@
           :formatter="dateFormatter"
           min-width="180"
         />
-        <el-table-column :label="t('site.actions')" width="200">
+        <el-table-column :label="t('site.actions')" width="260">
           <template #default="{ row }">
             <el-button
               link
@@ -54,6 +54,14 @@
             >
               {{ t('site.viewSources') }}
             </el-button>
+            <el-button
+              link
+              type="danger"
+              v-hasPermi="['nginxlens:site:delete']"
+              :disabled="deletingId === row.id"
+              @click="remove(row as SiteApi.SiteVO)"
+              >{{ t('action.delete') }}</el-button
+            >
           </template>
         </el-table-column>
       </el-table>
@@ -149,6 +157,24 @@ const loadSites = async () => {
     if (version === requestVersion) loadError.value = true
   } finally {
     if (version === requestVersion) loading.value = false
+  }
+}
+const deletingId = ref('')
+const remove = async (site: SiteApi.SiteVO) => {
+  if (deletingId.value) return
+  try {
+    await message.confirm(t('site.deleteConfirm', { name: site.name }))
+  } catch {
+    return
+  }
+  deletingId.value = site.id
+  try {
+    await SiteApi.deleteSite(site.id)
+    message.success(t('common.delSuccess'))
+    if (sites.value.length === 1 && query.pageNo > 1) query.pageNo--
+    await loadSites()
+  } finally {
+    deletingId.value = ''
   }
 }
 const search = () => {

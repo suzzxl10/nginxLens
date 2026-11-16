@@ -26,4 +26,7 @@ public class MetricBucketDO extends TenantBaseDO {
     private Long status4xxCount;
     private Long status5xxCount;
     private Long otherStatusCount;
+    private byte[] ipSketch;
+    private byte[] visitorSketch;
+    private Boolean distinctComplete;
 }

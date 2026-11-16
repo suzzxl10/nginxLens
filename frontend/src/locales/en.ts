@@ -1,5 +1,19 @@
 export default {
   analytics: {
+    receivedOnly:
+      'Shows received minute aggregates. Unreported, queued, or backfilling data may be missing.',
+    timezoneLabel: 'Analytics timezone: {timezone}.',
+    allServers: 'All servers',
+    serverLoadError: 'Unable to load servers. Please retry.',
+    distinctIncomplete:
+      'This range includes historical buckets without sketches; UV and unique IPs are unavailable.',
+    distinctHint:
+      'Merged HLL estimates, approximately 3.25% standard relative error. UV uses IP and client data, not verified people.',
+    pathRankingHint:
+      'Ranked by requests. Bounded minute aggregates may group low-frequency paths into [other].',
+    updatedAt: 'Aggregates last updated: {time}',
+    days: 'days',
+    demoNotice: 'Demo mode: data on this page is simulated and does not represent actual traffic.',
     privacy: 'Only aggregates are retained by default. Request records require explicit opt-in.',
     refresh: 'Refresh',
     retry: 'Retry',
@@ -13,7 +27,8 @@ export default {
     waitingApi: 'API pending',
     capabilityPending: 'Page ready; data capability pending',
     ruleV1: 'Rule version 1',
-    ruleV1Hint: 'PV counts GET / HEAD requests. Unverified UV or unique-IP figures are not shown.',
+    ruleV1Hint:
+      'Rule v1 counts GET / HEAD requests as PV without extension, bot, or status filtering.',
     period: { today: 'Today', week: 'Last 7 days', month: 'Last 30 days' },
     metrics: {
       pv: 'Page views',
@@ -54,6 +69,13 @@ export default {
         'The summary appears once complete-day boundaries and completeness are available.'
     },
     realtime: {
+      paused: 'Auto-refresh paused',
+      refreshing: 'Refreshes every 15 seconds',
+      resume: 'Resume',
+      minuteWindow:
+        'Last 5 minute buckets, including the current partial minute. Log writing and reporting introduce delay.',
+      registeredNodes:
+        'Heartbeat status for up to 50 registered servers; this does not establish collection completeness for this site.',
       title: 'Live activity',
       description: 'Monitor short-window traffic and collection health.',
       notRefreshing: 'Not refreshing',
@@ -72,6 +94,8 @@ export default {
         'Delays, offline nodes, and incomplete data appear when watermarks are available.'
     },
     visitors: {
+      notAvailable:
+        'Region, client, and referrer analysis are planned enhancements; these dimensions are unavailable.',
       title: 'Audience insights',
       description: 'Understand visitors by region, client, and referrer.',
       notEstimated: 'Unverified visitor figures are hidden',
@@ -85,6 +109,8 @@ export default {
       pending: 'Shown after dimension aggregates and query APIs are available.'
     },
     errors: {
+      rate: 'Error rate',
+      rateHint: '(4xx + 5xx) / filtered requests. Not calculated when there are no requests.',
       title: 'Error analysis',
       description: 'Track error rates and find paths that need attention.',
       clientHint: 'Client error requests',
@@ -96,10 +122,31 @@ export default {
       statusTrendHint: 'Observe errors over time',
       trendPending: 'Status series will use the current filters when the trend API is ready.',
       paths: 'Error paths',
-      pathsHint: 'Find frequently failing paths',
+      pathsHint:
+        'Ranked by 4xx + 5xx. Bounded minute aggregates may group low-frequency paths into [other].',
       pathsPending: 'Path aggregates will appear without storing individual requests.'
     },
     request: {
+      clear: 'Delete site records',
+      clearConfirm:
+        'Delete all saved request records for "{site}"? This cannot be undone. Aggregates and source log files are retained.',
+      retentionHint:
+        'Request storage is enabled with {days}-day retention and a restricted field list.',
+      displayLocal: 'Record times and time filters use your browser timezone.',
+      path: 'Path',
+      exactPath: 'Exact path without query parameters',
+      exactIp: 'Exact IP',
+      status: 'Status',
+      timeRange: 'Time range',
+      to: 'to',
+      invalidRange: 'Choose valid start and end times within 31 days.',
+      noRecords:
+        'No saved records in this range. Check the Agent, storage policy, and collection time.',
+      time: 'Request time',
+      server: 'Server ID',
+      method: 'Method',
+      duration: 'Duration (ms)',
+      notProvided: 'Not provided',
       title: 'Log details',
       description: 'Filter requests after explicitly enabling the detail policy.',
       export: 'Export',
@@ -113,6 +160,26 @@ export default {
       goSettings: 'Open analytics settings'
     },
     settings: {
+      unsaved: 'Unsaved changes',
+      saveHint: 'Switches and retention are drafts until saved successfully.',
+      enableConfirm:
+        'Enable storage for time, method, query-free path, status, client IP, and available request duration for {days} days? This uses additional storage. Bodies, Cookie, and Authorization are excluded.',
+      disableConfirm:
+        'Stop accepting new request records while continuing aggregate collection? Existing records remain until their retention deadline.',
+      saveError:
+        'Unable to save. Your draft is retained. Reload before editing if another user changed the policy.',
+      invalidRetention: 'Enter a whole number of days within the allowed range.',
+      invalidTimezone: 'Enter a valid IANA timezone such as UTC or Asia/Shanghai.',
+      cleanup: 'Clean up expired data',
+      cleanupHint: 'Uses retention already saved on the server, excluding unsaved changes.',
+      cleanupConfirm:
+        'Permanently remove expired aggregates and request records using saved retention settings? Source log files are unaffected.',
+      cleanupResult: 'Removed {aggregate} aggregate rows and {details} request records.',
+      lastCleanup:
+        'Last cleanup: {time}. Removed {aggregate} aggregate rows and {details} request records.',
+      cleanupPartial:
+        'The per-run limit was reached. More expired data remains for a later cleanup.',
+      cleanupLoadError: 'Unable to load the latest cleanup result.',
       title: 'Analytics settings',
       description: 'Manage counting rules, retention, and request-record policy.',
       pendingHint: 'The settings API is not implemented; controls remain read-only.',
@@ -131,9 +198,38 @@ export default {
       detailRetention: 'Record retention',
       detailRetentionHint: 'Turning storage off does not immediately delete history',
       fields:
-        'Allowed fields: time, method, path, status, and client IP. Bodies, Cookie, and Authorization are excluded.'
+        'Allowed fields: time, method, query-free path, status, client IP, and request duration. Bodies, Cookie, and Authorization are excluded.'
     },
     collection: {
+      progress: 'Collection health',
+      progressHint:
+        'Distinguish unconnected sources, zero traffic, backlog, and gaps. Refreshes every 15 seconds; reports older than 30 seconds are stale.',
+      detailDeliveryHint:
+        'Aggregates recover from persistent batches. Request details are delivered from memory on a best-effort basis and can be lost during outages or restarts. Dropped counts update with the next report.',
+      sourceId: 'Source ID',
+      state: 'Collection state',
+      offset: 'Read offset (bytes)',
+      parseFailures: 'Parse failures',
+      gaps: 'Data gaps',
+      droppedDetails: 'Dropped details',
+      pending: 'Pending batches',
+      lastSuccess: 'Last aggregate ACK',
+      reportedAt: 'Last progress report',
+      noProgress: 'No Agent progress has been reported. This does not establish zero traffic.',
+      states: {
+        not_reported: 'Not reported',
+        stale: 'Stale report',
+        ready: 'Collecting',
+        backlog: 'Backlog',
+        pending_batch: 'Awaiting batch ACK',
+        send_failed: 'Aggregate send failed',
+        send_backoff: 'Send backoff',
+        source_unreadable: 'Source unreadable',
+        source_not_regular: 'Not a regular file',
+        overlapping_source: 'Overlapping source',
+        unsupported_format: 'Unsupported log format',
+        unknown: 'Collection error'
+      },
       tabs: 'Sites and collection',
       sites: 'Sites',
       sources: 'Log sources',
@@ -171,7 +267,7 @@ export default {
     formatName: 'Format name',
     formatContent: 'Format content',
     formatHint:
-      'Enter the format actually written by Nginx. This only saves the configuration; collection and parsing are not available yet.',
+      'Match the format written by Nginx. A running Agent reads the source; parsing is limited to the formats supported by that Agent.',
     formatLoadError: 'Could not load log formats. Please retry.',
     historyMode: 'Existing log data',
     newOnly: 'Start with new content',
@@ -195,7 +291,7 @@ export default {
     retry: 'Retry',
     once: 'This credential is shown only once. Save it securely before closing.',
     heartbeatHint:
-      'The Agent application is not available yet. A credential does not install it or start collection.',
+      'Registering credentials does not install the Agent. Deploy and run it on the server; a heartbeat does not establish collection completeness.',
     rotate: 'Generate or rotate credential',
     revoke: 'Revoke credential',
     rotateConfirm:
@@ -210,6 +306,8 @@ export default {
     }
   },
   server: {
+    deleteConfirm:
+      'Delete server "{name}"? Servers with linked sources or historical data cannot be deleted. Source logs are unaffected.',
     title: 'Servers',
     description:
       'Register servers and view Agent connections. A heartbeat does not mean logs are being collected.',
@@ -227,6 +325,8 @@ export default {
     retry: 'Retry'
   },
   site: {
+    deleteConfirm:
+      'Delete site "{name}"? Sites with linked sources or historical data cannot be deleted. No data is deleted in cascade.',
     domain: 'Domain (optional)',
     domainPlaceholder: 'For example: example.com',
     domainInvalid: 'Enter a valid domain without a scheme, port, or path',

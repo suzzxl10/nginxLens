@@ -8,9 +8,12 @@ import (
 )
 
 type config struct {
-	URL        string `json:"url"`
-	AgentID    string `json:"agentId"`
-	AgentToken string `json:"agentToken"`
+	URL             string `json:"url"`
+	AgentID         string `json:"agentId"`
+	AgentToken      string `json:"agentToken"`
+	DataDir         string `json:"dataDir"`
+	IntervalSeconds int    `json:"intervalSeconds"`
+	MaxBufferBytes  int64  `json:"maxBufferBytes"`
 }
 
 func loadConfig(path string, lookup func(string) (string, bool)) (config, error) {
@@ -24,14 +27,17 @@ func loadConfig(path string, lookup func(string) (string, bool)) (config, error)
 			return cfg, errors.New("配置文件不是有效的 JSON")
 		}
 	}
-	if value, ok := lookup("NGINXLENS_URL"); ok {
+	if value, ok := lookup("NGINXLENS_URL"); ok && value != "" {
 		cfg.URL = value
 	}
-	if value, ok := lookup("NGINXLENS_AGENT_ID"); ok {
+	if value, ok := lookup("NGINXLENS_AGENT_ID"); ok && value != "" {
 		cfg.AgentID = value
 	}
-	if value, ok := lookup("NGINXLENS_AGENT_TOKEN"); ok {
+	if value, ok := lookup("NGINXLENS_AGENT_TOKEN"); ok && value != "" {
 		cfg.AgentToken = value
+	}
+	if value, ok := lookup("NGINXLENS_DATA_DIR"); ok && value != "" {
+		cfg.DataDir = value
 	}
 	return cfg, nil
 }

@@ -26,7 +26,7 @@ Start-Process doc/pulse-prototype/index.html
 Start-Process doc/pulse-prototype/login.html
 ```
 
-右上角切换语言；“体验状态”用于评审异常分支。登录页只模拟登录，不使用真实密码。进一步说明见[原型 README](pulse-prototype/README.md)。
+右上角切换语言；“体验状态”用于评审异常分支。登录页只模拟登录，不使用真实密码。进一步说明见[原型使用说明](README.md#当前-ux)。
 
 ## 4. 启动中央服务
 
@@ -82,7 +82,7 @@ npm run lint
 
 仅检查时使用 lint 的 :check 脚本；带 --fix / --write 的脚本会修改文件。稳定性测试主要验证框架逻辑，不替代真实登录、权限和业务联调。test / prod 构建仅在明确需要时执行。
 
-后端目前没有 nginxLens 业务测试用例，mvn package 成功也不代表采集和分析业务可用。后续测试范围见[开发计划](development-plan.md)与[UX 验收](ux-acceptance.md)。
+后端目前没有 nginxLens 业务测试用例，mvn package 成功也不代表采集和分析业务可用。后续测试范围见[开发计划](development-plan.md)与[UX 验收](development-plan.md#ux-acceptance)。
 
 ## 7. 常见问题
 
@@ -94,7 +94,7 @@ npm run lint
 | 80 端口无法使用 | 使用 --port 指定空闲端口，核对启动输出 |
 | 菜单或新页面不显示 | 登录权限信息、模块开关、页面注册表和缓存过滤；新增目录不自动获得菜单权限 |
 | 原型能操作但 Vue 不可用 | 原型使用虚构数据，Vue 的业务骨架尚未接入真实 API |
-| 出现旧截图或旧设计 | 从主 UX 入口重新打开；sketches 为历史方案，doc/frontend-ui 为基础界面记录 |
+| 显示内容与当前 UX 不一致 | 核对浏览器地址为 doc/pulse-prototype/index.html 或 login.html，再手动刷新 |
 
 ## 8. 当前未提供的发布能力
 

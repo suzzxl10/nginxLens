@@ -1,0 +1,46 @@
+# 目标日志机器上独立使用，不与中央服务共享 Agent 状态目录。
+# 宿主机须先创建状态目录并使 UID/GID 65532 可写；配置文件须对该 UID 或补充组只读。
+# 日志挂载路径须与来源配置一致；日志在其他目录时显式追加只读 bind mount。
+name: nginxlens-agent
+services:
+  agent:
+    image: ${AGENT_IMAGE:?请提供已构建的Agent镜像}
+    build:
+      context: ..
+      dockerfile: deploy/agent/Dockerfile
+      args:
+        GO_BUILD_IMAGE: ${GO_BUILD_IMAGE:-golang:1.27.4-alpine}
+    restart: unless-stopped
+    read_only: true
+    user: "65532:65532"
+    group_add: ["${AGENT_LOG_GID:?请填写日志文件所属数字GID}"]
+    environment:
+      NGINXLENS_DATA_DIR: /app/data
+    volumes:
+      - type: bind
+        source: ${AGENT_CONFIG_FILE:?请指定Agent配置文件绝对路径}
+        target: /app/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${AGENT_STATE_DIR:?请指定Agent持久化状态目录}
+        target: /app/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${AGENT_LOG_DIR:-/var/log/nginx}
+        target: /var/log/nginx
+        read_only: true
+        bind:
+          create_host_path: false
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # scratch 镜像无 shell/探针程序；在线与来源健康以中央服务的心跳/进度为准。

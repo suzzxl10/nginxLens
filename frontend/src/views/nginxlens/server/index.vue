@@ -52,7 +52,7 @@
           :formatter="dateFormatter"
           min-width="180"
         />
-        <el-table-column :label="t('server.actions')" width="180">
+        <el-table-column :label="t('server.actions')" width="240">
           <template #default="{ row }">
             <el-button
               link
@@ -65,6 +65,14 @@
             <el-button link type="primary" @click="openAgent(row as ServerApi.ServerVO)">
               {{ t('agent.title') }}
             </el-button>
+            <el-button
+              link
+              type="danger"
+              v-hasPermi="['nginxlens:server:delete']"
+              :disabled="deletingId === row.id"
+              @click="remove(row as ServerApi.ServerVO)"
+              >{{ t('action.delete') }}</el-button
+            >
           </template>
         </el-table-column>
       </el-table>
@@ -160,6 +168,24 @@ const loadServers = async () => {
     if (version === requestVersion) loadError.value = true
   } finally {
     if (version === requestVersion) loading.value = false
+  }
+}
+const deletingId = ref('')
+const remove = async (server: ServerApi.ServerVO) => {
+  if (deletingId.value) return
+  try {
+    await message.confirm(t('server.deleteConfirm', { name: server.name }))
+  } catch {
+    return
+  }
+  deletingId.value = server.id
+  try {
+    await ServerApi.deleteServer(server.id)
+    message.success(t('common.delSuccess'))
+    if (servers.value.length === 1 && query.pageNo > 1) query.pageNo--
+    await loadServers()
+  } finally {
+    deletingId.value = ''
   }
 }
 const search = () => {

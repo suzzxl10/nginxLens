@@ -1,0 +1,6 @@
+# 构建上下文只允许经过检查的 jar；不将 local.env、IDE、源码配置或凭据发送给镜像构建器。
+**
+!nginxlens-server/
+!nginxlens-server/Dockerfile
+!nginxlens-server/target/
+!nginxlens-server/target/*.jar

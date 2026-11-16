@@ -21,3 +21,6 @@ export const createSite = (name: string, domain = '') =>
   request.post<string>({ url: '/nginxlens/site/create', data: { name, domain } })
 export const updateSite = (id: string, name: string, domain = '') =>
   request.put<boolean>({ url: '/nginxlens/site/update', data: { id, name, domain } })
+
+export const deleteSite = (id: string) =>
+  request.delete<boolean>({ url: '/nginxlens/site/delete', params: { id } })

@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"log"
@@ -53,12 +55,31 @@ func newClient(baseURL, id, token string) (*client, error) {
 }
 
 func (c *client) request(ctx context.Context, method, path string, target any) error {
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, nil)
+	return c.send(ctx, method, path, nil, target)
+}
+
+type businessError struct{ Code int }
+
+func (e *businessError) Error() string { return fmt.Sprintf("中央服务业务错误码 %d", e.Code) }
+
+func (c *client) send(ctx context.Context, method, path string, payload, target any) error {
+	var bodyReader io.Reader
+	if payload != nil {
+		data, err := json.Marshal(payload)
+		if err != nil {
+			return errors.New("请求载荷无效")
+		}
+		bodyReader = bytes.NewReader(data)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bodyReader)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("X-Agent-Id", c.id)
 	req.Header.Set("X-Agent-Token", c.token)
+	if payload != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	res, err := c.http.Do(req)
 	if err != nil {
 		return errors.New("请求中央服务失败")
@@ -75,7 +96,7 @@ func (c *client) request(ctx context.Context, method, path string, target any) e
 		return errors.New("中央服务响应无效")
 	}
 	if *body.Code != 0 {
-		return fmt.Errorf("中央服务业务错误码 %d", *body.Code)
+		return &businessError{Code: *body.Code}
 	}
 	if target != nil {
 		if err := json.Unmarshal(body.Data, target); err != nil {
@@ -86,7 +107,11 @@ func (c *client) request(ctx context.Context, method, path string, target any) e
 }
 
 func main() {
-	cfg, err := loadConfig("config.json", os.LookupEnv)
+	configFile := flag.String("config", "config.json", "配置文件路径")
+	discard := flag.String("discard-pending", "", "显式丢弃指定来源的未确认汇总批次，保留读取偏移并增加缺口计数")
+	confirmLoss := flag.Bool("confirm-data-loss", false, "确认丢弃未确认数据的风险，仅配合 discard-pending 使用")
+	flag.Parse()
+	cfg, err := loadConfig(*configFile, os.LookupEnv)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -96,27 +121,30 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	run := func() {
-		if err := c.request(ctx, http.MethodPost, "/app-api/nginxlens/agent/heartbeat", nil); err != nil {
-			log.Printf("心跳失败: %v", err)
-			return
-		}
-		var sources []source
-		if err := c.request(ctx, http.MethodGet, "/app-api/nginxlens/agent/sources", &sources); err != nil {
-			log.Printf("获取来源失败: %v", err)
-			return
-		}
-		log.Printf("心跳成功，已获取 %d 个来源；日志采集尚未启用", len(sources))
+	runner, err := newRunner(cfg, c)
+	if err != nil {
+		log.Fatal(err)
 	}
-	run()
-	ticker := time.NewTicker(time.Minute)
+	defer runner.close()
+	if *discard != "" {
+		if !*confirmLoss {
+			log.Fatal("丢弃批次必须同时指定 -confirm-data-loss；请先确认来源变更、删除和服务端状态")
+		}
+		if err := runner.discardPending(*discard); err != nil {
+			log.Fatal(err)
+		}
+		log.Printf("已显式丢弃来源 %s 的未确认批次，保留进度并记录缺口", *discard)
+		return
+	}
+	runner.tick(ctx)
+	ticker := time.NewTicker(runner.interval)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			run()
+			runner.tick(ctx)
 		}
 	}
 }

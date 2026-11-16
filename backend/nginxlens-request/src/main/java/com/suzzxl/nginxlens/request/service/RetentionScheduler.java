@@ -1,0 +1,29 @@
+package com.suzzxl.nginxlens.request.service;
+
+import com.suzzxl.nginxlens.settings.dal.dataobject.SettingsDO;
+import com.suzzxl.nginxlens.settings.service.SettingsService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+@Component
+@EnableScheduling
+public class RetentionScheduler {
+    private static final Logger LOG = LoggerFactory.getLogger(RetentionScheduler.class);
+    private final SettingsService settings;
+    private final RetentionService retention;
+    public RetentionScheduler(SettingsService settings, RetentionService retention) { this.settings = settings; this.retention = retention; }
+
+    @Scheduled(cron = "${nginxlens.retention.cron:0 15 3 * * *}", zone = "UTC")
+    public void cleanup() {
+        for (SettingsDO policy : settings.getAllTenants()) {
+            try { retention.cleanupTenant(policy.getTenantId()); }
+            catch (RuntimeException ex) {
+                // 只记录错误类型；不记录SQL参数、IP、请求路径或响应内容。
+                LOG.warn("保留期清理失败，租户={}，错误类型={}", policy.getTenantId(), ex.getClass().getSimpleName());
+            }
+        }
+    }
+}

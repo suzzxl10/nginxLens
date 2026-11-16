@@ -11,8 +11,7 @@
           value="week" /><el-option :label="t('analytics.period.month')" value="month" /></el-select
     ></template>
     <template #notice
-      ><strong>{{ t('analytics.visitors.notEstimated') }}</strong
-      >　{{ t('analytics.visitors.privacyHint') }}</template
+      ><strong>{{ t('analytics.visitors.notAvailable') }}</strong></template
     >
     <div class="visitor-grid">
       <AnalyticsPanel

@@ -1,0 +1,7 @@
+.env
+.env.agent
+bootstrap/*.sql
+backups/
+agent/config.json
+agent/data/
+secrets/

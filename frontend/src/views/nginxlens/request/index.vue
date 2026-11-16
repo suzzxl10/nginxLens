@@ -4,34 +4,405 @@
     :title="t('analytics.request.title')"
     :description="t('analytics.request.description')"
   >
-    <template #actions
-      ><el-button disabled>{{ t('analytics.request.export') }}</el-button></template
-    >
-    <template #notice
-      ><strong>{{ t('analytics.request.disabled') }}</strong
-      >　{{ t('analytics.request.disabledHint') }}</template
-    >
-    <div class="request-card">
-      <div class="request-filters">
-        <el-input :placeholder="t('analytics.request.search')" disabled
-          ><template #prefix><Icon icon="ep:search" /></template
-        ></el-input>
-        <el-select :placeholder="t('analytics.request.allStatus')" disabled />
-        <el-button disabled>{{ t('analytics.request.filter') }}</el-button>
-      </div>
-      <div class="request-empty">
-        <span aria-hidden="true">≡</span><strong>{{ t('analytics.request.emptyTitle') }}</strong
-        ><p>{{ t('analytics.request.emptyHint') }}</p>
-        <el-button type="primary" disabled>{{ t('analytics.request.goSettings') }}</el-button>
-      </div>
+    <template #filters>
+      <AnalyticsSiteFilter
+        v-model="siteId"
+        :sites="sites"
+        :loading="siteLoading"
+        :load="loadSites"
+        :placeholder="t('analytics.selectSite')"
+      />
+      <el-select
+        v-if="canListServers"
+        v-model="serverId"
+        filterable
+        remote
+        clearable
+        :remote-method="loadServers"
+        :loading="serverLoading"
+        :placeholder="t('analytics.allServers')"
+        class="request-server"
+      >
+        <el-option
+          v-for="server in servers"
+          :key="server.id"
+          :label="server.name"
+          :value="server.id"
+        />
+      </el-select>
+    </template>
+    <template #actions>
+      <el-button
+        v-hasPermi="['nginxlens:request:delete']"
+        type="danger"
+        plain
+        :disabled="!siteId || loading || clearing"
+        :loading="clearing"
+        @click="clearSite"
+        >{{ t('analytics.request.clear') }}</el-button
+      >
+    </template>
+    <template #notice>
+      <template v-if="policy && !policy.detailsEnabled"
+        ><strong>{{ t('analytics.request.disabled') }}</strong>
+        {{ t('analytics.request.disabledHint') }}
+        <el-button
+          v-hasPermi="['nginxlens:settings:query']"
+          link
+          type="primary"
+          @click="openSettings"
+          >{{ t('analytics.request.goSettings') }}</el-button
+        ></template
+      >
+      <template v-else
+        >{{ t('analytics.request.retentionHint', { days: policy?.detailRetentionDays ?? '—' }) }}
+        {{ t('analytics.request.displayLocal') }}</template
+      >
+    </template>
+    <div v-if="policyError || siteError || serverError" class="request-state" role="alert">
+      {{ t('analytics.loadError') }}
+      <el-button link @click="reload">{{ t('analytics.retry') }}</el-button>
     </div>
+    <div v-else-if="!siteId && !siteLoading" class="request-empty">
+      <strong>{{ t('analytics.noSite') }}</strong
+      ><p>{{ t('analytics.noSiteHint') }}</p>
+    </div>
+    <div v-else-if="policy && !policy.detailsEnabled" class="request-empty">
+      <strong>{{ t('analytics.request.emptyTitle') }}</strong
+      ><p>{{ t('analytics.request.emptyHint') }}</p>
+    </div>
+    <div v-else class="request-card">
+      <el-form
+        :inline="true"
+        class="request-filters"
+        :disabled="loading || !policy || !siteId"
+        @submit.prevent="search"
+      >
+        <el-form-item :label="t('analytics.request.path')"
+          ><el-input
+            v-model="filters.path"
+            maxlength="512"
+            clearable
+            :placeholder="t('analytics.request.exactPath')"
+        /></el-form-item>
+        <el-form-item label="IP"
+          ><el-input
+            v-model="filters.clientIp"
+            maxlength="45"
+            clearable
+            :placeholder="t('analytics.request.exactIp')"
+        /></el-form-item>
+        <el-form-item :label="t('analytics.request.status')"
+          ><el-input-number
+            v-model="filters.status"
+            :min="100"
+            :max="599"
+            :precision="0"
+            :controls="false"
+            :placeholder="t('analytics.request.allStatus')"
+        /></el-form-item>
+        <el-form-item :label="t('analytics.request.timeRange')"
+          ><el-date-picker
+            v-model="dates"
+            type="datetimerange"
+            :clearable="false"
+            :range-separator="t('analytics.request.to')"
+            value-format="x"
+        /></el-form-item>
+        <el-form-item
+          ><el-button type="primary" native-type="submit">{{
+            t('analytics.request.filter')
+          }}</el-button
+          ><el-button @click="reset">{{ t('common.reset') }}</el-button></el-form-item
+        >
+      </el-form>
+      <el-alert
+        v-if="rangeError"
+        :title="t('analytics.request.invalidRange')"
+        type="warning"
+        :closable="false"
+      />
+      <div v-if="error" class="request-state" role="alert"
+        >{{ t('analytics.loadError') }}
+        <el-button link @click="load">{{ t('analytics.retry') }}</el-button></div
+      >
+      <el-table
+        v-else
+        v-loading="loading"
+        :data="records"
+        row-key="id"
+        :empty-text="t('analytics.request.noRecords')"
+      >
+        <el-table-column :label="t('analytics.request.time')" min-width="180"
+          ><template #default="{ row }">{{
+            formatTimestamp(row.timestampEpochMillis)
+          }}</template></el-table-column
+        >
+        <el-table-column prop="serverId" :label="t('analytics.request.server')" min-width="130" />
+        <el-table-column prop="clientIp" label="IP" min-width="150" />
+        <el-table-column prop="method" :label="t('analytics.request.method')" width="100" />
+        <el-table-column
+          prop="path"
+          :label="t('analytics.request.path')"
+          min-width="220"
+          show-overflow-tooltip
+        />
+        <el-table-column prop="status" :label="t('analytics.request.status')" width="100" />
+        <el-table-column :label="t('analytics.request.duration')" width="130"
+          ><template #default="{ row }">{{
+            row.requestTimeMillis == null
+              ? t('analytics.request.notProvided')
+              : row.requestTimeMillis
+          }}</template></el-table-column
+        >
+        <el-table-column :label="t('source.actions')" width="100"
+          ><template #default="{ row }"
+            ><el-button link type="primary" @click="showDetail(row as RequestApi.RequestRecord)">{{
+              t('action.detail')
+            }}</el-button></template
+          ></el-table-column
+        >
+      </el-table>
+      <Pagination
+        v-model:page="page.pageNo"
+        v-model:limit="page.pageSize"
+        :total="total"
+        @pagination="load"
+      />
+    </div>
+    <Dialog v-model="detailVisible" :title="t('action.detail')" width="640">
+      <div v-loading="detailLoading">
+        <el-alert
+          v-if="detailError"
+          :title="t('analytics.loadError')"
+          type="error"
+          :closable="false"
+        />
+        <el-descriptions v-else-if="detail" :column="1" border>
+          <el-descriptions-item :label="t('analytics.request.time')">{{
+            formatTimestamp(detail.timestampEpochMillis)
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('analytics.request.server')">{{
+            detail.serverId
+          }}</el-descriptions-item>
+          <el-descriptions-item label="IP">{{ detail.clientIp }}</el-descriptions-item>
+          <el-descriptions-item :label="t('analytics.request.method')">{{
+            detail.method
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('analytics.request.path')"
+            ><span class="detail-path">{{ detail.path }}</span></el-descriptions-item
+          >
+          <el-descriptions-item :label="t('analytics.request.status')">{{
+            detail.status
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('analytics.request.duration')">{{
+            detail.requestTimeMillis == null
+              ? t('analytics.request.notProvided')
+              : detail.requestTimeMillis
+          }}</el-descriptions-item>
+        </el-descriptions>
+      </div>
+    </Dialog>
   </AnalyticsPageShell>
 </template>
 
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
+import * as RequestApi from '@/api/nginxlens/request'
+import * as ServerApi from '@/api/nginxlens/server'
+import { hasPermission } from '@/directives/permission/hasPermi'
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
+import AnalyticsSiteFilter from '../analytics/components/AnalyticsSiteFilter.vue'
+import { useSiteOptions } from '../analytics/useSiteOptions'
+
 defineOptions({ name: 'NginxLensRequest' })
 const { t } = useI18n()
+const router = useRouter()
+const message = useMessage()
+const { sites, siteId, loading: siteLoading, error: siteError, load: loadSites } = useSiteOptions()
+const serverId = ref('')
+const servers = ref<ServerApi.ServerVO[]>([])
+const serverLoading = ref(false)
+const serverError = ref(false)
+const canListServers = hasPermission(['nginxlens:server:query'])
+const policy = ref<Awaited<ReturnType<typeof RequestApi.getRequestPolicy>>>()
+const policyError = ref(false)
+const filters = reactive<{ path: string; clientIp: string; status?: number }>({
+  path: '',
+  clientIp: ''
+})
+const initialDates = (): [string, string] => [
+  String(Date.now() - 24 * 60 * 60 * 1000),
+  String(Date.now())
+]
+const dates = ref<[string, string]>(initialDates())
+const applied = ref<RequestApi.RequestPageParams>()
+const page = reactive({ pageNo: 1, pageSize: 10 })
+const records = ref<RequestApi.RequestRecord[]>([])
+const total = ref(0)
+const loading = ref(false)
+const error = ref(false)
+const rangeError = ref(false)
+const clearing = ref(false)
+const detail = ref<RequestApi.RequestRecord>()
+const detailVisible = ref(false)
+const detailLoading = ref(false)
+const detailError = ref(false)
+let version = 0
+let policyVersion = 0
+let serverVersion = 0
+let detailVersion = 0
+let disposed = false
+const formatTimestamp = (timestamp: number) => new Date(timestamp).toLocaleString()
+const openSettings = () => router.push('/nginxlens/settings')
+const loadServers = async (name = '') => {
+  if (!canListServers) return
+  const current = ++serverVersion
+  serverLoading.value = true
+  serverError.value = false
+  try {
+    const result = await ServerApi.getServerPage({ pageNo: 1, pageSize: 50, name: name.trim() })
+    if (current !== serverVersion || disposed) return
+    const selected = servers.value.find((item) => item.id === serverId.value)
+    servers.value =
+      selected && !result.list.some((item) => item.id === selected.id)
+        ? [selected, ...result.list]
+        : result.list
+  } catch {
+    if (current === serverVersion && !disposed) serverError.value = true
+  } finally {
+    if (current === serverVersion && !disposed) serverLoading.value = false
+  }
+}
+const loadPolicy = async () => {
+  const current = ++policyVersion
+  policyError.value = false
+  try {
+    const result = await RequestApi.getRequestPolicy()
+    if (current !== policyVersion || disposed) return
+    policy.value = result
+    if (!result.detailsEnabled) {
+      version++
+      detailVersion++
+      records.value = []
+      total.value = 0
+      detailVisible.value = false
+      loading.value = false
+    }
+  } catch {
+    if (current === policyVersion && !disposed) policyError.value = true
+  }
+}
+const load = async () => {
+  const current = ++version
+  records.value = []
+  total.value = 0
+  error.value = false
+  loading.value = false
+  if (!policy.value?.detailsEnabled || !siteId.value || !applied.value) return
+  loading.value = true
+  try {
+    const result = await RequestApi.getRequestPage({
+      ...applied.value,
+      siteId: siteId.value,
+      serverId: serverId.value || undefined,
+      ...page
+    })
+    if (current !== version || disposed) return
+    records.value = result.list
+    total.value = result.total
+  } catch {
+    if (current !== version || disposed) return
+    error.value = true
+    await loadPolicy()
+  } finally {
+    if (current === version && !disposed) loading.value = false
+  }
+}
+const search = () => {
+  const start = Number(dates.value?.[0])
+  const end = Number(dates.value?.[1])
+  rangeError.value =
+    !Number.isSafeInteger(start) ||
+    !Number.isSafeInteger(end) ||
+    end <= start ||
+    end - start > 31 * 24 * 60 * 60 * 1000
+  if (rangeError.value) return
+  page.pageNo = 1
+  applied.value = {
+    siteId: siteId.value,
+    ...page,
+    startEpochMillis: start,
+    endEpochMillis: end,
+    path: filters.path.trim() || undefined,
+    clientIp: filters.clientIp.trim() || undefined,
+    status: filters.status
+  }
+  void load()
+}
+const reset = () => {
+  Object.assign(filters, { path: '', clientIp: '', status: undefined })
+  dates.value = initialDates()
+  search()
+}
+const reload = async () => {
+  await Promise.all([loadPolicy(), loadSites(), loadServers()])
+  if (policy.value?.detailsEnabled) search()
+}
+const clearSite = async () => {
+  if (!siteId.value || clearing.value) return
+  const selectedId = siteId.value
+  const name = sites.value.find((item) => item.id === selectedId)?.name || selectedId
+  try {
+    await message.confirm(t('analytics.request.clearConfirm', { site: name }))
+  } catch {
+    return
+  }
+  clearing.value = true
+  try {
+    await RequestApi.clearRequests(selectedId)
+    message.success(t('common.delSuccess'))
+    await load()
+  } finally {
+    clearing.value = false
+  }
+}
+const showDetail = async (record: RequestApi.RequestRecord) => {
+  const current = ++detailVersion
+  detail.value = undefined
+  detailVisible.value = true
+  detailLoading.value = true
+  detailError.value = false
+  try {
+    const result = await RequestApi.getRequest(record.id)
+    if (current === detailVersion && detailVisible.value && !disposed) detail.value = result
+  } catch {
+    if (current === detailVersion && detailVisible.value && !disposed) detailError.value = true
+  } finally {
+    if (current === detailVersion && !disposed) detailLoading.value = false
+  }
+}
+watch([siteId, serverId], () => {
+  detailVersion++
+  detailVisible.value = false
+  search()
+})
+watch(detailVisible, (visible) => {
+  if (!visible) detailVersion++
+})
+onMounted(reload)
+onActivated(() => {
+  void loadPolicy().then(() => {
+    if (policy.value?.detailsEnabled) void load()
+  })
+})
+onBeforeUnmount(() => {
+  disposed = true
+  version++
+  policyVersion++
+  serverVersion++
+  detailVersion++
+})
 </script>
 
 <style scoped lang="scss">
@@ -43,8 +414,8 @@ const { t } = useI18n()
   box-shadow: var(--workspace-shadow);
 }
 .request-filters {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) 180px auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 18px;
   border-bottom: 1px solid var(--workspace-line);
@@ -83,5 +454,15 @@ const { t } = useI18n()
   .request-filters {
     grid-template-columns: 1fr;
   }
+}
+.request-server {
+  width: 190px;
+}
+.request-state {
+  padding: 24px;
+  color: var(--workspace-muted);
+}
+.detail-path {
+  overflow-wrap: anywhere;
 }
 </style>

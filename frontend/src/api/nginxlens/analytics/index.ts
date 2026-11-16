@@ -14,6 +14,12 @@ export interface AnalyticsOverviewVO {
   bucketCount: AnalyticsCount
   updatedAtEpochMillis?: number
   precision: 'exact'
+  timezone?: string
+  uniqueIpCount?: AnalyticsCount
+  visitorCount?: AnalyticsCount
+  distinctComplete?: boolean
+  distinctPrecision?: 'hll-p10'
+  distinctRelativeError?: number
 }
 
 export interface AnalyticsOverviewParams {
@@ -26,3 +32,30 @@ export interface AnalyticsOverviewParams {
 
 export const getOverview = (params: AnalyticsOverviewParams) =>
   request.get<AnalyticsOverviewVO>({ url: '/nginxlens/analytics/overview', params })
+
+export interface AnalyticsSeriesPoint {
+  bucketStartEpochMillis: number
+  requestCount: AnalyticsCount
+  pageViewCount: AnalyticsCount
+  status4xxCount: AnalyticsCount
+  status5xxCount: AnalyticsCount
+}
+
+export interface AnalyticsPath {
+  path: string
+  requestCount: AnalyticsCount
+  status4xxCount: AnalyticsCount
+  status5xxCount: AnalyticsCount
+  totalRequestTimeMillis: AnalyticsCount
+  timedRequestCount: AnalyticsCount
+}
+
+export const getSeries = (
+  params: AnalyticsOverviewParams & { granularity: 'minute' | 'hour' | 'day'; timezone: string }
+) => request.get<AnalyticsSeriesPoint[]>({ url: '/nginxlens/analytics/series', params })
+
+export const getPaths = (params: AnalyticsOverviewParams & { sort?: 'requests' | 'errors' }) =>
+  request.get<AnalyticsPath[]>({ url: '/nginxlens/analytics/paths', params })
+
+export const getAnalyticsTimezone = () =>
+  request.get<string>({ url: '/nginxlens/analytics/timezone' })

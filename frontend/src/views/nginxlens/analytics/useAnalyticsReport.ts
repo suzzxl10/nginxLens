@@ -1,0 +1,220 @@
+import * as AnalyticsApi from '@/api/nginxlens/analytics'
+import * as SiteApi from '@/api/nginxlens/site'
+import * as ServerApi from '@/api/nginxlens/server'
+import { hasPermission } from '@/directives/permission/hasPermi'
+import { dailyRange, dateInTimezone, periodRange } from './timeRange'
+
+export const useAnalyticsReport = (
+  mode: 'overview' | 'daily' | 'realtime' | 'errors' = 'overview'
+) => {
+  const sites = ref<SiteApi.SiteVO[]>([])
+  const siteId = ref('')
+  const servers = ref<ServerApi.ServerVO[]>([])
+  const serverId = ref('')
+  const siteLoading = ref(false)
+  const serverLoading = ref(false)
+  const siteError = ref(false)
+  const serverError = ref(false)
+  const sitesLoaded = ref(false)
+  const canListServers = hasPermission(['nginxlens:server:query'])
+  const period = ref<'today' | 'week' | 'month'>('today')
+  const timezone = ref('Asia/Shanghai')
+  const date = ref(dateInTimezone(Date.now(), timezone.value))
+  const data = ref<AnalyticsApi.AnalyticsOverviewVO>()
+  const series = ref<AnalyticsApi.AnalyticsSeriesPoint[]>([])
+  const paths = ref<AnalyticsApi.AnalyticsPath[]>([])
+  const loading = ref(false)
+  const error = ref(false)
+  const paused = ref(false)
+  const range = ref<{ startEpochMillis: number; endEpochMillis: number }>()
+  let requestVersion = 0
+  let siteVersion = 0
+  let serverVersion = 0
+  let disposed = false
+  let timer: ReturnType<typeof setInterval> | undefined
+
+  const loadSites = async (name = '') => {
+    const version = ++siteVersion
+    siteLoading.value = true
+    siteError.value = false
+    try {
+      const result = await SiteApi.getSitePage({ pageNo: 1, pageSize: 50, name: name.trim() })
+      if (version !== siteVersion || disposed) return
+      const selected = sites.value.find((item) => item.id === siteId.value)
+      sites.value =
+        selected && !result.list.some((item) => item.id === selected.id)
+          ? [selected, ...result.list]
+          : result.list
+      sitesLoaded.value = true
+      if (!siteId.value && result.list.length) siteId.value = result.list[0]!.id
+    } catch {
+      if (version === siteVersion && !disposed) siteError.value = true
+    } finally {
+      if (version === siteVersion && !disposed) siteLoading.value = false
+    }
+  }
+
+  const loadServers = async (name = '') => {
+    if (!canListServers) return
+    const version = ++serverVersion
+    serverLoading.value = true
+    serverError.value = false
+    try {
+      const result = await ServerApi.getServerPage({ pageNo: 1, pageSize: 50, name: name.trim() })
+      if (version !== serverVersion || disposed) return
+      const selected = servers.value.find((item) => item.id === serverId.value)
+      servers.value =
+        selected && !result.list.some((item) => item.id === selected.id)
+          ? [selected, ...result.list]
+          : result.list
+    } catch {
+      if (version === serverVersion && !disposed) serverError.value = true
+    } finally {
+      if (version === serverVersion && !disposed) serverLoading.value = false
+    }
+  }
+
+  const load = async (): Promise<void> => {
+    const version = ++requestVersion
+    data.value = undefined
+    series.value = []
+    paths.value = []
+    error.value = false
+    if (!siteId.value || disposed) {
+      loading.value = false
+      return
+    }
+    loading.value = true
+    try {
+      const now = Date.now()
+      const selectedRange =
+        mode === 'daily'
+          ? dailyRange(date.value, timezone.value)
+          : mode === 'realtime'
+            ? {
+                startEpochMillis: Math.floor(now / 60_000) * 60_000 - 4 * 60_000,
+                endEpochMillis: Math.floor(now / 60_000) * 60_000 + 60_000
+              }
+            : periodRange(period.value, timezone.value, now)
+      const params = {
+        siteId: siteId.value,
+        serverId: serverId.value || undefined,
+        ruleVersion: 1,
+        ...selectedRange
+      }
+      const overview = await AnalyticsApi.getOverview(params)
+      if (version !== requestVersion || disposed) return
+      if (overview.timezone && overview.timezone !== timezone.value) {
+        timezone.value = overview.timezone
+        return await load()
+      }
+      const [points, ranking] = await Promise.all([
+        AnalyticsApi.getSeries({
+          ...params,
+          granularity: mode === 'realtime' ? 'minute' : 'hour',
+          timezone: timezone.value
+        }),
+        AnalyticsApi.getPaths({ ...params, sort: mode === 'errors' ? 'errors' : 'requests' })
+      ])
+      if (version !== requestVersion || disposed) return
+      data.value = overview
+      series.value = points
+      paths.value = ranking
+      range.value = selectedRange
+    } catch {
+      if (version === requestVersion && !disposed) error.value = true
+    } finally {
+      if (version === requestVersion && !disposed) loading.value = false
+    }
+  }
+
+  watch([siteId, serverId, period, date], () => void load())
+  const stopTimer = () => {
+    if (timer !== undefined) clearInterval(timer)
+    timer = undefined
+  }
+  const startTimer = () => {
+    stopTimer()
+    if (mode === 'realtime') {
+      timer = setInterval(() => {
+        if (!paused.value && !loading.value && document.visibilityState !== 'hidden') {
+          void load()
+          void loadServers()
+        }
+      }, 15_000)
+    }
+  }
+  watch(paused, (value) => {
+    if (!value && mode === 'realtime') void load()
+  })
+  onMounted(async () => {
+    try {
+      const zone = await AnalyticsApi.getAnalyticsTimezone()
+      if (disposed) return
+      timezone.value = zone
+      if (mode === 'daily') date.value = dateInTimezone(Date.now(), zone)
+    } catch {
+      // 概览响应同样携带统计时区，查询时仍会核对并按需重算范围。
+    }
+    if (disposed) return
+    void loadSites()
+    void loadServers()
+    startTimer()
+  })
+  onActivated(startTimer)
+  onDeactivated(stopTimer)
+  onBeforeUnmount(() => {
+    disposed = true
+    requestVersion++
+    siteVersion++
+    serverVersion++
+    stopTimer()
+  })
+  const filterProps = computed(() => ({
+    siteId: siteId.value,
+    serverId: serverId.value,
+    sites: sites.value,
+    servers: servers.value,
+    siteLoading: siteLoading.value,
+    serverLoading: serverLoading.value,
+    siteError: siteError.value,
+    serverError: serverError.value,
+    canListServers,
+    loadSites,
+    loadServers
+  }))
+  const stateProps = computed(() => ({
+    siteId: siteId.value,
+    sitesLoaded: sitesLoaded.value,
+    siteError: siteError.value,
+    loading: loading.value,
+    error: error.value
+  }))
+  return {
+    filterProps,
+    stateProps,
+    sites,
+    siteId,
+    servers,
+    serverId,
+    siteLoading,
+    serverLoading,
+    siteError,
+    serverError,
+    sitesLoaded,
+    canListServers,
+    period,
+    date,
+    timezone,
+    data,
+    series,
+    paths,
+    loading,
+    error,
+    paused,
+    range,
+    load,
+    loadSites,
+    loadServers
+  }
+}

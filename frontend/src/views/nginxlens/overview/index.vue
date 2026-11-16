@@ -5,86 +5,77 @@
     :description="t('analytics.overview.description')"
   >
     <template #notice>
-      <strong>{{ t('analytics.ruleV1') }}</strong
-      >　{{ t('analytics.ruleV1Hint') }}
+      {{ t('analytics.receivedOnly') }} {{ t('analytics.timezoneLabel', { timezone }) }}
+      <span v-if="data && !data.distinctComplete"> {{ t('analytics.distinctIncomplete') }}</span>
     </template>
     <template #filters>
-      <AnalyticsSiteFilter
-        v-model="siteId"
-        :sites="sites"
-        :loading="siteLoading"
-        :load="loadSites"
-        :placeholder="t('analytics.selectSite')"
-      />
-      <el-segmented v-model="period" :options="periodOptions" />
-      <span v-if="siteError" class="filter-error" role="alert"
-        >{{ t('analytics.siteLoadError') }}
-        <el-button link type="primary" @click="loadSites('')">{{
-          t('analytics.retry')
-        }}</el-button></span
+      <AnalyticsReportFilters
+        v-bind="filterProps"
+        v-model:site-id="siteId"
+        v-model:server-id="serverId"
       >
+        <el-segmented v-model="period" :options="periodOptions" />
+      </AnalyticsReportFilters>
     </template>
-
-    <div v-loading="loading">
-      <div v-if="error" class="load-state" role="alert">
-        <strong>{{ t('analytics.loadError') }}</strong
-        ><el-button link type="primary" @click="load">{{ t('analytics.retry') }}</el-button>
+    <template #actions>
+      <el-button :loading="loading" @click="load">{{ t('analytics.refresh') }}</el-button>
+    </template>
+    <AnalyticsReportState v-bind="stateProps" @retry="load">
+      <AnalyticsMetricGrid :items="metrics" />
+      <div class="overview-grid">
+        <AnalyticsTrend
+          open
+          :title="t('analytics.overview.trend')"
+          :description="t('analytics.overview.trendHint')"
+          :points="series"
+          :timezone="timezone"
+        />
+        <AnalyticsDataPanel
+          open
+          :title="t('analytics.overview.paths')"
+          :description="t('analytics.pathRankingHint')"
+          :empty-description="t('analytics.noData')"
+          :rows="pathRows"
+        />
       </div>
-      <div v-else-if="!siteId && sitesLoaded && !siteError" class="load-state">
-        <strong>{{ t('analytics.noSite') }}</strong
-        ><p>{{ t('analytics.noSiteHint') }}</p>
-      </div>
-      <template v-else-if="siteId">
-        <AnalyticsMetricGrid :items="metrics" />
-        <div class="overview-grid">
-          <AnalyticsPanel
-            open
-            :title="t('analytics.overview.trend')"
-            :description="t('analytics.overview.trendHint')"
-            :empty-description="t('analytics.overview.trendPending')"
-            :status="updatedAt"
-          />
-          <AnalyticsPanel
-            open
-            :title="t('analytics.overview.paths')"
-            :description="t('analytics.overview.pathsHint')"
-            visual="list"
-            :empty-description="t('analytics.overview.pathsPending')"
-          />
-        </div>
-      </template>
-    </div>
+      <p class="updated-at">{{ t('analytics.updatedAt', { time: updatedAt }) }}</p>
+    </AnalyticsReportState>
   </AnalyticsPageShell>
 </template>
 
 <script setup lang="ts">
 import AnalyticsMetricGrid from '../analytics/components/AnalyticsMetricGrid.vue'
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
-import AnalyticsPanel from '../analytics/components/AnalyticsPanel.vue'
-import AnalyticsSiteFilter from '../analytics/components/AnalyticsSiteFilter.vue'
-import { useAnalyticsOverview } from '../analytics/useAnalyticsOverview'
+import AnalyticsDataPanel from '../analytics/components/AnalyticsDataPanel.vue'
+import AnalyticsTrend from '../analytics/components/AnalyticsTrend.vue'
+import AnalyticsReportFilters from '../analytics/components/AnalyticsReportFilters.vue'
+import AnalyticsReportState from '../analytics/components/AnalyticsReportState.vue'
+import { useAnalyticsReport } from '../analytics/useAnalyticsReport'
 import { formatCount as number } from '../analytics/formatCount'
 
 defineOptions({ name: 'NginxLensOverview' })
 const { t } = useI18n()
 const {
-  sites,
+  filterProps,
+  stateProps,
   siteId,
+  serverId,
   period,
   data,
+  series,
+  paths,
+  timezone,
   loading,
-  siteLoading,
-  sitesLoaded,
-  error,
-  siteError,
-  load,
-  loadSites
-} = useAnalyticsOverview()
+  load
+} = useAnalyticsReport()
 const periodOptions = computed(() => [
   { label: t('analytics.period.today'), value: 'today' },
   { label: t('analytics.period.week'), value: 'week' },
   { label: t('analytics.period.month'), value: 'month' }
 ])
+const pathRows = computed(() =>
+  paths.value.map((item) => ({ label: item.path, value: number(item.requestCount) }))
+)
 const metrics = computed(() => [
   {
     label: t('analytics.metrics.pv'),
@@ -93,13 +84,13 @@ const metrics = computed(() => [
   },
   {
     label: t('analytics.metrics.uv'),
-    value: '—',
-    hint: t('analytics.metrics.uvPending')
+    value: data.value?.distinctComplete ? number(data.value.visitorCount) : '—',
+    hint: t('analytics.distinctHint')
   },
   {
     label: t('analytics.metrics.uniqueIp'),
-    value: '—',
-    hint: t('analytics.metrics.uniqueIpPending')
+    value: data.value?.distinctComplete ? number(data.value.uniqueIpCount) : '—',
+    hint: t('analytics.distinctHint')
   },
   {
     label: t('analytics.metrics.requests'),
@@ -109,9 +100,13 @@ const metrics = computed(() => [
 ])
 const updatedAt = computed(() =>
   data.value?.updatedAtEpochMillis
-    ? new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(
-        data.value.updatedAtEpochMillis
-      )
+    ? new Intl.DateTimeFormat(undefined, {
+        timeZone: timezone.value,
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      }).format(data.value.updatedAtEpochMillis)
     : t('analytics.waitingData')
 )
 </script>

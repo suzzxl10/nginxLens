@@ -6,10 +6,21 @@
         ><p>{{ description }}</p></div
       ><span>{{ statusText }}</span></header
     >
-    <div class="analytics-panel__visual" :class="`is-${visual}`" aria-hidden="true">
+    <div
+      v-if="!rows?.length"
+      class="analytics-panel__visual"
+      :class="`is-${visual}`"
+      aria-hidden="true"
+    >
       <i v-for="index in visual === 'bars' ? 8 : 4" :key="index"></i>
     </div>
-    <div class="analytics-panel__empty"
+    <div v-if="rows?.length" class="analytics-panel__rows">
+      <div v-for="row in rows" :key="row.label" class="analytics-panel__row"
+        ><span>{{ row.label }}</span
+        ><strong>{{ row.value }}</strong></div
+      >
+    </div>
+    <div v-else class="analytics-panel__empty"
       ><strong>{{ emptyTitleText }}</strong
       ><p>{{ emptyDescription }}</p
       ><slot></slot
@@ -27,6 +38,7 @@ const props = withDefaults(
     emptyDescription: string
     visual?: 'chart' | 'bars' | 'list'
     open?: boolean
+    rows?: { label: string; value: string }[]
   }>(),
   { status: undefined, emptyTitle: undefined, visual: 'chart', open: false }
 )
@@ -131,6 +143,20 @@ header > span {
   padding-top: 18px;
   text-align: center;
   border-top: 1px solid var(--workspace-line);
+}
+.analytics-panel__rows {
+  margin-top: 18px;
+}
+.analytics-panel__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  font-size: 13px;
+  border-bottom: 1px solid var(--workspace-line);
+}
+.analytics-panel__row:last-child {
+  border-bottom: 0;
 }
 .analytics-panel__empty strong {
   font-size: 13px;

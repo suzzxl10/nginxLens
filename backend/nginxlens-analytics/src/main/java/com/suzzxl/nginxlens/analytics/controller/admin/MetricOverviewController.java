@@ -3,6 +3,11 @@ package com.suzzxl.nginxlens.analytics.controller.admin;
 import com.suzzxl.framework.common.pojo.CommonResult;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.OverviewReqVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.OverviewRespVO;
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.SeriesReqVO;
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.SeriesPointRespVO;
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.PathMetricRespVO;
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.PathsReqVO;
+import java.util.List;
 import com.suzzxl.nginxlens.analytics.service.MetricOverviewService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,4 +32,20 @@ public class MetricOverviewController {
     public CommonResult<OverviewRespVO> overview(@Valid OverviewReqVO request) {
         return success(service.getOverview(request));
     }
+
+    @GetMapping("/series")
+    @PreAuthorize("@ss.hasPermission('nginxlens:analytics:query')")
+    public CommonResult<List<SeriesPointRespVO>> series(@Valid SeriesReqVO request) {
+        return success(service.getSeries(request));
+    }
+
+    @GetMapping("/paths")
+    @PreAuthorize("@ss.hasPermission('nginxlens:analytics:query')")
+    public CommonResult<List<PathMetricRespVO>> paths(@Valid PathsReqVO request) {
+        return success(service.getPaths(request));
+    }
+
+    @GetMapping("/timezone")
+    @PreAuthorize("@ss.hasPermission('nginxlens:analytics:query')")
+    public CommonResult<String> timezone() { return success(service.getTimezone()); }
 }

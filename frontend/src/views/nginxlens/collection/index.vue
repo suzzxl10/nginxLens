@@ -14,7 +14,8 @@
     </nav>
     <SitePage v-if="tab === 'sites'" />
     <SourcePage v-else-if="tab === 'sources'" />
-    <LogFormatPage v-else />
+    <LogFormatPage v-else-if="tab === 'formats'" />
+    <CollectionProgress v-else />
   </section>
 </template>
 
@@ -24,19 +25,27 @@ import { useRoute, useRouter } from 'vue-router'
 import SitePage from '@/views/nginxlens/site/index.vue'
 import SourcePage from '@/views/nginxlens/source/index.vue'
 import LogFormatPage from '@/views/nginxlens/log-format/index.vue'
+import CollectionProgress from './CollectionProgress.vue'
+import { hasPermission } from '@/directives/permission/hasPermi'
 
 defineOptions({ name: 'NginxLensCollection' })
-type CollectionTab = 'sites' | 'sources' | 'formats'
+type CollectionTab = 'sites' | 'sources' | 'formats' | 'progress'
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
+const canReadProgress = hasPermission(['nginxlens:source:query', 'nginxlens:server:query'])
 const tabs = computed(() => [
   { label: t('analytics.collection.sites'), value: 'sites' as const },
   { label: t('analytics.collection.sources'), value: 'sources' as const },
-  { label: t('analytics.collection.formats'), value: 'formats' as const }
+  { label: t('analytics.collection.formats'), value: 'formats' as const },
+  ...(canReadProgress
+    ? [{ label: t('analytics.collection.progress'), value: 'progress' as const }]
+    : [])
 ])
 const readTab = (): CollectionTab =>
-  route.query.tab === 'sources' || route.query.tab === 'formats' ? route.query.tab : 'sites'
+  route.query.tab === 'sources' || route.query.tab === 'formats' || route.query.tab === 'progress'
+    ? route.query.tab
+    : 'sites'
 const tab = ref<CollectionTab>(readTab())
 const selectTab = (value: CollectionTab) => {
   tab.value = value

@@ -1,0 +1,11 @@
+# test 复用同一配置结构；必须注入独立测试数据库和 Redis database，不能指向生产数据。
+spring:
+  config:
+    import: classpath:application-prod.yaml
+  data:
+    redis:
+      database: ${REDIS_DATABASE:1}
+
+logging:
+  file:
+    name: ${LOG_FILE:./logs/nginxlens-test.log}

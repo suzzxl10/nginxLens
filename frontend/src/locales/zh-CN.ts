@@ -1,5 +1,16 @@
 export default {
   analytics: {
+    receivedOnly: '展示已接收的分钟汇总；未上报、积压或回填中的数据可能尚未计入。',
+    timezoneLabel: '统计时区：{timezone}。',
+    allServers: '全部服务器',
+    serverLoadError: '服务器加载失败，请重试。',
+    distinctIncomplete: '当前范围包含没有去重摘要的历史数据，UV 和独立 IP 暂不显示。',
+    distinctHint:
+      '跨节点 HLL 估计，标准相对误差约 3.25%；UV 按 IP 与客户端信息估计，不等于真实人数。',
+    pathRankingHint: '按请求数排序；每分钟有界聚合，低频路径可归入 [other]。',
+    updatedAt: '汇总最近更新：{time}',
+    days: '天',
+    demoNotice: '演示模式：本页使用模拟数据，不代表实际站点流量。',
     privacy: '默认仅保留汇总数据，请求明细需显式开启。',
     refresh: '刷新',
     retry: '重试',
@@ -13,7 +24,7 @@ export default {
     waitingApi: '接口待接入',
     capabilityPending: '页面已就绪，数据能力待接入',
     ruleV1: '统计规则 v1',
-    ruleV1Hint: 'PV 统计 GET / HEAD 请求；当前不提供未经验证的 UV 或独立 IP 数字。',
+    ruleV1Hint: '规则 v1：PV 统计 GET / HEAD 请求，不按扩展名、爬虫或状态码过滤。',
     period: { today: '今天', week: '近 7 天', month: '近 30 天' },
     metrics: {
       pv: '浏览量 PV',
@@ -53,6 +64,11 @@ export default {
       summaryPending: '日报摘要将在后端提供完整日边界和完整性信息后展示。'
     },
     realtime: {
+      paused: '已暂停自动刷新',
+      refreshing: '每 15 秒刷新',
+      resume: '恢复刷新',
+      minuteWindow: '最近 5 个分钟桶，包含当前未结束分钟；日志写入与上报存在延迟。',
+      registeredNodes: '已登记服务器的心跳状态，最多显示 50 台；不代表所选站点采集完整性。',
       title: '实时访问',
       description: '查看短时间窗口的流量与采集状态。',
       notRefreshing: '尚未开始刷新',
@@ -69,6 +85,7 @@ export default {
       healthPending: '采集水位接口接入后展示延迟、离线和不完整状态。'
     },
     visitors: {
+      notAvailable: '地域、客户端与来源分析属于后续增强，目前不提供这些维度的数据。',
       title: '访客分析',
       description: '从地域、设备与访问来源理解你的受众。',
       notEstimated: '不展示未经验证的访客数字',
@@ -82,6 +99,8 @@ export default {
       pending: '维度汇总协议和查询 API 接入后展示。'
     },
     errors: {
+      rate: '错误率',
+      rateHint: '(4xx + 5xx) / 当前筛选的请求数；无请求时不计算。',
       title: '异常分析',
       description: '观察错误比例并定位需要关注的路径。',
       clientHint: '客户端错误请求',
@@ -93,10 +112,28 @@ export default {
       statusTrendHint: '观察异常随时间变化',
       trendPending: '趋势 API 接入后展示与当前筛选一致的状态码序列。',
       paths: '异常路径',
-      pathsHint: '识别频繁出错的请求路径',
+      pathsHint: '按 4xx + 5xx 排序；每分钟有界路径聚合，低频路径可归入 [other]。',
       pathsPending: '路径维度汇总接入后展示，当前不会保存逐条请求。'
     },
     request: {
+      clear: '删除该站点明细',
+      clearConfirm:
+        '确认删除站点「{site}」的全部已保存请求明细？此操作不可恢复，不删除汇总数据，也不修改服务器源日志。',
+      retentionHint: '明细已开启，保留 {days} 天；仅保存策略允许的字段。',
+      displayLocal: '列表时间与时间筛选使用浏览器本地时区。',
+      path: '请求路径',
+      exactPath: '精确路径（不含查询参数）',
+      exactIp: '精确 IP',
+      status: '状态码',
+      timeRange: '时间范围',
+      to: '至',
+      invalidRange: '请选择有效的起止时间，范围不得超过 31 天。',
+      noRecords: '该范围暂无已保存明细；请确认 Agent、明细策略及采集时间。',
+      time: '请求时间',
+      server: '服务器 ID',
+      method: '方法',
+      duration: '耗时（ms）',
+      notProvided: '未提供',
       title: '日志明细',
       description: '在显式开启明细策略后筛选和查看请求。',
       export: '导出明细',
@@ -110,6 +147,23 @@ export default {
       goSettings: '前往统计设置'
     },
     settings: {
+      unsaved: '尚未保存',
+      saveHint: '开关和期限为草稿，保存成功后才生效。',
+      enableConfirm:
+        '开启后将保存请求时间、方法、去除查询参数的路径、状态码、客户端 IP 和可用的请求耗时，保留 {days} 天。会增加存储占用；不采集请求体、Cookie 或 Authorization。确认开启并保存？',
+      disableConfirm:
+        '关闭后停止新增请求明细，汇总采集继续。已保存明细按既定期限到期清理，不立即删除。确认关闭并保存？',
+      saveError: '保存失败，草稿已保留。如配置已被他人修改，请重新加载后再编辑。',
+      invalidRetention: '请输入允许范围内的整数天数。',
+      invalidTimezone: '请输入有效的 IANA 时区，例如 UTC 或 Asia/Shanghai。',
+      cleanup: '清理过期数据',
+      cleanupHint: '按服务端已保存的保留期限清理；不使用未保存草稿。',
+      cleanupConfirm:
+        '确认按已保存的保留期限清理过期汇总与请求明细？清理不可恢复，不删除服务器源日志。',
+      cleanupResult: '已清理 {aggregate} 条汇总与 {details} 条请求明细。',
+      lastCleanup: '最近清理：{time}，已删除 {aggregate} 条汇总与 {details} 条明细。',
+      cleanupPartial: '已达到单次清理上限，仍有过期数据待下次清理。',
+      cleanupLoadError: '最近清理结果加载失败。',
       title: '统计设置',
       description: '管理统计口径、数据保留与请求明细策略。',
       pendingHint: '设置 API 尚未实现，当前控件保持只读，避免产生未保存的假状态。',
@@ -128,9 +182,37 @@ export default {
       detailRetention: '明细保留期限',
       detailRetentionHint: '关闭后已有明细不会立即删除',
       fields:
-        '允许字段：请求时间、方法、路径、状态码和客户端 IP；不采集请求体、Cookie 或 Authorization。'
+        '允许字段：请求时间、方法、去除查询参数的路径、状态码、客户端 IP 和请求耗时；不采集请求体、Cookie 或 Authorization。'
     },
     collection: {
+      progress: '采集状态',
+      progressHint: '区分未连接、零流量、积压和数据缺口；每 15 秒刷新，超过 30 秒未上报标记过期。',
+      detailDeliveryHint:
+        '汇总使用持久化批次恢复。明细只在内存中尽力传送，断网或重启可能丢失；丢弃数量会在节点下一次上报后更新。',
+      sourceId: '来源 ID',
+      state: '采集状态',
+      offset: '读取偏移（字节）',
+      parseFailures: '解析失败累计',
+      gaps: '数据缺口累计',
+      droppedDetails: '明细丢弃累计',
+      pending: '待确认批次',
+      lastSuccess: '最近汇总确认',
+      reportedAt: '最近状态上报',
+      noProgress: '尚无 Agent 采集状态上报，不能据此判断为零流量。',
+      states: {
+        not_reported: '尚未上报',
+        stale: '状态已过期',
+        ready: '采集中',
+        backlog: '有待处理积压',
+        pending_batch: '汇总待确认',
+        send_failed: '汇总发送失败',
+        send_backoff: '发送退避等待',
+        source_unreadable: '无法读取来源',
+        source_not_regular: '来源不是普通文件',
+        overlapping_source: '来源文件重叠',
+        unsupported_format: '日志格式不受支持',
+        unknown: '采集异常'
+      },
       tabs: '站点与采集页面',
       sites: '站点',
       sources: '日志来源',
@@ -165,7 +247,8 @@ export default {
     addFormat: '新建日志格式',
     formatName: '格式名称',
     formatContent: '格式内容',
-    formatHint: '请填写与 Nginx 实际写入内容一致的格式。当前仅保存配置，尚未开始采集或解析。',
+    formatHint:
+      '格式必须与 Nginx 实际写入内容一致；来源由运行中的 Agent 读取，解析范围以 Agent 支持能力为准。',
     formatLoadError: '日志格式加载失败，请重试。',
     historyMode: '历史日志处理',
     newOnly: '仅从新增内容开始',
@@ -188,7 +271,7 @@ export default {
     loadError: '状态加载失败。',
     retry: '重试',
     once: '凭据只显示这一次，请立即安全保存。关闭窗口后无法再次查看。',
-    heartbeatHint: 'Agent 程序尚未交付，登记凭据不会自动安装或开始采集。',
+    heartbeatHint: '登记凭据不会自动安装 Agent；需在服务器部署并运行，心跳正常不代表采集完整。',
     rotate: '生成或轮换凭据',
     revoke: '撤销凭据',
     rotateConfirm: '生成新凭据会立即使旧凭据失效，是否继续？',
@@ -202,6 +285,8 @@ export default {
     }
   },
   server: {
+    deleteConfirm:
+      '确认删除服务器「{name}」？已关联来源或历史数据的服务器不能删除，不会删除源日志。',
     title: '服务器',
     description: '登记服务器并查看 Agent 连接状态。心跳正常不代表日志已采集。',
     add: '添加服务器',
@@ -218,6 +303,7 @@ export default {
     retry: '重试'
   },
   site: {
+    deleteConfirm: '确认删除站点「{name}」？已关联来源或历史数据的站点不能删除，不会级联清理数据。',
     domain: '域名（可选）',
     domainPlaceholder: '例如：example.com',
     domainInvalid: '请输入有效域名，不包含协议、端口或路径',

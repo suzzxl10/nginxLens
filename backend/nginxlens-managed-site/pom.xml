@@ -10,6 +10,11 @@
     <artifactId>nginxlens-managed-site</artifactId>
     <dependencies>
         <dependency>
+            <groupId>com.suzzxl.nginxlens</groupId>
+            <artifactId>nginxlens-config</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <scope>provided</scope>

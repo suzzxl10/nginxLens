@@ -38,7 +38,7 @@ public class AgentServiceImpl implements AgentService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String rotateCredential(Long serverId) {
-        serverService.getServer(serverId);
+        serverService.lockServer(serverId);
         byte[] random = new byte[32];
         RANDOM.nextBytes(random);
         String credential = Base64.getUrlEncoder().withoutPadding().encodeToString(random);

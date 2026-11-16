@@ -9,5 +9,8 @@ public interface ServerService {
     Long createServer(ServerSaveReqVO request);
     void updateServer(ServerSaveReqVO request);
     ServerDO getServer(Long id);
+    /** 调用方必须处于事务中，供来源/凭据创建和删除串行化。 */
+    ServerDO lockServer(Long id);
+    void deleteServer(Long id);
     PageResult<ServerDO> getServerPage(ServerPageReqVO request);
 }

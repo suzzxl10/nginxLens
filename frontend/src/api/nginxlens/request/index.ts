@@ -1,0 +1,42 @@
+import request from '@/config/axios'
+
+export interface RequestRecord {
+  id: string
+  siteId: string
+  serverId: string
+  timestampEpochMillis: number
+  method: string
+  path: string
+  status: number
+  clientIp: string
+  requestTimeMillis?: number | null
+}
+
+export interface RequestPageParams {
+  siteId: string
+  serverId?: string
+  startEpochMillis: number
+  endEpochMillis: number
+  pageNo: number
+  pageSize: number
+  path?: string
+  clientIp?: string
+  status?: number
+}
+
+export const getRequestPage = (params: RequestPageParams) =>
+  request.get<{ list: RequestRecord[]; total: number }>({ url: '/nginxlens/requests/page', params })
+
+export const getRequest = (id: string) =>
+  request.get<RequestRecord>({ url: '/nginxlens/requests/get', params: { id } })
+
+export const clearRequests = (siteId: string) =>
+  request.delete<number>({ url: '/nginxlens/requests/clear', params: { siteId } })
+
+export const getRequestPolicy = () =>
+  request.get<{
+    detailsEnabled: boolean
+    detailRetentionDays: number
+    version: number
+    timezone: string
+  }>({ url: '/nginxlens/requests/policy' })

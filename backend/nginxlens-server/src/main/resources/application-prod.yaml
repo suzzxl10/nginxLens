@@ -1,0 +1,61 @@
+# 所有凭据由部署环境注入；不继承本机 local 配置。
+server:
+  port: ${SERVER_PORT:18080}
+  forward-headers-strategy: framework
+
+spring:
+  datasource:
+    dynamic:
+      primary: master
+      druid:
+        initial-size: 1
+        min-idle: 1
+        max-active: ${DB_POOL_MAX_ACTIVE:20}
+        max-wait: 30000
+        validation-query: SELECT 1
+        test-while-idle: true
+        test-on-borrow: false
+        test-on-return: false
+        time-between-eviction-runs-millis: 60000
+        min-evictable-idle-time-millis: 300000
+      datasource:
+        master:
+          url: ${DB_URL}
+          username: ${DB_USERNAME}
+          password: ${DB_PASSWORD}
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DATABASE:0}
+      password: ${REDIS_PASSWORD}
+      timeout: 5s
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.quartz.QuartzAutoConfiguration
+
+logging:
+  file:
+    name: ${LOG_FILE:/var/log/nginxlens/server.log}
+
+zxl:
+  web:
+    admin-ui:
+      url: ${PUBLIC_URL}
+  access-log:
+    enable: false
+  websocket:
+    enable: ${WEBSOCKET_ENABLED:false}
+  captcha:
+    enable: false
+  xss:
+    enable: true
+  tenant:
+    enable: false
+
+justauth:
+  enabled: false
+
+mybatis-plus:
+  encryptor:
+    password: ${MYBATIS_ENCRYPTOR_PASSWORD}

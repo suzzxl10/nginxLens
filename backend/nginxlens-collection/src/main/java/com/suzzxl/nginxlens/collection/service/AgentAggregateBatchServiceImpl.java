@@ -6,9 +6,12 @@ import com.suzzxl.framework.tenant.core.aop.TenantIgnore;
 import com.suzzxl.nginxlens.analytics.service.AggregateIngestService;
 import com.suzzxl.nginxlens.analytics.service.dto.AggregateIngestCommand;
 import com.suzzxl.nginxlens.analytics.service.dto.MetricBucketCommand;
+import com.suzzxl.nginxlens.analytics.service.dto.PathMetricCommand;
+import com.suzzxl.nginxlens.analytics.service.DistinctSketch;
 import com.suzzxl.nginxlens.collection.controller.app.vo.AgentAggregateBatchReqVO;
 import com.suzzxl.nginxlens.collection.controller.app.vo.AgentAggregateBatchRespVO;
 import com.suzzxl.nginxlens.collection.controller.app.vo.AgentMetricBucketReqVO;
+import com.suzzxl.nginxlens.collection.controller.app.vo.AgentPathMetricReqVO;
 import com.suzzxl.nginxlens.collection.dal.dataobject.AgentDO;
 import com.suzzxl.nginxlens.collection.dal.dataobject.AggregateBatchDO;
 import com.suzzxl.nginxlens.collection.dal.dataobject.LogSourceDO;
@@ -65,12 +68,13 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
         Long sourceId = parseSourceId(request.getSourceId());
         LogSourceDO source = sources.selectOne(new LambdaQueryWrapper<LogSourceDO>()
                 .eq(LogSourceDO::getTenantId, agent.getTenantId())
-                .eq(LogSourceDO::getServerId, serverId)
-                .eq(LogSourceDO::getId, sourceId));
+                .eq(LogSourceDO::getId, sourceId).last("FOR UPDATE"));
         if (source == null) throw exception(SOURCE_NOT_AVAILABLE);
         if (!Objects.equals(source.getConfigVersion(), request.getSourceConfigVersion())) {
-            throw exception(SOURCE_VERSION_CONFLICT);
+            source = sources.selectRevision(agent.getTenantId(), sourceId, serverId, request.getSourceConfigVersion());
+            if (source == null) throw exception(SOURCE_VERSION_CONFLICT);
         }
+        if (!Objects.equals(source.getServerId(), serverId)) throw exception(SOURCE_NOT_AVAILABLE);
 
         AggregateBatchDO batch = new AggregateBatchDO();
         batch.setTenantId(agent.getTenantId());
@@ -118,6 +122,7 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
         for (AgentMetricBucketReqVO bucket : result) {
             if (bucket == null || bucket.getBucketStartEpochMillis() == null
                     || bucket.getBucketStartEpochMillis() < 0
+                    || bucket.getBucketStartEpochMillis() > System.currentTimeMillis() + 300_000L
                     || bucket.getBucketStartEpochMillis() % BUCKET_MILLIS != 0
                     || !validCount(bucket.getRequestCount()) || !validCount(bucket.getPageViewCount())
                     || !validCount(bucket.getStatus2xxCount()) || !validCount(bucket.getStatus3xxCount())
@@ -126,12 +131,46 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
                     || !starts.add(bucket.getBucketStartEpochMillis())) {
                 throw exception(INVALID_BATCH);
             }
+            try {
+                DistinctSketch.decode(bucket.getIpSketch());
+                DistinctSketch.decode(bucket.getVisitorSketch());
+            } catch (IllegalArgumentException ex) {
+                throw exception(INVALID_BATCH);
+            }
+            validatePaths(bucket);
         }
         return result;
     }
 
     private static boolean validCount(Long value) {
         return value != null && value >= 0 && value <= 1_000_000_000L;
+    }
+
+    private static void validatePaths(AgentMetricBucketReqVO bucket) {
+        if (bucket.getPaths() == null) return;
+        if (bucket.getPaths().size() > 100) throw exception(INVALID_BATCH);
+        Set<String> paths = new HashSet<>();
+        long requests = 0, status4xx = 0, status5xx = 0;
+        for (AgentPathMetricReqVO path : bucket.getPaths()) {
+            if (path == null || path.getPath() == null || path.getPath().length() > 512
+                    || !(path.getPath().startsWith("/") || "*".equals(path.getPath()) || "[other]".equals(path.getPath()))
+                    || path.getPath().chars().anyMatch(c -> c <= 32 || c == 127 || c == '?' || c == '#')
+                    || !paths.add(path.getPath())
+                    || !validCount(path.getRequestCount()) || !validCount(path.getStatus4xxCount())
+                    || !validCount(path.getStatus5xxCount()) || !validCount(path.getTimedRequestCount())
+                    || path.getTotalRequestTimeMillis() == null || path.getTotalRequestTimeMillis() < 0
+                    || path.getTotalRequestTimeMillis() > 1_000_000_000_000_000L
+                    || path.getStatus4xxCount() + path.getStatus5xxCount() > path.getRequestCount()
+                    || path.getTimedRequestCount() > path.getRequestCount()
+                    || path.getTimedRequestCount() == 0 && path.getTotalRequestTimeMillis() != 0) {
+                throw exception(INVALID_BATCH);
+            }
+            requests += path.getRequestCount();
+            status4xx += path.getStatus4xxCount();
+            status5xx += path.getStatus5xxCount();
+        }
+        if (requests > bucket.getRequestCount() || status4xx > bucket.getStatus4xxCount()
+                || status5xx > bucket.getStatus5xxCount()) throw exception(INVALID_BATCH);
     }
 
     private static Long parseSourceId(String value) {
@@ -158,6 +197,17 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
                     .append(',').append(bucket.getStatus4xxCount())
                     .append(',').append(bucket.getStatus5xxCount())
                     .append(',').append(bucket.getOtherStatusCount());
+            // 旧批次不附加扩展片段，确保升级后仍能确认已有 V1 幂等记录。
+            if (bucket.getIpSketch() != null || bucket.getVisitorSketch() != null || bucket.getPaths() != null) {
+                value.append(";v2:").append(bucket.getIpSketch()).append(';').append(bucket.getVisitorSketch());
+                if (bucket.getPaths() != null) {
+                    bucket.getPaths().stream().sorted(Comparator.comparing(AgentPathMetricReqVO::getPath)).forEach(path ->
+                            value.append(';').append(path.getPath().length()).append(':').append(path.getPath())
+                                    .append(',').append(path.getRequestCount()).append(',').append(path.getStatus4xxCount())
+                                    .append(',').append(path.getStatus5xxCount()).append(',').append(path.getTotalRequestTimeMillis())
+                                    .append(',').append(path.getTimedRequestCount()));
+                }
+            }
         }
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
@@ -194,6 +244,18 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
         metric.setStatus4xxCount(item.getStatus4xxCount());
         metric.setStatus5xxCount(item.getStatus5xxCount());
         metric.setOtherStatusCount(item.getOtherStatusCount());
+        metric.setIpSketch(item.getIpSketch());
+        metric.setVisitorSketch(item.getVisitorSketch());
+        if (item.getPaths() != null) metric.setPaths(item.getPaths().stream().map(path -> {
+            PathMetricCommand command = new PathMetricCommand();
+            command.setPath(path.getPath());
+            command.setRequestCount(path.getRequestCount());
+            command.setStatus4xxCount(path.getStatus4xxCount());
+            command.setStatus5xxCount(path.getStatus5xxCount());
+            command.setTotalRequestTimeMillis(path.getTotalRequestTimeMillis());
+            command.setTimedRequestCount(path.getTimedRequestCount());
+            return command;
+        }).toList());
         return metric;
     }
 }

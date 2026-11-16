@@ -1,0 +1,14 @@
+# 仅将静态产物及 Nginx 配置发送给构建器，排除整个工作区中的凭据和日志。
+**
+!frontend/
+!frontend/dist-local/
+!frontend/dist-local/**
+!frontend/dist-test/
+!frontend/dist-test/**
+!frontend/dist-prod/
+!frontend/dist-prod/**
+!deploy/
+!deploy/frontend/
+!deploy/frontend/Dockerfile
+!deploy/frontend/Dockerfile.dockerignore
+!deploy/frontend/nginx.conf

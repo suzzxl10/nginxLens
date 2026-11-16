@@ -1,0 +1,15 @@
+package com.suzzxl.nginxlens.settings.service;
+
+import com.suzzxl.nginxlens.settings.controller.admin.vo.SettingsRespVO;
+import com.suzzxl.nginxlens.settings.controller.admin.vo.SettingsSaveReqVO;
+import com.suzzxl.nginxlens.settings.dal.dataobject.SettingsDO;
+import java.util.List;
+
+public interface SettingsService {
+    SettingsRespVO get();
+    SettingsRespVO update(SettingsSaveReqVO request);
+    SettingsDO getForTenant(Long tenantId);
+    /** 调用方必须处于事务中，用于与开关切换串行化明细接收。 */
+    SettingsDO lockForTenant(Long tenantId);
+    List<SettingsDO> getAllTenants();
+}

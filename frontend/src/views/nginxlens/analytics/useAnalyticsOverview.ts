@@ -1,5 +1,6 @@
 import * as AnalyticsApi from '@/api/nginxlens/analytics'
 import * as SiteApi from '@/api/nginxlens/site'
+import { demoOverview, demoSites } from './mockData'
 
 export type OverviewPeriod = 'today' | 'week' | 'month'
 
@@ -11,7 +12,7 @@ const periodStart = (period: OverviewPeriod) => {
   return start.getTime()
 }
 
-export const useAnalyticsOverview = () => {
+export const useAnalyticsOverview = (demo = false) => {
   const sites = ref<SiteApi.SiteVO[]>([])
   const siteId = ref('')
   const period = ref<OverviewPeriod>('today')
@@ -29,7 +30,9 @@ export const useAnalyticsOverview = () => {
     siteLoading.value = true
     siteError.value = false
     try {
-      const result = await SiteApi.getSitePage({ pageNo: 1, pageSize: 50, name: name.trim() })
+      const result = demo
+        ? { list: demoSites.filter((site) => site.name.includes(name.trim())) }
+        : await SiteApi.getSitePage({ pageNo: 1, pageSize: 50, name: name.trim() })
       if (version !== siteRequestVersion) return
       const selected = sites.value.find((site) => site.id === siteId.value)
       sites.value =
@@ -55,12 +58,14 @@ export const useAnalyticsOverview = () => {
     }
     loading.value = true
     try {
-      const result = await AnalyticsApi.getOverview({
-        siteId: siteId.value,
-        ruleVersion: 1,
-        startEpochMillis: periodStart(period.value),
-        endEpochMillis: Date.now()
-      })
+      const result = demo
+        ? demoOverview
+        : await AnalyticsApi.getOverview({
+            siteId: siteId.value,
+            ruleVersion: 1,
+            startEpochMillis: periodStart(period.value),
+            endEpochMillis: Date.now()
+          })
       if (version === requestVersion) data.value = result
     } catch {
       if (version === requestVersion) error.value = true

@@ -10,6 +10,7 @@
         <slot name="filters"></slot><slot name="actions"></slot>
       </div>
     </header>
+    <div v-if="demo" class="demo-notice" role="status">{{ t('analytics.demoNotice') }}</div>
     <div v-if="$slots.notice" class="analytics-page__notice"><slot name="notice"></slot></div>
     <slot></slot>
     <p class="analytics-page__privacy">{{ privacyText }}</p>
@@ -24,10 +25,12 @@ const props = withDefaults(
     title: string
     description: string
     privacy?: string
+    demo?: boolean
   }>(),
   {
     titleId: 'analytics-page-title',
-    privacy: undefined
+    privacy: undefined,
+    demo: false
   }
 )
 const { t } = useI18n()
@@ -81,6 +84,14 @@ h1 {
   background: var(--workspace-accent-bg);
   border: 1px solid var(--workspace-accent-border);
   border-radius: 10px;
+}
+.demo-notice {
+  padding: 10px 16px;
+  margin-bottom: 16px;
+  font-size: 12px;
+  color: var(--workspace-ink);
+  background: var(--workspace-accent-bg);
+  border-radius: 8px;
 }
 .analytics-page__privacy {
   margin-top: 20px;

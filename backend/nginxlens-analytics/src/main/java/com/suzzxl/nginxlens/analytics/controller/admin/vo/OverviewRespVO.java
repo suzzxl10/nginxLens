@@ -25,4 +25,14 @@ public class OverviewRespVO {
     private Long bucketCount;
     private Long updatedAtEpochMillis;
     private String precision;
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long uniqueIpCount;
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long visitorCount;
+    private String distinctPrecision;
+    private Double distinctRelativeError;
+    private Boolean distinctComplete;
+    private String timezone;
+    /** 所有筛选以分钟桶起点落在 [start,end) 为准。 */
+    private Long bucketSizeMillis = 60_000L;
 }

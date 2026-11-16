@@ -46,6 +46,13 @@ public class ServerController {
         return success(BeanUtils.toBean(service.getServer(id), ServerRespVO.class));
     }
 
+    @DeleteMapping("/delete")
+    @PreAuthorize("@ss.hasPermission('nginxlens:server:delete')")
+    public CommonResult<Boolean> delete(@RequestParam("id") Long id) {
+        service.deleteServer(id);
+        return success(true);
+    }
+
     @GetMapping("/page")
     @PreAuthorize("@ss.hasPermission('nginxlens:server:query')")
     public CommonResult<PageResult<ServerRespVO>> page(@Valid ServerPageReqVO request) {

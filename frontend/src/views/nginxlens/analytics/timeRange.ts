@@ -1,0 +1,55 @@
+const dateFormatter = (timezone: string) =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  })
+
+export const dateInTimezone = (timestamp: number, timezone: string): string => {
+  const parts = dateFormatter(timezone).formatToParts(timestamp)
+  const part = (type: string) => parts.find((item) => item.type === type)!.value
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
+
+export const shiftDate = (date: string, days: number): string => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Invalid calendar date')
+  const value = new Date(`${date}T00:00:00Z`)
+  if (!Number.isFinite(value.getTime()) || value.toISOString().slice(0, 10) !== date) {
+    throw new Error('Invalid calendar date')
+  }
+  value.setUTCDate(value.getUTCDate() + days)
+  return value.toISOString().slice(0, 10)
+}
+
+// 搜索该时区自然日的第一个时刻，覆盖夏令时的 23 / 25 小时日。
+export const dayStart = (date: string, timezone: string): number => {
+  shiftDate(date, 0)
+  const utc = Date.parse(`${date}T00:00:00Z`)
+  let low = utc - 36 * 60 * 60 * 1000
+  let high = utc + 36 * 60 * 60 * 1000
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2)
+    if (dateInTimezone(middle, timezone) < date) low = middle + 1
+    else high = middle
+  }
+  if (dateInTimezone(low, timezone) !== date) throw new Error('Calendar date does not exist')
+  return low
+}
+
+export const dailyRange = (date: string, timezone: string) => ({
+  startEpochMillis: dayStart(date, timezone),
+  endEpochMillis: dayStart(shiftDate(date, 1), timezone)
+})
+
+export const periodRange = (
+  period: 'today' | 'week' | 'month',
+  timezone: string,
+  now = Date.now()
+) => ({
+  startEpochMillis: dayStart(
+    shiftDate(dateInTimezone(now, timezone), period === 'week' ? -6 : period === 'month' ? -29 : 0),
+    timezone
+  ),
+  endEpochMillis: Math.floor(now / 60_000) * 60_000 + 60_000
+})
