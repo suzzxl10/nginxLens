@@ -136,15 +136,22 @@ func main() {
 		log.Printf("已显式丢弃来源 %s 的未确认批次，保留进度并记录缺口", *discard)
 		return
 	}
-	runner.tick(ctx)
-	ticker := time.NewTicker(runner.interval)
-	defer ticker.Stop()
+	more := runner.tick(ctx)
 	for {
+		if more {
+			if ctx.Err() != nil {
+				return
+			}
+			more = runner.tick(ctx)
+			continue
+		}
+		timer := time.NewTimer(runner.interval)
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return
-		case <-ticker.C:
-			runner.tick(ctx)
+		case <-timer.C:
+			more = runner.tick(ctx)
 		}
 	}
 }

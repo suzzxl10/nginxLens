@@ -22,6 +22,7 @@ type runner struct {
 	backoff  time.Duration
 	retryAt  time.Time
 	fatal    bool
+	more     bool
 }
 
 func newRunner(cfg config, c *client) (*runner, error) {
@@ -163,6 +164,7 @@ func (r *runner) flush(ctx context.Context, id string) error {
 	return nil
 }
 func (r *runner) collect(src source) ([]logRecord, error) {
+	r.more = false
 	cp := r.state.Checkpoints[src.ID]
 	if cp == nil {
 		cp = &sourceCheckpoint{Config: src}
@@ -285,6 +287,7 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 	if err := r.checkpoint(src.ID, next); err != nil {
 		return nil, err
 	}
+	r.more = !eof
 	return rows, nil
 }
 func (r *runner) details(ctx context.Context, src source, rows []logRecord) {
@@ -363,10 +366,10 @@ func (r *runner) report(ctx context.Context) {
 		log.Printf("采集状态上报失败: %v", err)
 	}
 }
-func (r *runner) tick(ctx context.Context) {
+func (r *runner) tick(ctx context.Context) bool {
 	if r.fatal {
 		log.Printf("状态写入失败后采集已停止，请检查缓冲容量、磁盘和权限后重启")
-		return
+		return false
 	}
 	connected := false
 	if !time.Now().Before(r.retryAt) {
@@ -380,25 +383,26 @@ func (r *runner) tick(ctx context.Context) {
 		}
 	}
 	if r.state.Policy.Version == 0 {
-		return
+		return false
 	}
 	if r.fatal {
-		return
+		return false
 	}
 	for id := range r.state.Checkpoints {
 		if ctx.Err() != nil {
-			return
+			return false
 		}
 		if err := r.flush(ctx, id); err != nil {
 			r.errors[id] = "send_failed"
 		}
 		if r.fatal {
-			return
+			return false
 		}
 	}
+	more := false
 	for _, src := range r.state.Sources {
 		if ctx.Err() != nil {
-			return
+			return false
 		}
 		delete(r.errors, src.ID)
 		rows, err := r.collect(src)
@@ -406,13 +410,15 @@ func (r *runner) tick(ctx context.Context) {
 			r.errors[src.ID] = err.Error()
 			log.Printf("来源 %s 暂停: %s", src.ID, err.Error())
 			if r.fatal {
-				return
+				return false
 			}
 			continue
 		}
 		if connected && !time.Now().Before(r.retryAt) {
 			if err := r.flush(ctx, src.ID); err != nil {
 				r.errors[src.ID] = "send_failed"
+			} else if r.more {
+				more = true
 			}
 			r.details(ctx, src, rows)
 		} else if r.state.Policy.DetailsEnabled && len(rows) > 0 {
@@ -423,11 +429,12 @@ func (r *runner) tick(ctx context.Context) {
 			}
 		}
 		if r.fatal {
-			return
+			return false
 		}
 	}
 	if connected {
 		r.report(ctx)
 	}
 	log.Printf("采集轮询完成，来源 %d 个，异常或积压 %d 个", len(r.state.Sources), len(r.errors))
+	return connected && more && !time.Now().Before(r.retryAt)
 }
