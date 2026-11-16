@@ -250,7 +250,7 @@ const form = reactive<SourceApi.LogSourceSave>({
   siteId: '',
   serverId: '',
   path: '',
-  format: 'nginx_combined',
+  format: 'frontend_log',
   historyMode: 'new_only'
 })
 const formRef = ref<FormInstance>()
@@ -393,7 +393,7 @@ const openCreate = () => {
     siteId: '',
     serverId: '',
     path: '',
-    format: 'nginx_combined',
+    format: 'frontend_log',
     historyMode: 'new_only',
     configVersion: undefined
   })

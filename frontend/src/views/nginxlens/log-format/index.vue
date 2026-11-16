@@ -24,7 +24,7 @@
         <el-table-column :label="t('source.formatName')" min-width="160">
           <template #default="{ row }"
             >{{ row.name }}
-            <el-tag v-if="row.id === 'nginx_combined'" size="small">{{
+            <el-tag v-if="['frontend_log', 'nginx_combined'].includes(row.id)" size="small">{{
               t('logFormat.builtIn')
             }}</el-tag></template
           >
@@ -36,7 +36,7 @@
         >
         <el-table-column :label="t('source.actions')" width="160"
           ><template #default="{ row }">
-            <div v-if="row.id !== 'nginx_combined'" class="format-actions">
+            <div v-if="!['frontend_log', 'nginx_combined'].includes(row.id)" class="format-actions">
               <el-button
                 link
                 type="primary"

@@ -55,6 +55,7 @@ public class AgentConfigurationServiceImpl implements AgentConfigurationService 
     }
 
     private String resolveFormat(String id, Long tenantId) {
+        if ("frontend_log".equals(id)) return LogFormatServiceImpl.FRONTEND_LOG_CONTENT;
         if ("nginx_combined".equals(id)) return LogFormatServiceImpl.COMBINED_CONTENT;
         if (id == null || !id.matches("custom_[1-9][0-9]{0,18}")) throw new IllegalStateException("日志来源引用了无效格式");
         try {
