@@ -70,6 +70,3 @@ justauth:
 mybatis-plus:
   encryptor:
     password: ${ZXL_MYBATIS_ENCRYPTOR_PASSWORD:}
-
-nginxlens:
-  ip-xdb-dir: ${NGINXLENS_IP_XDB_DIR:../agent/data}

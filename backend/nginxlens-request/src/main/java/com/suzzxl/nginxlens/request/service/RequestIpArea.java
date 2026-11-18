@@ -26,25 +26,32 @@ public class RequestIpArea {
     private final ByteBuffer ipv6;
 
     public RequestIpArea(@Value("${nginxlens.ip-xdb-dir:${NGINXLENS_IP_XDB_DIR:}}") String directory) {
-        ipv4 = directory.isBlank() ? null : open(Path.of(directory, "ip2region_v4.xdb"), 4);
-        ipv6 = directory.isBlank() ? null : open(Path.of(directory, "ip2region_v6.xdb"), 6);
+        ipv4 = open(directory, 4);
+        ipv6 = open(directory, 6);
     }
 
-    private static ByteBuffer open(Path file, int version) {
+    private static ByteBuffer open(String directory, int version) {
+        String name = "ip2region_v" + version + ".xdb";
         // shortcut: 读取 128 MiB 内的官方向量索引 XDB v3，数据超过该大小时改为分段读取。
-        try (var input = Files.newInputStream(file)) {
-            long size = Files.size(file);
-            if (size > DATA_START && size <= MAX_DATABASE_BYTES) {
-                ByteBuffer data = ByteBuffer.wrap(input.readNBytes((int) size))
+        try (var input = directory.isBlank()
+                ? RequestIpArea.class.getResourceAsStream("/nginxlens/geo/" + name)
+                : Files.newInputStream(Path.of(directory, name))) {
+            if (input == null) {
+                LOG.warn("请求明细内置地域库 {} 缺失", name);
+                return null;
+            }
+            byte[] bytes = input.readNBytes(MAX_DATABASE_BYTES + 1);
+            if (bytes.length > DATA_START && bytes.length <= MAX_DATABASE_BYTES) {
+                ByteBuffer data = ByteBuffer.wrap(bytes)
                         .asReadOnlyBuffer().order(ByteOrder.LITTLE_ENDIAN);
-                if (data.limit() == size && data.getShort(0) == 3 && data.getShort(2) == 1
+                if (data.getShort(0) == 3 && data.getShort(2) == 1
                         && data.getShort(16) == version && data.getShort(18) == 4) return data;
             }
-            LOG.warn("请求明细地域库 {} 格式不受支持", file.getFileName());
+            LOG.warn("请求明细地域库 {} 格式不受支持", name);
         } catch (NoSuchFileException ex) {
             return null;
         } catch (IOException ex) {
-            LOG.warn("请求明细地域库 {} 无法读取", file.getFileName());
+            LOG.warn("请求明细地域库 {} 无法读取", name);
         }
         return null;
     }
