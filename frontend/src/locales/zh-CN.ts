@@ -1,7 +1,6 @@
 export default {
   analytics: {
-    receivedOnly: '展示已接收的分钟汇总；未上报、积压或回填中的数据可能尚未计入。',
-    timezoneLabel: '统计时区：{timezone}。',
+    timezoneLabel: '统计时区 {timezone}',
     allServers: '全部服务器',
     serverLoadError: '服务器加载失败，请重试。',
     distinctIncomplete: '当前范围缺少可合并的去重摘要，或超出计算预算。请尝试缩短时间范围。',
@@ -16,8 +15,8 @@ export default {
         partial: '数据不完整，仅展示已收到的汇总',
         missing: '所选范围缺少可确认的采集数据'
       },
-      sources: '{total} 个已配置来源中，{covered} 个已覆盖所选范围内结束的分钟。',
-      through: '各来源共同确认至 {time}。',
+      sources: '来源覆盖 {covered}/{total}',
+      through: '共同确认至 {time}',
       refreshError: '自动刷新失败，正在显示上次加载的结果。'
     },
     updatedAt: '汇总最近更新：{time}',

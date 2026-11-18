@@ -1,8 +1,6 @@
 export default {
   analytics: {
-    receivedOnly:
-      'Shows received minute aggregates. Unreported, queued, or backfilling data may be missing.',
-    timezoneLabel: 'Analytics timezone: {timezone}.',
+    timezoneLabel: 'Timezone {timezone}',
     allServers: 'All servers',
     serverLoadError: 'Unable to load servers. Please retry.',
     distinctIncomplete:
@@ -19,8 +17,8 @@ export default {
         partial: 'Partial data. Counts reflect received aggregates.',
         missing: 'Collection coverage is unavailable for this range'
       },
-      sources: '{covered} of {total} configured sources cover the completed minutes in this range.',
-      through: 'All sources are confirmed through {time}.',
+      sources: '{covered}/{total} sources covered',
+      through: 'Confirmed through {time}',
       refreshError: 'Automatic refresh failed. Showing the last loaded results.'
     },
     updatedAt: 'Aggregates last updated: {time}',

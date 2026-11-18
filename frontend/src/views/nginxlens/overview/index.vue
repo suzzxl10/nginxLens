@@ -4,10 +4,6 @@
     :title="t('analytics.overview.title')"
     :description="t('analytics.overview.description')"
   >
-    <template #notice>
-      {{ t('analytics.receivedOnly') }} {{ t('analytics.timezoneLabel', { timezone }) }}
-      <span v-if="data && !data.distinctComplete"> {{ t('analytics.distinctIncomplete') }}</span>
-    </template>
     <template #filters>
       <AnalyticsReportFilters
         v-bind="filterProps"
@@ -86,7 +82,11 @@ const metrics = computed(() => [
   {
     label: t('analytics.metrics.uv'),
     value: metricData.value?.distinctComplete ? number(metricData.value.visitorCount) : '—',
-    hint: t('analytics.distinctHint')
+    hint: t(
+      data.value && !data.value.distinctComplete
+        ? 'analytics.distinctIncomplete'
+        : 'analytics.distinctHint'
+    )
   },
   {
     label: t('analytics.metrics.uniqueIp'),

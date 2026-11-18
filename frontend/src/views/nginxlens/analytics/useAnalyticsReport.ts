@@ -42,6 +42,7 @@ export const useAnalyticsReport = (
   let siteVersion = 0
   let serverVersion = 0
   let disposed = false
+  let wasDeactivated = false
   let timer: ReturnType<typeof setInterval> | undefined
   let nextServerRefresh = 0
 
@@ -164,22 +165,33 @@ export const useAnalyticsReport = (
   watch(paused, (value) => {
     if (!value && mode === 'realtime') void refreshReport(true)
   })
-  onMounted(async () => {
+  const loadTimezone = async () => {
     try {
       const zone = await AnalyticsApi.getAnalyticsTimezone()
-      if (disposed) return
-      timezone.value = zone
-      if (mode === 'daily') date.value = dateInTimezone(Date.now(), zone)
+      if (!disposed) timezone.value = zone
     } catch {
       // 概览响应同样携带统计时区，查询时仍会核对并按需重算范围。
     }
+  }
+  onMounted(async () => {
+    await loadTimezone()
     if (disposed) return
+    if (mode === 'daily') date.value = dateInTimezone(Date.now(), timezone.value)
     void loadSites()
     void loadServers()
     startTimer()
   })
-  onActivated(startTimer)
-  onDeactivated(stopTimer)
+  onActivated(() => {
+    startTimer()
+    if (!wasDeactivated) return
+    wasDeactivated = false
+    if (siteId.value) return load()
+    return loadTimezone()
+  })
+  onDeactivated(() => {
+    wasDeactivated = true
+    stopTimer()
+  })
   onBeforeUnmount(() => {
     disposed = true
     requestVersion++

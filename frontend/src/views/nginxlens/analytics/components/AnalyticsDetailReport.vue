@@ -33,10 +33,6 @@
       </template>
       <el-button :loading="loading" @click="load">{{ t('analytics.refresh') }}</el-button>
     </template>
-    <template #notice>
-      <span v-if="kind === 'realtime'">{{ t('analytics.realtime.minuteWindow') }} </span>
-      {{ t('analytics.receivedOnly') }} {{ t('analytics.timezoneLabel', { timezone }) }}
-    </template>
     <AnalyticsReportState v-bind="stateProps" @retry="load">
       <AnalyticsMetricGrid :items="metrics" />
       <div class="panel-grid" :class="{ 'is-realtime': kind === 'realtime' }">

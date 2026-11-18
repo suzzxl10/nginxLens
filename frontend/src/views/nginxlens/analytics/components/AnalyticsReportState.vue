@@ -1,5 +1,31 @@
 <template>
   <div v-loading="loading && !hasData" :aria-busy="loading">
+    <div class="report-status">
+      <div v-if="coverage" class="report-status__summary" role="status">
+        <span
+          class="report-status__dot"
+          :class="{ 'is-warning': coverage.state === 'partial' || coverage.state === 'missing' }"
+          aria-hidden="true"
+        ></span>
+        <strong>{{ t(`analytics.coverage.states.${coverage.state}`) }}</strong>
+        <span>
+          {{
+            t('analytics.coverage.sources', {
+              covered: coverage.coveredSourceCount,
+              total: coverage.sourceCount
+            })
+          }}
+        </span>
+      </div>
+      <div class="report-status__meta">
+        <span v-if="collectedThrough">
+          {{ t('analytics.coverage.through', { time: collectedThrough }) }}
+        </span>
+        <span class="report-status__timezone">{{
+          t('analytics.timezoneLabel', { timezone })
+        }}</span>
+      </div>
+    </div>
     <div v-if="error && !hasData" class="report-state" role="alert">
       <strong>{{ t('analytics.loadError') }}</strong>
       <el-button link type="primary" @click="$emit('retry')">{{ t('analytics.retry') }}</el-button>
@@ -14,24 +40,6 @@
         <el-button link type="primary" @click="$emit('retry')">{{
           t('analytics.retry')
         }}</el-button>
-      </el-alert>
-      <el-alert
-        v-if="coverage"
-        class="report-alert"
-        :title="t(`analytics.coverage.states.${coverage.state}`)"
-        :type="coverage.state === 'partial' || coverage.state === 'missing' ? 'warning' : 'info'"
-        :closable="false"
-        show-icon
-      >
-        {{
-          t('analytics.coverage.sources', {
-            covered: coverage.coveredSourceCount,
-            total: coverage.sourceCount
-          })
-        }}
-        <template v-if="collectedThrough">
-          {{ t('analytics.coverage.through', { time: collectedThrough }) }}
-        </template>
       </el-alert>
       <slot></slot>
     </template>
@@ -65,6 +73,67 @@ const collectedThrough = computed(() => {
 </script>
 
 <style scoped>
+.report-status {
+  display: flex;
+  min-width: 0;
+  padding: 8px 12px;
+  justify-content: space-between;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--workspace-muted);
+  background: var(--workspace-subtle);
+  border: 1px solid var(--workspace-line);
+  border-radius: 8px;
+}
+
+.report-status__summary,
+.report-status__meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 2px 10px;
+  flex-wrap: wrap;
+}
+
+.report-status__summary strong {
+  font-weight: 600;
+  color: var(--workspace-ink);
+}
+
+.report-status__dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  background: var(--workspace-accent);
+  border-radius: 50%;
+}
+
+.report-status__dot.is-warning {
+  background: var(--el-color-warning);
+}
+
+.report-status__meta {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-status__timezone {
+  padding: 1px 7px;
+  color: var(--workspace-ink);
+  background: var(--workspace-surface);
+  border: 1px solid var(--workspace-line);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+
+@media (width <= 640px) {
+  .report-status__meta {
+    margin-inline-start: 0;
+  }
+}
+
 .report-state {
   display: grid;
   min-height: 320px;
@@ -83,6 +152,6 @@ const collectedThrough = computed(() => {
 }
 
 .report-alert {
-  margin-bottom: 16px;
+  margin-top: 8px;
 }
 </style>

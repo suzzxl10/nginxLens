@@ -1,11 +1,8 @@
 <template>
   <article class="trend-panel" :class="{ 'is-open': open }">
     <header>
-      <div
-        ><h2>{{ title }}</h2
-        ><p>{{ description }}</p></div
-      >
-      <span>{{ timezone }}</span>
+      <h2>{{ title }}</h2>
+      <p>{{ description }}</p>
     </header>
     <Echart v-if="points.length" :options="options" height="300px" />
     <el-empty v-else :description="t('analytics.noData')" :image-size="80" />
@@ -101,24 +98,14 @@ const options = computed<EChartsOption>(() => {
   box-shadow: none;
 }
 
-header {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-}
-
 h2 {
   margin: 0;
   font-size: 15px;
 }
 
-header p,
-header > span {
-  font-size: 12px;
-  color: var(--workspace-muted);
-}
-
 header p {
   margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--workspace-muted);
 }
 </style>
