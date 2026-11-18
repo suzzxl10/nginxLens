@@ -231,11 +231,11 @@ const filters = reactive<{ path: string; clientIp: string; status?: number }>({
   path: '',
   clientIp: ''
 })
-const initialDates = (): [string, string] => [
-  String(Date.now() - 24 * 60 * 60 * 1000),
-  String(Date.now())
-]
-const dates = ref<[string, string]>(initialDates())
+const initialDates = (): [number, number] => {
+  const now = Date.now()
+  return [now - 24 * 60 * 60 * 1000, now]
+}
+const dates = ref(initialDates())
 const applied = ref<RequestApi.RequestPageParams>()
 const page = reactive({ pageNo: 1, pageSize: 10 })
 const records = ref<RequestApi.RequestRecord[]>([])
@@ -320,11 +320,12 @@ const load = async () => {
   }
 }
 const search = () => {
-  const start = Number(dates.value?.[0])
-  const end = Number(dates.value?.[1])
+  const start = dates.value?.[0]
+  const end = dates.value?.[1]
   rangeError.value =
     !Number.isSafeInteger(start) ||
     !Number.isSafeInteger(end) ||
+    start < 0 ||
     end <= start ||
     end - start > 31 * 24 * 60 * 60 * 1000
   if (rangeError.value) return
