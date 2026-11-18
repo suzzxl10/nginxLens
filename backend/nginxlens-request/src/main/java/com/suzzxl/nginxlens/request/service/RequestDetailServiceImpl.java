@@ -50,15 +50,18 @@ public class RequestDetailServiceImpl implements RequestDetailService {
     private final RequestDetailMapper details;
     private final DetailBatchMapper batches;
     private final SiteService sites;
+    private final RequestIpArea ipArea;
 
     public RequestDetailServiceImpl(SettingsService settings, AgentCredentialService credentials,
-            LogSourceMapper sources, RequestDetailMapper details, DetailBatchMapper batches, SiteService sites) {
+            LogSourceMapper sources, RequestDetailMapper details, DetailBatchMapper batches, SiteService sites,
+            RequestIpArea ipArea) {
         this.settings = settings;
         this.credentials = credentials;
         this.sources = sources;
         this.details = details;
         this.batches = batches;
         this.sites = sites;
+        this.ipArea = ipArea;
     }
 
     @Override
@@ -146,7 +149,7 @@ public class RequestDetailServiceImpl implements RequestDetailService {
                 .lt(RequestDetailDO::getTimestampEpochMillis, request.getEndEpochMillis())
                 .orderByDesc(RequestDetailDO::getTimestampEpochMillis).orderByDesc(RequestDetailDO::getId);
         PageResult<RequestDetailDO> result = details.selectPage(request, query);
-        return new PageResult<>(result.getList().stream().map(RequestDetailServiceImpl::toResponse).toList(), result.getTotal());
+        return new PageResult<>(result.getList().stream().map(this::toResponse).toList(), result.getTotal());
     }
 
     @Override
@@ -221,11 +224,17 @@ public class RequestDetailServiceImpl implements RequestDetailService {
     }
 
     static String normalizeIp(String value) {
+        InetAddress address = parseIpLiteral(value);
+        if (address == null) throw exception(INVALID);
+        return address.getHostAddress();
+    }
+
+    private static InetAddress parseIpLiteral(String value) {
         // 只接受IP字面量；禁止域名，避免解析时触发DNS或引入可控外部请求。
         if (value == null || value.length() > 45 || !value.matches("[0-9A-Fa-f:.]+")
-                || !value.contains(":") && !value.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) throw exception(INVALID);
-        try { return InetAddress.getByName(value).getHostAddress(); }
-        catch (UnknownHostException ex) { throw exception(INVALID); }
+                || !value.contains(":") && !value.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) return null;
+        try { return InetAddress.getByName(value); }
+        catch (UnknownHostException ex) { return null; }
     }
 
     private static String payloadHash(AgentDetailBatchReqVO request, List<RequestDetailDO> records) {
@@ -256,7 +265,7 @@ public class RequestDetailServiceImpl implements RequestDetailService {
         return new AgentDetailBatchRespVO(batch.getBatchId(), true, batch.getAcceptedRecords());
     }
 
-    private static RequestRespVO toResponse(RequestDetailDO row) {
+    private RequestRespVO toResponse(RequestDetailDO row) {
         RequestRespVO result = new RequestRespVO();
         result.setId(row.getId());
         result.setSiteId(row.getSiteId());
@@ -266,6 +275,8 @@ public class RequestDetailServiceImpl implements RequestDetailService {
         result.setPath(row.getPath());
         result.setStatus(row.getStatus());
         result.setClientIp(row.getClientIp());
+        InetAddress address = parseIpLiteral(row.getClientIp());
+        if (address != null) result.setClientIpArea(ipArea.lookup(address.getAddress()));
         result.setRequestTimeMillis(row.getRequestTimeMillis());
         return result;
     }

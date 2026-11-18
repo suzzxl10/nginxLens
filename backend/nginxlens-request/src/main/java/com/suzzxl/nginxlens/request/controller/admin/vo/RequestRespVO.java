@@ -17,5 +17,7 @@ public class RequestRespVO {
     private String path;
     private Integer status;
     private String clientIp;
+    /** 使用配置的离线 XDB 查询；未命中时为空。 */
+    private String clientIpArea;
     private Long requestTimeMillis;
 }
