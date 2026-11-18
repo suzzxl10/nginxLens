@@ -50,11 +50,11 @@ public class RequestDetailServiceImpl implements RequestDetailService {
     private final RequestDetailMapper details;
     private final DetailBatchMapper batches;
     private final SiteService sites;
-    private final RequestIpArea ipArea;
+    private final RequestIpLookup ipArea;
 
     public RequestDetailServiceImpl(SettingsService settings, AgentCredentialService credentials,
             LogSourceMapper sources, RequestDetailMapper details, DetailBatchMapper batches, SiteService sites,
-            RequestIpArea ipArea) {
+            RequestIpLookup ipArea) {
         this.settings = settings;
         this.credentials = credentials;
         this.sources = sources;
@@ -117,6 +117,7 @@ public class RequestDetailServiceImpl implements RequestDetailService {
             record.setSiteId(source.getSiteId());
             details.insert(record);
         }
+        ipArea.warmAfterCommit(retained.stream().map(RequestDetailDO::getClientIp).distinct().toList());
         return new AgentDetailBatchRespVO(request.getBatchId(), false, retained.size());
     }
 
@@ -276,7 +277,7 @@ public class RequestDetailServiceImpl implements RequestDetailService {
         result.setStatus(row.getStatus());
         result.setClientIp(row.getClientIp());
         InetAddress address = parseIpLiteral(row.getClientIp());
-        if (address != null) result.setClientIpArea(ipArea.lookup(address.getAddress()));
+        if (address != null) result.setClientIpArea(ipArea.lookup(address));
         result.setRequestTimeMillis(row.getRequestTimeMillis());
         return result;
     }

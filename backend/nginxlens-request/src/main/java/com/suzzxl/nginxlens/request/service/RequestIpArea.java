@@ -81,7 +81,7 @@ public class RequestIpArea {
                 int length = Short.toUnsignedInt(data.getShort(value));
                 int offset = data.getInt(value + 2);
                 if (length == 0 || offset < DATA_START || offset > data.limit() - length) return null;
-                return format(StandardCharsets.UTF_8.decode(data.slice(offset, length)).toString());
+                return format(StandardCharsets.UTF_8.decode(data.slice(offset, length)).toString().split("\\|", 4));
             }
         }
         return null;
@@ -97,13 +97,13 @@ public class RequestIpArea {
         return 0;
     }
 
-    private static String format(String raw) {
-        String[] fields = raw.split("\\|", 4);
+    static String format(String... fields) {
         if ("Reserved".equalsIgnoreCase(fields[0].strip())) return null;
         var area = new ArrayList<String>(3);
         for (int i = 0; i < Math.min(fields.length, 3); i++) {
             String part = fields[i].strip();
-            if (!part.isEmpty() && !"0".equals(part) && !area.contains(part)) area.add(part);
+            if (!part.isEmpty() && !"0".equals(part) && !"未知".equals(part) && !"unknown".equalsIgnoreCase(part)
+                    && !area.contains(part)) area.add(part);
         }
         return area.isEmpty() ? null : String.join(" / ", area);
     }
