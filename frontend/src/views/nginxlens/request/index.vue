@@ -296,10 +296,13 @@ const loadPolicy = async () => {
 const load = async () => {
   const current = ++version
   records.value = []
-  total.value = 0
   error.value = false
   loading.value = false
-  if (!policy.value?.detailsEnabled || !siteId.value || !applied.value) return
+  if (!policy.value?.detailsEnabled || !siteId.value || !applied.value) {
+    total.value = 0
+    return
+  }
+  // 翻页期间保留总数，避免分页组件把当前页回退到第一页。
   loading.value = true
   try {
     const result = await RequestApi.getRequestPage({
@@ -330,6 +333,7 @@ const search = () => {
     end - start > 31 * 24 * 60 * 60 * 1000
   if (rangeError.value) return
   page.pageNo = 1
+  total.value = 0
   applied.value = {
     siteId: siteId.value,
     ...page,
