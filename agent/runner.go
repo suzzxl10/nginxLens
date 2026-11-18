@@ -19,10 +19,30 @@ type runner struct {
 	interval time.Duration
 	files    map[string]*os.File
 	errors   map[string]string
-	backoff  time.Duration
-	retryAt  time.Time
+	network  retry
+	rejected map[string]sourceRetry
 	fatal    bool
 	more     bool
+}
+
+type retry struct {
+	delay time.Duration
+	at    time.Time
+}
+
+func (r *retry) postpone(interval time.Duration) {
+	if r.delay == 0 {
+		r.delay = interval
+	} else {
+		r.delay *= 2
+	}
+	r.delay = min(r.delay, 5*time.Minute)
+	r.at = time.Now().Add(r.delay)
+}
+
+type sourceRetry struct {
+	retry
+	state string
 }
 
 func newRunner(cfg config, c *client) (*runner, error) {
@@ -42,7 +62,8 @@ func newRunner(cfg config, c *client) (*runner, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &runner{client: c, journal: j, state: state, interval: time.Duration(cfg.IntervalSeconds) * time.Second, files: map[string]*os.File{}, errors: map[string]string{}}, nil
+	return &runner{client: c, journal: j, state: state, interval: time.Duration(cfg.IntervalSeconds) * time.Second,
+		files: map[string]*os.File{}, errors: map[string]string{}, rejected: map[string]sourceRetry{}}, nil
 }
 func (r *runner) close() {
 	for _, f := range r.files {
@@ -59,6 +80,7 @@ func (r *runner) discardPending(id string) error {
 	next := cloneCheckpoint(cp)
 	next.Pending = nil
 	next.GapCount++
+	next.resetCoverage()
 	return r.checkpoint(id, next)
 }
 func (r *runner) copyState() *journalState {
@@ -120,48 +142,84 @@ func (r *runner) sync(ctx context.Context) error {
 			}
 		}
 	}
+	for id := range r.errors {
+		if !seen[id] && next.Checkpoints[id] == nil {
+			delete(r.errors, id)
+		}
+	}
 	return r.commit(next)
 }
-func (r *runner) failNetwork() {
-	if r.backoff == 0 {
-		r.backoff = r.interval
-	} else {
-		r.backoff *= 2
+func batchRejection(err error) string {
+	var status *httpStatusError
+	if errors.As(err, &status) {
+		switch status.Code {
+		case http.StatusBadRequest, http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity:
+			return "invalid_batch"
+		}
 	}
-	if r.backoff > 5*time.Minute {
-		r.backoff = 5 * time.Minute
+	var business *businessError
+	if !errors.As(err, &business) {
+		return ""
 	}
-	r.retryAt = time.Now().Add(r.backoff)
+	switch business.Code {
+	case 1010004001:
+		return "source_unavailable"
+	case 1010004002:
+		return "source_version_conflict"
+	case 1010004003:
+		return "batch_conflict"
+	case 400, 1010004004:
+		return "invalid_batch"
+	default:
+		return ""
+	}
 }
-func (r *runner) flush(ctx context.Context, id string) error {
+
+func (r *runner) flush(ctx context.Context, id string) string {
 	cp := r.state.Checkpoints[id]
 	if cp == nil || cp.Pending == nil {
-		return nil
+		return ""
 	}
-	if time.Now().Before(r.retryAt) {
-		return errors.New("send_backoff")
+	rejected := r.rejected[id]
+	if time.Now().Before(rejected.at) {
+		return rejected.state
+	}
+	if time.Now().Before(r.network.at) {
+		return "send_backoff"
 	}
 	var ack struct {
 		BatchID   string `json:"batchId"`
 		Duplicate bool   `json:"duplicate"`
 	}
 	if err := r.client.send(ctx, http.MethodPost, "/app-api/nginxlens/agent/aggregate-batches", cp.Pending, &ack); err != nil {
-		r.failNetwork()
-		return err
+		log.Printf("来源 %s 汇总批次 %s 发送失败: %v", id, cp.Pending.ID, err)
+		if state := batchRejection(err); state != "" {
+			rejected.state = state
+			rejected.postpone(r.interval)
+			r.rejected[id] = rejected
+			return state
+		}
+		r.network.postpone(r.interval)
+		return "send_failed"
 	}
 	if ack.BatchID != cp.Pending.ID {
-		r.failNetwork()
-		return errors.New("服务端批次确认不匹配")
+		log.Printf("来源 %s 汇总批次 %s 确认标识不匹配", id, cp.Pending.ID)
+		r.network.postpone(r.interval)
+		return "send_failed"
 	}
 	next := cloneCheckpoint(cp)
 	next.Pending = nil
 	next.LastSuccess = time.Now().UnixMilli()
-	if err := r.checkpoint(id, next); err != nil {
-		return err
+	if next.PendingCoverageEnd != 0 {
+		next.CoverageEnd = next.PendingCoverageEnd
+		next.PendingCoverageEnd = 0
 	}
-	r.backoff = 0
-	r.retryAt = time.Time{}
-	return nil
+	if err := r.checkpoint(id, next); err != nil {
+		return "checkpoint_failed"
+	}
+	delete(r.rejected, id)
+	r.network = retry{}
+	return ""
 }
 func (r *runner) collect(src source) ([]logRecord, error) {
 	r.more = false
@@ -173,6 +231,9 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 		return nil, errors.New("pending_batch")
 	}
 	next := cloneCheckpoint(cp)
+	if next.Config.ConfigVersion != src.ConfigVersion {
+		next.resetCoverage()
+	}
 	if next.Config.Path != src.Path {
 		if f := r.files[src.ID]; f != nil {
 			f.Close()
@@ -232,6 +293,7 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 		next.Skipping = false
 		next.GapCount++
 	}
+	scanStartedAt := time.Now().UnixMilli()
 	rows, eof, err := scanFile(f, next, p)
 	if err != nil {
 		return nil, errors.New("read_failed")
@@ -247,12 +309,18 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 			return nil, errors.New("read_failed")
 		}
 	}
+	caughtUp := false
 	if eof {
 		active, err := openLog(src.Path)
-		if err == nil {
-			activeID, _ := fileIdentity(active)
+		if err != nil {
+			r.errors[src.ID] = "source_unreadable"
+		} else {
+			activeID, idErr := fileIdentity(active)
+			activeInfo, statErr := active.Stat()
 			active.Close()
-			if activeID != id {
+			if statErr != nil || idErr != nil || !activeInfo.Mode().IsRegular() {
+				r.errors[src.ID] = "source_unreadable"
+			} else if activeID != id {
 				next.Drained++
 				if next.Drained >= 2 && len(rows) == 0 {
 					f.Close()
@@ -263,15 +331,31 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 					next.PrefixBytes = 0
 					next.Skipping = false
 					next.Drained = 0
+					next.resetCoverage()
 					// 新文件从头读取，不能再次套用首次接入的 new_only。
 					next.Config.HistoryMode = "from_beginning"
 				}
 			} else {
 				next.Drained = 0
+				caughtUp = !next.Skipping && next.Offset == activeInfo.Size()
 			}
 		}
 	} else {
 		next.Drained = 0
+	}
+	if next.GapCount != cp.GapCount || next.ParseFailures != cp.ParseFailures || scanStartedAt < next.CoverageEnd {
+		next.resetCoverage()
+	}
+	if caughtUp {
+		// 从首次追平时开始观察，文件中的历史行无法证明此前没有缺口。
+		if next.CoverageStart == 0 {
+			next.CoverageStart = scanStartedAt
+		}
+		if len(rows) == 0 {
+			next.CoverageEnd = scanStartedAt
+		} else {
+			next.PendingCoverageEnd = scanStartedAt
+		}
 	}
 	if len(rows) > 0 {
 		key, err := base64.StdEncoding.DecodeString(r.state.Policy.VisitorHashKey)
@@ -334,30 +418,46 @@ type sourceProgress struct {
 	PendingBatches int    `json:"pendingBatches"`
 	LastSuccess    int64  `json:"lastSuccessEpochMillis"`
 	State          string `json:"state"`
+	CoverageStart  int64  `json:"coverageStartEpochMillis,omitempty"`
+	CoverageEnd    int64  `json:"coverageEndEpochMillis,omitempty"`
 }
 
 func (r *runner) report(ctx context.Context) {
-	items := make([]sourceProgress, 0, len(r.state.Checkpoints))
-	for id, cp := range r.state.Checkpoints {
-		state := "ready"
-		pending := 0
-		if cp.Pending != nil {
-			pending = 1
-			state = "backlog"
+	items := make([]sourceProgress, 0, len(r.state.Sources))
+	for _, src := range r.state.Sources {
+		item := sourceProgress{SourceID: src.ID, ConfigVersion: src.ConfigVersion, State: "waiting"}
+		if cp := r.state.Checkpoints[src.ID]; cp != nil {
+			if cp.Pending != nil {
+				item.PendingBatches = 1
+				item.State = "backlog"
+			} else if cp.Config.ConfigVersion == src.ConfigVersion && cp.CoverageEnd != 0 {
+				item.State = "ready"
+			}
+			if cp.Config.ConfigVersion == src.ConfigVersion {
+				item.ReadOffset = cp.Offset
+				item.ParseFailures = cp.ParseFailures
+				item.GapCount = cp.GapCount
+				item.DroppedDetails = cp.DroppedDetails
+				item.LastSuccess = cp.LastSuccess
+				if cp.CoverageEnd != 0 {
+					item.CoverageStart = cp.CoverageStart
+					item.CoverageEnd = cp.CoverageEnd
+				}
+			}
 		}
-		if msg := r.errors[id]; msg != "" {
-			state = msg
+		if msg := r.errors[src.ID]; msg != "" {
+			item.State = msg
 		}
-		if len(state) > 64 {
-			state = "checkpoint_failed"
+		if len(item.State) > 64 {
+			item.State = "checkpoint_failed"
 		}
-		for _, c := range state {
+		for _, c := range item.State {
 			if (c < 'a' || c > 'z') && c != '_' {
-				state = "checkpoint_failed"
+				item.State = "checkpoint_failed"
 				break
 			}
 		}
-		items = append(items, sourceProgress{id, cp.Config.ConfigVersion, cp.Offset, cp.ParseFailures, cp.GapCount, cp.DroppedDetails, pending, cp.LastSuccess, state})
+		items = append(items, item)
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].SourceID < items[j].SourceID })
 	if err := r.client.send(ctx, http.MethodPost, "/app-api/nginxlens/agent/progress", struct {
@@ -372,14 +472,12 @@ func (r *runner) tick(ctx context.Context) bool {
 		return false
 	}
 	connected := false
-	if !time.Now().Before(r.retryAt) {
+	if !time.Now().Before(r.network.at) {
 		if err := r.sync(ctx); err != nil {
-			r.failNetwork()
+			r.network.postpone(r.interval)
 			log.Printf("同步失败，使用已保存配置，发送进入退避: %v", err)
 		} else {
 			connected = true
-			r.retryAt = time.Time{}
-			r.backoff = 0
 		}
 	}
 	if r.state.Policy.Version == 0 {
@@ -392,8 +490,8 @@ func (r *runner) tick(ctx context.Context) bool {
 		if ctx.Err() != nil {
 			return false
 		}
-		if err := r.flush(ctx, id); err != nil {
-			r.errors[id] = "send_failed"
+		if state := r.flush(ctx, id); state != "" {
+			r.errors[id] = state
 		}
 		if r.fatal {
 			return false
@@ -403,6 +501,9 @@ func (r *runner) tick(ctx context.Context) bool {
 	for _, src := range r.state.Sources {
 		if ctx.Err() != nil {
 			return false
+		}
+		if cp := r.state.Checkpoints[src.ID]; cp != nil && cp.Pending != nil {
+			continue
 		}
 		delete(r.errors, src.ID)
 		rows, err := r.collect(src)
@@ -414,12 +515,15 @@ func (r *runner) tick(ctx context.Context) bool {
 			}
 			continue
 		}
-		if connected && !time.Now().Before(r.retryAt) {
-			if err := r.flush(ctx, src.ID); err != nil {
-				r.errors[src.ID] = "send_failed"
+		if connected && !time.Now().Before(r.network.at) {
+			if state := r.flush(ctx, src.ID); state != "" {
+				r.errors[src.ID] = state
 			} else if r.more {
 				more = true
+				r.errors[src.ID] = "backlog"
 			}
+		}
+		if connected && !time.Now().Before(r.network.at) {
 			r.details(ctx, src, rows)
 		} else if r.state.Policy.DetailsEnabled && len(rows) > 0 {
 			cp := cloneCheckpoint(r.state.Checkpoints[src.ID])
@@ -436,5 +540,5 @@ func (r *runner) tick(ctx context.Context) bool {
 		r.report(ctx)
 	}
 	log.Printf("采集轮询完成，来源 %d 个，异常或积压 %d 个", len(r.state.Sources), len(r.errors))
-	return connected && more && !time.Now().Before(r.retryAt)
+	return connected && more && !time.Now().Before(r.network.at)
 }

@@ -33,6 +33,7 @@ public class OverviewRespVO {
     private Double distinctRelativeError;
     private Boolean distinctComplete;
     private String timezone;
+    private ReportCoverageVO coverage;
     /** 所有筛选以分钟桶起点落在 [start,end) 为准。 */
     private Long bucketSizeMillis = 60_000L;
 }

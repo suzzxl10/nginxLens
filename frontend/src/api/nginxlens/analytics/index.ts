@@ -2,6 +2,13 @@ import request from '@/config/axios'
 
 export type AnalyticsCount = number | string
 
+export interface AnalyticsCoverage {
+  state: 'complete' | 'no_traffic' | 'collecting' | 'partial' | 'missing'
+  sourceCount: number
+  coveredSourceCount: number
+  collectedThroughEpochMillis?: number | null
+}
+
 export interface AnalyticsOverviewVO {
   ruleVersion: number
   requestCount: AnalyticsCount
@@ -20,6 +27,7 @@ export interface AnalyticsOverviewVO {
   distinctComplete?: boolean
   distinctPrecision?: 'hll-p10'
   distinctRelativeError?: number
+  coverage?: AnalyticsCoverage
 }
 
 export interface AnalyticsOverviewParams {

@@ -449,6 +449,20 @@ CREATE TABLE IF NOT EXISTS nl_source_revision (
   KEY idx_nl_source_revision_server (tenant_id, server_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ===== 021-add-source-coverage.sql =====
+-- 保存 Agent 最近可验证的连续采集时段。已有来源与旧 Agent 的覆盖时间为空。
+ALTER TABLE nl_source_progress
+  ADD COLUMN coverage_start_epoch_millis BIGINT NULL,
+  ADD COLUMN coverage_end_epoch_millis BIGINT NULL;
+
+-- ===== 022-add-aggregate-coverage-floor.sql =====
+-- 保留已经清理过的汇总时间边界，延长保留期后仍可识别缺失数据。
+ALTER TABLE nl_settings
+  ADD COLUMN aggregate_coverage_floor_millis BIGINT NOT NULL DEFAULT 0;
+
+-- 旧版本没有永久保存清理边界，升级前的区间仅展示仍可查询的汇总。
+UPDATE nl_settings SET aggregate_coverage_floor_millis = FLOOR(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3)) * 1000);
+
 -- ===== 014-flatten-business-menus.sql =====
 -- 在 002、004、007、009 和 012 完成后执行。执行前备份并核对重复菜单和角色授权。
 -- 原菜单 ID 和按钮子节点保持不变；仅移动本产品已知页面，路由地址保持不变。

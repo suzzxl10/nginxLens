@@ -27,4 +27,6 @@ public class SourceProgressDO extends TenantBaseDO {
     private Long lastSuccessEpochMillis;
     private String state;
     private Long reportedAtEpochMillis;
+    private Long coverageStartEpochMillis;
+    private Long coverageEndEpochMillis;
 }

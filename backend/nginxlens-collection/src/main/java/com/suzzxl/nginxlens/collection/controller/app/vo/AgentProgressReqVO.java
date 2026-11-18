@@ -22,5 +22,7 @@ public class AgentProgressReqVO {
         @NotNull @Min(0) @Max(1024) private Integer pendingBatches;
         @NotNull @Min(0) private Long lastSuccessEpochMillis;
         @NotBlank @Pattern(regexp = "[a-z_]{1,64}") private String state;
+        @Min(1) private Long coverageStartEpochMillis;
+        @Min(1) private Long coverageEndEpochMillis;
     }
 }

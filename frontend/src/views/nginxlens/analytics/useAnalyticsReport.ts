@@ -27,11 +27,23 @@ export const useAnalyticsReport = (
   const error = ref(false)
   const paused = ref(false)
   const range = ref<{ startEpochMillis: number; endEpochMillis: number }>()
+  const metricData = computed(() => {
+    const overview = data.value
+    if (
+      overview &&
+      (overview.coverage?.state === 'no_traffic' ||
+        (overview.bucketCount != null && BigInt(overview.bucketCount) > 0n))
+    ) {
+      return overview
+    }
+    return undefined
+  })
   let requestVersion = 0
   let siteVersion = 0
   let serverVersion = 0
   let disposed = false
   let timer: ReturnType<typeof setInterval> | undefined
+  let nextServerRefresh = 0
 
   const loadSites = async (name = '') => {
     const version = ++siteVersion
@@ -56,6 +68,7 @@ export const useAnalyticsReport = (
 
   const loadServers = async (name = '') => {
     if (!canListServers) return
+    nextServerRefresh = Date.now() + 60_000
     const version = ++serverVersion
     serverLoading.value = true
     serverError.value = false
@@ -74,11 +87,14 @@ export const useAnalyticsReport = (
     }
   }
 
-  const load = async (): Promise<void> => {
+  const refreshReport = async (keepVisible: boolean): Promise<void> => {
     const version = ++requestVersion
-    data.value = undefined
-    series.value = []
-    paths.value = []
+    if (!keepVisible || !siteId.value) {
+      data.value = undefined
+      series.value = []
+      paths.value = []
+      range.value = undefined
+    }
     error.value = false
     if (!siteId.value || disposed) {
       loading.value = false
@@ -106,7 +122,7 @@ export const useAnalyticsReport = (
       if (version !== requestVersion || disposed) return
       if (overview.timezone && overview.timezone !== timezone.value) {
         timezone.value = overview.timezone
-        return await load()
+        return await refreshReport(keepVisible)
       }
       const [points, ranking] = await Promise.all([
         AnalyticsApi.getSeries({
@@ -128,6 +144,7 @@ export const useAnalyticsReport = (
     }
   }
 
+  const load = () => refreshReport(false)
   watch([siteId, serverId, period, date], () => void load())
   const stopTimer = () => {
     if (timer !== undefined) clearInterval(timer)
@@ -138,14 +155,14 @@ export const useAnalyticsReport = (
     if (mode === 'realtime') {
       timer = setInterval(() => {
         if (!paused.value && !loading.value && document.visibilityState !== 'hidden') {
-          void load()
-          void loadServers()
+          void refreshReport(true)
+          if (canListServers && Date.now() >= nextServerRefresh) void loadServers()
         }
       }, 15_000)
     }
   }
   watch(paused, (value) => {
-    if (!value && mode === 'realtime') void load()
+    if (!value && mode === 'realtime') void refreshReport(true)
   })
   onMounted(async () => {
     try {
@@ -188,7 +205,10 @@ export const useAnalyticsReport = (
     sitesLoaded: sitesLoaded.value,
     siteError: siteError.value,
     loading: loading.value,
-    error: error.value
+    error: error.value,
+    hasData: data.value !== undefined,
+    coverage: data.value?.coverage,
+    timezone: timezone.value
   }))
   return {
     filterProps,
@@ -207,6 +227,7 @@ export const useAnalyticsReport = (
     date,
     timezone,
     data,
+    metricData,
     series,
     paths,
     loading,

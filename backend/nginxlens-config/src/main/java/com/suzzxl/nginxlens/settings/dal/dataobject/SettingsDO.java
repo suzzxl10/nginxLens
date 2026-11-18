@@ -16,6 +16,7 @@ public class SettingsDO extends TenantBaseDO {
     private Long id;
     private Long version;
     private Integer aggregateRetentionDays;
+    private long aggregateCoverageFloorMillis;
     private Integer detailRetentionDays;
     private Boolean detailsEnabled;
     private String timezone;

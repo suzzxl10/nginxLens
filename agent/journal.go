@@ -17,20 +17,30 @@ type agentPolicy struct {
 	VisitorHashKey      string `json:"visitorHashKey"`
 }
 type sourceCheckpoint struct {
-	Config         source          `json:"config"`
-	Initialized    bool            `json:"initialized"`
-	Identity       string          `json:"fileIdentity"`
-	Offset         int64           `json:"offset"`
-	Prefix         string          `json:"prefixHash,omitempty"`
-	PrefixBytes    int             `json:"prefixBytes,omitempty"`
-	Skipping       bool            `json:"skippingOversizedLine,omitempty"`
-	Drained        int             `json:"drainedPolls,omitempty"`
-	Pending        *aggregateBatch `json:"pending,omitempty"`
-	ParseFailures  int64           `json:"parseFailures"`
-	GapCount       int64           `json:"gapCount"`
-	DroppedDetails int64           `json:"droppedDetails"`
-	LastSuccess    int64           `json:"lastSuccessEpochMillis,omitempty"`
+	Config             source          `json:"config"`
+	Initialized        bool            `json:"initialized"`
+	Identity           string          `json:"fileIdentity"`
+	Offset             int64           `json:"offset"`
+	Prefix             string          `json:"prefixHash,omitempty"`
+	PrefixBytes        int             `json:"prefixBytes,omitempty"`
+	Skipping           bool            `json:"skippingOversizedLine,omitempty"`
+	Drained            int             `json:"drainedPolls,omitempty"`
+	Pending            *aggregateBatch `json:"pending,omitempty"`
+	ParseFailures      int64           `json:"parseFailures"`
+	GapCount           int64           `json:"gapCount"`
+	DroppedDetails     int64           `json:"droppedDetails"`
+	LastSuccess        int64           `json:"lastSuccessEpochMillis,omitempty"`
+	CoverageStart      int64           `json:"coverageStartEpochMillis,omitempty"`
+	CoverageEnd        int64           `json:"coverageEndEpochMillis,omitempty"`
+	PendingCoverageEnd int64           `json:"pendingCoverageEndEpochMillis,omitempty"`
 }
+
+func (cp *sourceCheckpoint) resetCoverage() {
+	cp.CoverageStart = 0
+	cp.CoverageEnd = 0
+	cp.PendingCoverageEnd = 0
+}
+
 type journalState struct {
 	Version     int                          `json:"version"`
 	AgentID     string                       `json:"agentId"`

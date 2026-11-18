@@ -4,14 +4,15 @@ export interface CollectionProgress {
   sourceId: string
   serverId: string
   configVersion: number
-  readOffset: number | string
-  parseFailures: number | string
-  gapCount: number | string
-  droppedDetails: number | string
-  pendingBatches: number
+  readOffset?: number | string | null
+  parseFailures?: number | string | null
+  gapCount?: number | string | null
+  droppedDetails?: number | string | null
+  pendingBatches?: number | null
   lastSuccessEpochMillis?: number | null
-  state: string
-  reportedAtEpochMillis: number
+  state?: string | null
+  reportedAtEpochMillis?: number | null
+  coverageEndEpochMillis?: number | null
 }
 
 export const getCollectionProgress = (params: { siteId?: string; serverId?: string } = {}) =>

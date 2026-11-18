@@ -3,6 +3,7 @@ package com.suzzxl.nginxlens.analytics.service;
 import com.suzzxl.framework.common.exception.ErrorCode;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.OverviewReqVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.OverviewRespVO;
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.ReportCoverageVO;
 import com.suzzxl.nginxlens.analytics.dal.dataobject.MetricOverviewRow;
 import com.suzzxl.nginxlens.analytics.dal.mysql.MetricBucketMapper;
 import com.suzzxl.nginxlens.analytics.dal.mysql.PathBucketMapper;
@@ -13,6 +14,7 @@ import com.suzzxl.nginxlens.analytics.controller.admin.vo.SeriesPointRespVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.PathMetricRespVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.PathsReqVO;
 import com.suzzxl.nginxlens.settings.service.SettingsService;
+import com.suzzxl.nginxlens.settings.service.SettingsServiceImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
@@ -33,11 +35,14 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
     private final MetricBucketMapper mapper;
     private final PathBucketMapper paths;
     private final SettingsService settings;
+    private final CollectionCoverage coverage;
 
-    public MetricOverviewServiceImpl(MetricBucketMapper mapper, PathBucketMapper paths, SettingsService settings) {
+    public MetricOverviewServiceImpl(MetricBucketMapper mapper, PathBucketMapper paths, SettingsService settings,
+                                     CollectionCoverage coverage) {
         this.mapper = mapper;
         this.paths = paths;
         this.settings = settings;
+        this.coverage = coverage;
     }
 
     @Override
@@ -62,7 +67,11 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
         response.setBucketCount(row.getBucketCount());
         response.setUpdatedAtEpochMillis(row.getUpdatedAtEpochMillis());
         response.setPrecision("exact");
-        response.setTimezone(getTimezone());
+        var policy = settings.getForTenant(SettingsServiceImpl.currentTenantId());
+        response.setTimezone(policy.getTimezone());
+        response.setCoverage(ReportCoverageVO.evaluate(coverage.forReport(request.getSiteId(), request.getServerId()),
+                startMillis, endMillis, System.currentTimeMillis(), policy.getAggregateRetentionDays(),
+                policy.getAggregateCoverageFloorMillis(), row.getBucketCount()));
         byte[] ip = null, visitor = null;
         boolean complete = row.getBucketCount() != null && row.getBucketCount() <= 100000;
         long lastId = 0, sketchCount = 0;
@@ -84,9 +93,11 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
         response.setDistinctComplete(complete);
         response.setDistinctPrecision("hll-p10");
         response.setDistinctRelativeError(0.0325);
-        if (complete) {
+        if (complete && (row.getBucketCount() > 0 || "no_traffic".equals(response.getCoverage().state()))) {
             response.setUniqueIpCount(DistinctSketch.estimate(ip));
             response.setVisitorCount(DistinctSketch.estimate(visitor));
+        } else if (row.getBucketCount() == 0) {
+            response.setDistinctComplete(false);
         }
         return response;
     }

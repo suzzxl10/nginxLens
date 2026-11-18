@@ -62,6 +62,7 @@ const {
   serverId,
   period,
   data,
+  metricData,
   series,
   paths,
   timezone,
@@ -79,22 +80,22 @@ const pathRows = computed(() =>
 const metrics = computed(() => [
   {
     label: t('analytics.metrics.pv'),
-    value: number(data.value?.pageViewCount),
+    value: number(metricData.value?.pageViewCount),
     hint: t('analytics.metrics.pvHint')
   },
   {
     label: t('analytics.metrics.uv'),
-    value: data.value?.distinctComplete ? number(data.value.visitorCount) : '—',
+    value: metricData.value?.distinctComplete ? number(metricData.value.visitorCount) : '—',
     hint: t('analytics.distinctHint')
   },
   {
     label: t('analytics.metrics.uniqueIp'),
-    value: data.value?.distinctComplete ? number(data.value.uniqueIpCount) : '—',
+    value: metricData.value?.distinctComplete ? number(metricData.value.uniqueIpCount) : '—',
     hint: t('analytics.distinctHint')
   },
   {
     label: t('analytics.metrics.requests'),
-    value: number(data.value?.requestCount),
+    value: number(metricData.value?.requestCount),
     hint: t('analytics.metrics.requestsHint')
   }
 ])

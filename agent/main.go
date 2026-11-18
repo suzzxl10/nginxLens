@@ -62,6 +62,12 @@ type businessError struct{ Code int }
 
 func (e *businessError) Error() string { return fmt.Sprintf("中央服务业务错误码 %d", e.Code) }
 
+type httpStatusError struct{ Code int }
+
+func (e *httpStatusError) Error() string {
+	return fmt.Sprintf("中央服务 HTTP 状态码 %d", e.Code)
+}
+
 func (c *client) send(ctx context.Context, method, path string, payload, target any) error {
 	var bodyReader io.Reader
 	if payload != nil {
@@ -86,7 +92,7 @@ func (c *client) send(ctx context.Context, method, path string, payload, target 
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("中央服务 HTTP 状态码 %d", res.StatusCode)
+		return &httpStatusError{Code: res.StatusCode}
 	}
 	var body struct {
 		Code *int            `json:"code"`

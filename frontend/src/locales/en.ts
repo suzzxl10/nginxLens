@@ -6,11 +6,23 @@ export default {
     allServers: 'All servers',
     serverLoadError: 'Unable to load servers. Please retry.',
     distinctIncomplete:
-      'This range includes historical buckets without sketches; UV and unique IPs are unavailable.',
+      'Distinct counts need compatible sketches and a smaller query. Try a shorter date range.',
     distinctHint:
       'Merged HLL estimates, approximately 3.25% standard relative error. UV uses IP and client data, not verified people.',
     pathRankingHint:
-      'Ranked by requests. Bounded minute aggregates may group low-frequency paths into [other].',
+      'Ranked by requests. Paths that exceed the per-minute limit are grouped under Other paths.',
+    coverage: {
+      states: {
+        complete: 'Completed minutes in this range are covered',
+        no_traffic: 'No traffic in the confirmed minutes',
+        collecting: 'Collecting data for this range',
+        partial: 'Partial data. Counts reflect received aggregates.',
+        missing: 'Collection coverage is unavailable for this range'
+      },
+      sources: '{covered} of {total} configured sources cover the completed minutes in this range.',
+      through: 'All sources are confirmed through {time}.',
+      refreshError: 'Automatic refresh failed. Showing the last loaded results.'
+    },
     updatedAt: 'Aggregates last updated: {time}',
     days: 'days',
     demoNotice: 'Demo mode: data on this page is simulated and does not represent actual traffic.',
@@ -215,11 +227,13 @@ export default {
       pending: 'Pending batches',
       lastSuccess: 'Last aggregate ACK',
       reportedAt: 'Last progress report',
-      noProgress: 'No Agent progress has been reported. This does not establish zero traffic.',
+      coverageEnd: 'Collected through',
+      noProgress: 'No log sources match the filters.',
       states: {
         not_reported: 'Not reported',
         stale: 'Stale report',
         ready: 'Collecting',
+        waiting: 'Awaiting first confirmation',
         backlog: 'Backlog',
         pending_batch: 'Awaiting batch ACK',
         send_failed: 'Aggregate send failed',
@@ -228,6 +242,14 @@ export default {
         source_not_regular: 'Not a regular file',
         overlapping_source: 'Overlapping source',
         unsupported_format: 'Unsupported log format',
+        source_unavailable: 'Source unavailable to this Agent',
+        source_version_conflict: 'Source configuration version conflict',
+        batch_conflict: 'Batch identifier conflict',
+        invalid_batch: 'Invalid batch rejected by the server',
+        details_not_confirmed: 'Some request details were not confirmed',
+        checkpoint_failed: 'Local collection state unavailable',
+        read_failed: 'Log read failed',
+        file_identity_failed: 'Unable to identify the log file',
         unknown: 'Collection error'
       },
       tabs: 'Sites and collection',

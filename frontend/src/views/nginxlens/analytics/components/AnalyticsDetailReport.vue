@@ -79,6 +79,7 @@ const {
   period,
   date,
   data,
+  metricData,
   series,
   paths,
   servers,
@@ -117,12 +118,12 @@ const metrics = computed(() => {
     return [
       {
         label: '4xx',
-        value: number(data.value?.status4xxCount),
+        value: number(metricData.value?.status4xxCount),
         hint: t('analytics.errors.clientHint')
       },
       {
         label: '5xx',
-        value: number(data.value?.status5xxCount),
+        value: number(metricData.value?.status5xxCount),
         hint: t('analytics.errors.serverHint')
       },
       {
@@ -132,7 +133,7 @@ const metrics = computed(() => {
       },
       {
         label: t('analytics.metrics.requests'),
-        value: number(data.value?.requestCount),
+        value: number(metricData.value?.requestCount),
         hint: t('analytics.errors.denominator')
       }
     ]
@@ -141,18 +142,18 @@ const metrics = computed(() => {
     return [
       {
         label: t('analytics.realtime.requests5m'),
-        value: number(data.value?.requestCount),
+        value: number(metricData.value?.requestCount),
         hint: t('analytics.realtime.minuteWindow')
       },
       {
         label: t('analytics.realtime.pv5m'),
-        value: number(data.value?.pageViewCount),
+        value: number(metricData.value?.pageViewCount),
         hint: t('analytics.metrics.pvHint')
       },
       { label: t('analytics.realtime.lastUpdate'), value: updatedAt.value, hint: timezone.value },
       {
         label: t('analytics.metrics.serverErrors'),
-        value: number(data.value?.status5xxCount),
+        value: number(metricData.value?.status5xxCount),
         hint: t('analytics.errors.serverHint')
       }
     ]
@@ -160,22 +161,22 @@ const metrics = computed(() => {
   return [
     {
       label: t('analytics.metrics.pv'),
-      value: number(data.value?.pageViewCount),
+      value: number(metricData.value?.pageViewCount),
       hint: t('analytics.metrics.pvHint')
     },
     {
       label: t('analytics.metrics.requests'),
-      value: number(data.value?.requestCount),
+      value: number(metricData.value?.requestCount),
       hint: t('analytics.metrics.requestsHint')
     },
     {
       label: '4xx',
-      value: number(data.value?.status4xxCount),
+      value: number(metricData.value?.status4xxCount),
       hint: t('analytics.errors.clientHint')
     },
     {
       label: '5xx',
-      value: number(data.value?.status5xxCount),
+      value: number(metricData.value?.status5xxCount),
       hint: t('analytics.errors.serverHint')
     }
   ]

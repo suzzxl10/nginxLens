@@ -37,6 +37,10 @@ public class RetentionServiceImpl implements RetentionService {
         long detailCutoff = now - Duration.ofDays(policy.getDetailRetentionDays()).toMillis();
         RetentionCleanupRespVO result = new RetentionCleanupRespVO();
         var aggregate = analytics.cleanupExpired(tenantId, aggregateCutoff);
+        if (aggregate.deletedCount() > 0) {
+            jdbc.update("UPDATE nl_settings SET aggregate_coverage_floor_millis = GREATEST(aggregate_coverage_floor_millis, ?) WHERE tenant_id = ?",
+                    aggregateCutoff, tenantId);
+        }
         long details = deletePages("DELETE FROM nl_request_detail WHERE tenant_id = ? AND timestamp_epoch_millis < ? LIMIT " + PAGE_SIZE,
                 tenantId, detailCutoff);
         result.setAggregateDeleted(aggregate.deletedCount());

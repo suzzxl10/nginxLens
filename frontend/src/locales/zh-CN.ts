@@ -4,10 +4,22 @@ export default {
     timezoneLabel: '统计时区：{timezone}。',
     allServers: '全部服务器',
     serverLoadError: '服务器加载失败，请重试。',
-    distinctIncomplete: '当前范围包含没有去重摘要的历史数据，UV 和独立 IP 暂不显示。',
+    distinctIncomplete: '当前范围缺少可合并的去重摘要，或超出计算预算。请尝试缩短时间范围。',
     distinctHint:
       '跨节点 HLL 估计，标准相对误差约 3.25%；UV 按 IP 与客户端信息估计，不等于真实人数。',
     pathRankingHint: '按请求数排序；每分钟有界聚合，低频路径可归入 [other]。',
+    coverage: {
+      states: {
+        complete: '已确认所选范围内结束的分钟',
+        no_traffic: '已确认的分钟内无流量',
+        collecting: '采集中，正在等待所选范围的数据',
+        partial: '数据不完整，仅展示已收到的汇总',
+        missing: '所选范围缺少可确认的采集数据'
+      },
+      sources: '{total} 个已配置来源中，{covered} 个已覆盖所选范围内结束的分钟。',
+      through: '各来源共同确认至 {time}。',
+      refreshError: '自动刷新失败，正在显示上次加载的结果。'
+    },
     updatedAt: '汇总最近更新：{time}',
     days: '天',
     demoNotice: '演示模式：本页使用模拟数据，不代表实际站点流量。',
@@ -198,11 +210,13 @@ export default {
       pending: '待确认批次',
       lastSuccess: '最近汇总确认',
       reportedAt: '最近状态上报',
-      noProgress: '尚无 Agent 采集状态上报，不能据此判断为零流量。',
+      coverageEnd: '已确认采集至',
+      noProgress: '没有符合条件的日志来源。',
       states: {
         not_reported: '尚未上报',
         stale: '状态已过期',
         ready: '采集中',
+        waiting: '等待首次确认',
         backlog: '有待处理积压',
         pending_batch: '汇总待确认',
         send_failed: '汇总发送失败',
@@ -211,6 +225,14 @@ export default {
         source_not_regular: '来源不是普通文件',
         overlapping_source: '来源文件重叠',
         unsupported_format: '日志格式不受支持',
+        source_unavailable: '来源已失效或不属于当前 Agent',
+        source_version_conflict: '来源配置版本不匹配',
+        batch_conflict: '批次标识冲突',
+        invalid_batch: '中央服务拒绝了无效批次',
+        details_not_confirmed: '部分请求明细未确认',
+        checkpoint_failed: '本地采集状态不可用',
+        read_failed: '读取日志失败',
+        file_identity_failed: '无法识别日志文件',
         unknown: '采集异常'
       },
       tabs: '站点与采集页面',

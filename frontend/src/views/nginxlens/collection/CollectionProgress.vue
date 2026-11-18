@@ -89,7 +89,12 @@
         >
         <el-table-column :label="t('analytics.collection.reportedAt')" min-width="190"
           ><template #default="{ row }">{{
-            new Date(row.reportedAtEpochMillis).toLocaleString()
+            row.reportedAtEpochMillis ? new Date(row.reportedAtEpochMillis).toLocaleString() : '—'
+          }}</template></el-table-column
+        >
+        <el-table-column :label="t('analytics.collection.coverageEnd')" min-width="190"
+          ><template #default="{ row }">{{
+            row.coverageEndEpochMillis ? new Date(row.coverageEndEpochMillis).toLocaleString() : '—'
           }}</template></el-table-column
         >
       </el-table>
