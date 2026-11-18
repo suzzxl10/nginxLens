@@ -104,19 +104,44 @@ export default {
         'Delays, offline nodes, and incomplete data appear when watermarks are available.'
     },
     visitors: {
-      notAvailable:
-        'Region, client, and referrer analysis are planned enhancements; these dimensions are unavailable.',
       title: 'Audience insights',
-      description: 'Understand visitors by region, client, and referrer.',
-      notEstimated: 'Unverified visitor figures are hidden',
-      privacyHint: 'UV, unique IP, and region metrics require mergeable privacy-aware rules.',
-      region: 'Regions',
-      regionHint: 'Resolved regions and unknown share',
-      client: 'Clients and devices',
-      clientHint: 'Browsers, systems, and device types',
-      referrer: 'Referrers',
-      referrerHint: 'Direct and external traffic',
-      pending: 'Shown after dimension aggregates and query APIs are available.'
+      description: 'Explore requests by region, client, and referrer.',
+      scope:
+        'Based on requests newly collected by the updated Agent. Request details are optional.',
+      ranking: 'Ranked by requests. Up to 15 entries.',
+      empty: 'No visitor aggregates in this range. Check that the updated Agent has read new logs.',
+      dimensions: {
+        region: 'Country or region',
+        referrer: 'Referrers',
+        browser: 'Browsers',
+        os: 'Operating systems',
+        device: 'Devices'
+      },
+      labels: {
+        _unknown: 'Unknown',
+        _other: 'Other',
+        _local: 'Local or private',
+        _unconfigured: 'GeoIP database unavailable',
+        direct: 'No Referer',
+        search: 'Search engines',
+        external: 'Other links',
+        bot: 'Bots',
+        edge: 'Edge',
+        opera: 'Opera',
+        samsung: 'Samsung Internet',
+        firefox: 'Firefox',
+        chrome: 'Chrome',
+        safari: 'Safari',
+        ios: 'iOS',
+        android: 'Android',
+        windows: 'Windows',
+        chromeos: 'ChromeOS',
+        macos: 'macOS',
+        linux: 'Linux',
+        tablet: 'Tablet',
+        mobile: 'Mobile',
+        desktop: 'Desktop'
+      }
     },
     errors: {
       rate: 'Error rate',

@@ -2,6 +2,7 @@ package com.suzzxl.nginxlens.analytics.service.dto;
 
 import lombok.Data;
 import java.util.List;
+import java.util.Map;
 
 @Data
 public class MetricBucketCommand {
@@ -16,4 +17,5 @@ public class MetricBucketCommand {
     private String ipSketch;
     private String visitorSketch;
     private List<PathMetricCommand> paths;
+    private Map<String, Map<String, Long>> visitors;
 }

@@ -67,3 +67,15 @@ export const getPaths = (params: AnalyticsOverviewParams & { sort?: 'requests' |
 
 export const getAnalyticsTimezone = () =>
   request.get<string>({ url: '/nginxlens/analytics/timezone' })
+
+export interface VisitorStatsRow {
+  dimension: 'region' | 'referrer' | 'browser' | 'os' | 'device'
+  label: string
+  requestCount: AnalyticsCount
+}
+
+export const getVisitorStats = (params: AnalyticsOverviewParams) =>
+  request.get<{ timezone: string; rows: VisitorStatsRow[] }>({
+    url: '/nginxlens/analytics/visitors',
+    params
+  })

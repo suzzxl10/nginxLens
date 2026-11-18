@@ -28,13 +28,23 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Pattern;
 import static com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception;
 
 @Service
 public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchService {
     private static final long BUCKET_MILLIS = 60_000L;
+    private static final Pattern VISITOR_REGION = Pattern.compile("^\\p{L}[\\p{L}\\p{M}\\p{N} .()·'_-]{0,79}$");
+    private static final Map<String, Set<String>> VISITOR_LABELS = Map.of(
+            "browser", Set.of("bot", "edge", "opera", "samsung", "firefox", "chrome", "safari"),
+            "os", Set.of("ios", "android", "windows", "chromeos", "macos", "linux"),
+            "device", Set.of("bot", "tablet", "mobile", "desktop"),
+            "referrer", Set.of("direct", "search", "external"),
+            "region", Set.of("_local", "_unconfigured"));
     private static final ErrorCode SOURCE_NOT_AVAILABLE = new ErrorCode(1010004001, "日志来源不存在或不属于当前 Agent");
     private static final ErrorCode SOURCE_VERSION_CONFLICT = new ErrorCode(1010004002, "日志来源配置版本已变化，请同步配置后重新聚合");
     private static final ErrorCode BATCH_CONFLICT = new ErrorCode(1010004003, "批次标识已用于不同载荷");
@@ -138,6 +148,7 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
                 throw exception(INVALID_BATCH);
             }
             validatePaths(bucket);
+            validateVisitors(bucket);
         }
         return result;
     }
@@ -183,6 +194,27 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
         }
     }
 
+    private static void validateVisitors(AgentMetricBucketReqVO bucket) {
+        var visitors = bucket.getVisitors();
+        if (visitors == null) return;
+        if (!visitors.keySet().equals(VISITOR_LABELS.keySet())) throw exception(INVALID_BATCH);
+        visitors.forEach((dimension, counts) -> {
+            if (counts == null || counts.isEmpty() || counts.size() > 64) throw exception(INVALID_BATCH);
+            long total = 0;
+            for (var row : counts.entrySet()) {
+                String label = row.getKey();
+                Long count = row.getValue();
+                if (label == null || !validCount(count) || count == 0) throw exception(INVALID_BATCH);
+                boolean validLabel = "_unknown".equals(label) || "_other".equals(label)
+                        || VISITOR_LABELS.get(dimension).contains(label)
+                        || "region".equals(dimension) && VISITOR_REGION.matcher(label).matches();
+                if (!validLabel) throw exception(INVALID_BATCH);
+                total += count;
+            }
+            if (total != bucket.getRequestCount()) throw exception(INVALID_BATCH);
+        });
+    }
+
     static String payloadHash(AgentAggregateBatchReqVO request, List<AgentMetricBucketReqVO> buckets) {
         StringBuilder value = new StringBuilder()
                 .append(request.getSourceId()).append('|')
@@ -207,6 +239,14 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
                                     .append(',').append(path.getStatus5xxCount()).append(',').append(path.getTotalRequestTimeMillis())
                                     .append(',').append(path.getTimedRequestCount()));
                 }
+            }
+            if (bucket.getVisitors() != null) {
+                value.append(";visitors");
+                new TreeMap<>(bucket.getVisitors()).forEach((dimension, counts) -> {
+                    value.append(';').append(dimension);
+                    new TreeMap<>(counts).forEach((label, count) ->
+                            value.append(',').append(label.length()).append(':').append(label).append('=').append(count));
+                });
             }
         }
         try {
@@ -246,6 +286,7 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
         metric.setOtherStatusCount(item.getOtherStatusCount());
         metric.setIpSketch(item.getIpSketch());
         metric.setVisitorSketch(item.getVisitorSketch());
+        metric.setVisitors(item.getVisitors());
         if (item.getPaths() != null) metric.setPaths(item.getPaths().stream().map(path -> {
             PathMetricCommand command = new PathMetricCommand();
             command.setPath(path.getPath());

@@ -4,6 +4,7 @@ import com.suzzxl.framework.tenant.core.aop.TenantIgnore;
 import com.suzzxl.nginxlens.analytics.dal.dataobject.MetricBucketDO;
 import com.suzzxl.nginxlens.analytics.dal.mysql.MetricBucketMapper;
 import com.suzzxl.nginxlens.analytics.dal.mysql.PathBucketMapper;
+import com.suzzxl.nginxlens.analytics.dal.mysql.VisitorBucketMapper;
 import com.suzzxl.nginxlens.analytics.dal.dataobject.PathBucketDO;
 import com.suzzxl.nginxlens.analytics.service.dto.PathMetricCommand;
 import com.suzzxl.nginxlens.settings.service.SettingsService;
@@ -26,11 +27,14 @@ public class AggregateIngestServiceImpl implements AggregateIngestService {
     private final MetricBucketMapper mapper;
     private final PathBucketMapper paths;
     private final SettingsService settings;
+    private final VisitorBucketMapper visitors;
 
-    public AggregateIngestServiceImpl(MetricBucketMapper mapper, PathBucketMapper paths, SettingsService settings) {
+    public AggregateIngestServiceImpl(MetricBucketMapper mapper, PathBucketMapper paths, SettingsService settings,
+                                     VisitorBucketMapper visitors) {
         this.mapper = mapper;
         this.paths = paths;
         this.settings = settings;
+        this.visitors = visitors;
     }
 
     @Override
@@ -70,6 +74,9 @@ public class AggregateIngestServiceImpl implements AggregateIngestService {
                 mapper.updateSketches(stored);
             }
             writePaths(command, bucket, item);
+            if (item.getVisitors() != null && !item.getVisitors().isEmpty()) {
+                visitors.upsert(stored.getId(), item.getVisitors());
+            }
         }
     }
 

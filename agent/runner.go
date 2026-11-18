@@ -21,6 +21,7 @@ type runner struct {
 	errors   map[string]string
 	network  retry
 	rejected map[string]sourceRetry
+	geo      visitorGeo
 	fatal    bool
 	more     bool
 }
@@ -62,10 +63,11 @@ func newRunner(cfg config, c *client) (*runner, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &runner{client: c, journal: j, state: state, interval: time.Duration(cfg.IntervalSeconds) * time.Second,
+	return &runner{client: c, journal: j, state: state, interval: time.Duration(cfg.IntervalSeconds) * time.Second, geo: openVisitorGeo(cfg.DataDir),
 		files: map[string]*os.File{}, errors: map[string]string{}, rejected: map[string]sourceRetry{}}, nil
 }
 func (r *runner) close() {
+	r.geo.close()
 	for _, f := range r.files {
 		f.Close()
 	}
@@ -366,7 +368,7 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 		if err != nil {
 			return nil, err
 		}
-		next.Pending = &aggregateBatch{ID: batchID, SourceID: src.ID, ConfigVersion: src.ConfigVersion, RuleVersion: 1, Buckets: aggregate(rows, key)}
+		next.Pending = &aggregateBatch{ID: batchID, SourceID: src.ID, ConfigVersion: src.ConfigVersion, RuleVersion: 1, Buckets: aggregate(rows, key, r.geo.region)}
 	}
 	if err := r.checkpoint(src.ID, next); err != nil {
 		return nil, err

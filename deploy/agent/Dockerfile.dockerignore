@@ -1,6 +1,7 @@
 **
 !agent/
 !agent/go.mod
+!agent/go.sum
 !agent/*.go
 !deploy/
 !deploy/agent/

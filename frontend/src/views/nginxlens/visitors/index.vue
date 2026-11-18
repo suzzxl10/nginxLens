@@ -4,60 +4,73 @@
     :title="t('analytics.visitors.title')"
     :description="t('analytics.visitors.description')"
   >
-    <template #filters
-      ><el-select v-model="period" class="period" disabled
-        ><el-option :label="t('analytics.period.today')" value="today" /><el-option
-          :label="t('analytics.period.week')"
-          value="week" /><el-option :label="t('analytics.period.month')" value="month" /></el-select
-    ></template>
-    <template #notice
-      ><strong>{{ t('analytics.visitors.notAvailable') }}</strong></template
-    >
-    <div class="visitor-grid">
-      <AnalyticsPanel
-        :title="t('analytics.visitors.region')"
-        :description="t('analytics.visitors.regionHint')"
-        visual="bars"
-        :empty-description="t('analytics.visitors.pending')"
-      />
-      <AnalyticsPanel
-        :title="t('analytics.visitors.client')"
-        :description="t('analytics.visitors.clientHint')"
-        visual="bars"
-        :empty-description="t('analytics.visitors.pending')"
-      />
-      <AnalyticsPanel
-        :title="t('analytics.visitors.referrer')"
-        :description="t('analytics.visitors.referrerHint')"
-        visual="list"
-        :empty-description="t('analytics.visitors.pending')"
-      />
-    </div>
+    <template #filters>
+      <AnalyticsReportFilters
+        v-bind="filterProps"
+        v-model:site-id="siteId"
+        v-model:server-id="serverId"
+      >
+        <el-segmented v-model="period" :options="periodOptions" />
+      </AnalyticsReportFilters>
+    </template>
+    <template #actions>
+      <el-button :loading="loading" @click="load">{{ t('analytics.refresh') }}</el-button>
+    </template>
+    <template #notice>{{ t('analytics.visitors.scope') }}</template>
+    <AnalyticsReportState v-bind="stateProps" @retry="load">
+      <div v-if="visitorRows?.length" class="visitor-grid">
+        <AnalyticsDataPanel
+          v-for="panel in panels"
+          :key="panel.dimension"
+          :title="t(`analytics.visitors.dimensions.${panel.dimension}`)"
+          :description="t('analytics.visitors.ranking')"
+          :empty-description="t('analytics.noData')"
+          :rows="panel.rows"
+        />
+      </div>
+      <el-empty v-else-if="!loading" :description="t('analytics.visitors.empty')" />
+    </AnalyticsReportState>
   </AnalyticsPageShell>
 </template>
 
 <script setup lang="ts">
+import AnalyticsDataPanel from '../analytics/components/AnalyticsDataPanel.vue'
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
-import AnalyticsPanel from '../analytics/components/AnalyticsPanel.vue'
+import AnalyticsReportFilters from '../analytics/components/AnalyticsReportFilters.vue'
+import AnalyticsReportState from '../analytics/components/AnalyticsReportState.vue'
+import { formatCount } from '../analytics/formatCount'
+import { useAnalyticsReport } from '../analytics/useAnalyticsReport'
+
 defineOptions({ name: 'NginxLensVisitors' })
 const { t } = useI18n()
-const period = ref('today')
+const { filterProps, stateProps, siteId, serverId, period, visitorRows, loading, load } =
+  useAnalyticsReport('visitors')
+const periodOptions = computed(() =>
+  (['today', 'week', 'month'] as const).map((value) => ({
+    label: t(`analytics.period.${value}`),
+    value
+  }))
+)
+const panels = computed(() =>
+  (['region', 'referrer', 'browser', 'os', 'device'] as const).map((dimension) => ({
+    dimension,
+    rows: (visitorRows.value ?? [])
+      .filter((row) => row.dimension === dimension)
+      .map((row) => ({
+        label:
+          dimension === 'region' && !row.label.startsWith('_')
+            ? row.label
+            : t(`analytics.visitors.labels.${row.label}`),
+        value: formatCount(row.requestCount)
+      }))
+  }))
+)
 </script>
 
 <style scoped>
 .visitor-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 16px;
-}
-
-.period {
-  width: 140px;
-}
-
-@media (width <= 1100px) {
-  .visitor-grid {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

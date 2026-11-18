@@ -463,6 +463,17 @@ ALTER TABLE nl_settings
 -- 旧版本没有永久保存清理边界，升级前的区间仅展示仍可查询的汇总。
 UPDATE nl_settings SET aggregate_coverage_floor_millis = FLOOR(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3)) * 1000);
 
+-- ===== 023-create-visitor-bucket.sql =====
+-- 访客维度随分钟汇总保留和清理，只保存分类及请求数。
+CREATE TABLE IF NOT EXISTS nl_visitor_bucket (
+  metric_bucket_id BIGINT NOT NULL,
+  dimension VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  label VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  request_count BIGINT NOT NULL,
+  PRIMARY KEY (metric_bucket_id, dimension, label),
+  CONSTRAINT fk_nl_visitor_metric FOREIGN KEY (metric_bucket_id) REFERENCES nl_metric_bucket (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
 -- ===== 014-flatten-business-menus.sql =====
 -- 在 002、004、007、009 和 012 完成后执行。执行前备份并核对重复菜单和角色授权。
 -- 原菜单 ID 和按钮子节点保持不变；仅移动本产品已知页面，路由地址保持不变。

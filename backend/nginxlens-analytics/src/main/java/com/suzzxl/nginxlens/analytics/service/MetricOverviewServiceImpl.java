@@ -7,6 +7,10 @@ import com.suzzxl.nginxlens.analytics.controller.admin.vo.ReportCoverageVO;
 import com.suzzxl.nginxlens.analytics.dal.dataobject.MetricOverviewRow;
 import com.suzzxl.nginxlens.analytics.dal.mysql.MetricBucketMapper;
 import com.suzzxl.nginxlens.analytics.dal.mysql.PathBucketMapper;
+import com.suzzxl.nginxlens.analytics.dal.mysql.VisitorBucketMapper;
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.VisitorStatsRespVO;
+import com.suzzxl.framework.tenant.core.aop.TenantIgnore;
+import com.suzzxl.nginxlens.settings.service.SettingsServiceImpl;
 import com.suzzxl.nginxlens.analytics.dal.dataobject.MetricBucketDO;
 import com.suzzxl.nginxlens.analytics.dal.dataobject.MinuteSeriesRow;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.SeriesReqVO;
@@ -36,13 +40,15 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
     private final PathBucketMapper paths;
     private final SettingsService settings;
     private final CollectionCoverage coverage;
+    private final VisitorBucketMapper visitors;
 
     public MetricOverviewServiceImpl(MetricBucketMapper mapper, PathBucketMapper paths, SettingsService settings,
-                                     CollectionCoverage coverage) {
+                                     CollectionCoverage coverage, VisitorBucketMapper visitors) {
         this.mapper = mapper;
         this.paths = paths;
         this.settings = settings;
         this.coverage = coverage;
+        this.visitors = visitors;
     }
 
     @Override
@@ -104,6 +110,15 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
 
     @Override
     public String getTimezone() { return settings.get().getTimezone(); }
+
+    @Override
+    @TenantIgnore
+    public VisitorStatsRespVO getVisitors(OverviewReqVO request) {
+        validateRange(request);
+        return new VisitorStatsRespVO(getTimezone(), visitors.selectStats(SettingsServiceImpl.currentTenantId(),
+                request.getSiteId(), request.getServerId(), request.getRuleVersion(),
+                utc(request.getStartEpochMillis()), utc(request.getEndEpochMillis())));
+    }
 
     @Override
     public List<SeriesPointRespVO> getSeries(SeriesReqVO request) {

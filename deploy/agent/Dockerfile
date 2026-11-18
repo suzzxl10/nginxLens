@@ -2,7 +2,7 @@
 ARG GO_BUILD_IMAGE=golang:1.27.4-alpine
 FROM ${GO_BUILD_IMAGE} AS build
 WORKDIR /src
-COPY agent/go.mod ./
+COPY agent/go.mod agent/go.sum ./
 COPY agent/*.go ./
 RUN CGO_ENABLED=0 go build -trimpath -o /out/nginxlens-agent .
 

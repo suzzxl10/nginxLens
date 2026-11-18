@@ -8,6 +8,7 @@ import lombok.Data;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Map;
 
 @Data
 public class AgentMetricBucketReqVO {
@@ -51,6 +52,8 @@ public class AgentMetricBucketReqVO {
     @Size(max = 100)
     @Valid
     private List<AgentPathMetricReqVO> paths;
+    @Size(max = 5)
+    private Map<String, Map<String, Long>> visitors;
 
     @AssertTrue(message = "PV 不能超过请求数，状态分类之和必须等于请求数")
     public boolean isCountsConsistent() {

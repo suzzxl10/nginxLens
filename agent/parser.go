@@ -21,6 +21,7 @@ type logRecord struct {
 	ClientIP          string `json:"clientIp"`
 	RequestTimeMillis *int64 `json:"requestTimeMillis,omitempty"`
 	userAgent         string
+	referer           string
 }
 
 type logParser struct {
@@ -136,7 +137,8 @@ func (p *logParser) parse(line string) (logRecord, error) {
 			path = path[:len(path)-1]
 		}
 	}
-	record := logRecord{Timestamp: timestamp.UnixMilli(), Method: method, Path: path, Status: status, ClientIP: ip.String(), userAgent: fields["http_user_agent"]}
+	record := logRecord{Timestamp: timestamp.UnixMilli(), Method: method, Path: path, Status: status,
+		ClientIP: ip.String(), userAgent: fields["http_user_agent"], referer: fields["http_referer"]}
 	if raw := fields["request_time"]; raw != "" && raw != "-" {
 		seconds, err := strconv.ParseFloat(raw, 64)
 		if err != nil || math.IsNaN(seconds) || math.IsInf(seconds, 0) || seconds < 0 || seconds > 86400 {

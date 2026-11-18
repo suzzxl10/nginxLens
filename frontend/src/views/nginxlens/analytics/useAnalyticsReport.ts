@@ -5,7 +5,7 @@ import { hasPermission } from '@/directives/permission/hasPermi'
 import { dailyRange, dateInTimezone, periodRange } from './timeRange'
 
 export const useAnalyticsReport = (
-  mode: 'overview' | 'daily' | 'realtime' | 'errors' = 'overview'
+  mode: 'overview' | 'daily' | 'realtime' | 'errors' | 'visitors' = 'overview'
 ) => {
   const sites = ref<SiteApi.SiteVO[]>([])
   const siteId = ref('')
@@ -23,6 +23,7 @@ export const useAnalyticsReport = (
   const data = ref<AnalyticsApi.AnalyticsOverviewVO>()
   const series = ref<AnalyticsApi.AnalyticsSeriesPoint[]>([])
   const paths = ref<AnalyticsApi.AnalyticsPath[]>([])
+  const visitorRows = ref<AnalyticsApi.VisitorStatsRow[]>()
   const loading = ref(false)
   const error = ref(false)
   const paused = ref(false)
@@ -94,6 +95,7 @@ export const useAnalyticsReport = (
       data.value = undefined
       series.value = []
       paths.value = []
+      visitorRows.value = undefined
       range.value = undefined
     }
     error.value = false
@@ -119,11 +121,19 @@ export const useAnalyticsReport = (
         ruleVersion: 1,
         ...selectedRange
       }
-      const overview = await AnalyticsApi.getOverview(params)
+      const report =
+        mode === 'visitors'
+          ? await AnalyticsApi.getVisitorStats(params)
+          : await AnalyticsApi.getOverview(params)
       if (version !== requestVersion || disposed) return
-      if (overview.timezone && overview.timezone !== timezone.value) {
-        timezone.value = overview.timezone
+      if (report.timezone && report.timezone !== timezone.value) {
+        timezone.value = report.timezone
         return await refreshReport(keepVisible)
+      }
+      if ('rows' in report) {
+        visitorRows.value = report.rows
+        range.value = selectedRange
+        return
       }
       const [points, ranking] = await Promise.all([
         AnalyticsApi.getSeries({
@@ -134,7 +144,7 @@ export const useAnalyticsReport = (
         AnalyticsApi.getPaths({ ...params, sort: mode === 'errors' ? 'errors' : 'requests' })
       ])
       if (version !== requestVersion || disposed) return
-      data.value = overview
+      data.value = report
       series.value = points
       paths.value = ranking
       range.value = selectedRange
@@ -218,7 +228,7 @@ export const useAnalyticsReport = (
     siteError: siteError.value,
     loading: loading.value,
     error: error.value,
-    hasData: data.value !== undefined,
+    hasData: data.value !== undefined || visitorRows.value !== undefined,
     coverage: data.value?.coverage,
     timezone: timezone.value
   }))
@@ -242,6 +252,7 @@ export const useAnalyticsReport = (
     metricData,
     series,
     paths,
+    visitorRows,
     loading,
     error,
     paused,

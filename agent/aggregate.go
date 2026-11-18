@@ -20,17 +20,18 @@ type pathMetric struct {
 	Timed     int64  `json:"timedRequestCount"`
 }
 type metricBucket struct {
-	Start         int64        `json:"bucketStartEpochMillis"`
-	Requests      int64        `json:"requestCount"`
-	PV            int64        `json:"pageViewCount"`
-	Status2xx     int64        `json:"status2xxCount"`
-	Status3xx     int64        `json:"status3xxCount"`
-	Status4xx     int64        `json:"status4xxCount"`
-	Status5xx     int64        `json:"status5xxCount"`
-	Other         int64        `json:"otherStatusCount"`
-	IPSketch      string       `json:"ipSketch,omitempty"`
-	VisitorSketch string       `json:"visitorSketch,omitempty"`
-	Paths         []pathMetric `json:"paths,omitempty"`
+	Start         int64                       `json:"bucketStartEpochMillis"`
+	Requests      int64                       `json:"requestCount"`
+	PV            int64                       `json:"pageViewCount"`
+	Status2xx     int64                       `json:"status2xxCount"`
+	Status3xx     int64                       `json:"status3xxCount"`
+	Status4xx     int64                       `json:"status4xxCount"`
+	Status5xx     int64                       `json:"status5xxCount"`
+	Other         int64                       `json:"otherStatusCount"`
+	IPSketch      string                      `json:"ipSketch,omitempty"`
+	VisitorSketch string                      `json:"visitorSketch,omitempty"`
+	Paths         []pathMetric                `json:"paths,omitempty"`
+	Visitors      map[string]map[string]int64 `json:"visitors,omitempty"`
 	ip            [1024]byte
 	visitor       [1024]byte
 	paths         map[string]*pathMetric
@@ -63,16 +64,27 @@ func addSketch(registers *[1024]byte, key []byte, value string) {
 		registers[index] = byte(rank)
 	}
 }
-func aggregate(rows []logRecord, key []byte) []*metricBucket {
+func aggregate(rows []logRecord, key []byte, region func(string) string) []*metricBucket {
 	buckets := map[int64]*metricBucket{}
 	for _, row := range rows {
 		start := row.Timestamp / 60000 * 60000
 		b := buckets[start]
 		if b == nil {
-			b = &metricBucket{Start: start, paths: map[string]*pathMetric{}}
+			b = &metricBucket{Start: start, paths: map[string]*pathMetric{}, Visitors: map[string]map[string]int64{}}
 			buckets[start] = b
 		}
 		b.Requests++
+		for dimension, label := range visitorLabels(row, region) {
+			counts := b.Visitors[dimension]
+			if counts == nil {
+				counts = map[string]int64{}
+				b.Visitors[dimension] = counts
+			}
+			if counts[label] == 0 && len(counts) >= 63 {
+				label = "_other"
+			}
+			counts[label]++
+		}
 		if row.Method == "GET" || row.Method == "HEAD" {
 			b.PV++
 		}

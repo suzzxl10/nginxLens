@@ -7,6 +7,7 @@ import com.suzzxl.nginxlens.analytics.controller.admin.vo.SeriesReqVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.SeriesPointRespVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.PathMetricRespVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.PathsReqVO;
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.VisitorStatsRespVO;
 import java.util.List;
 import com.suzzxl.nginxlens.analytics.service.MetricOverviewService;
 import jakarta.validation.Valid;
@@ -48,4 +49,10 @@ public class MetricOverviewController {
     @GetMapping("/timezone")
     @PreAuthorize("@ss.hasPermission('nginxlens:analytics:query')")
     public CommonResult<String> timezone() { return success(service.getTimezone()); }
+
+    @GetMapping("/visitors")
+    @PreAuthorize("@ss.hasPermission('nginxlens:analytics:query')")
+    public CommonResult<VisitorStatsRespVO> visitors(@Valid OverviewReqVO request) {
+        return success(service.getVisitors(request));
+    }
 }
