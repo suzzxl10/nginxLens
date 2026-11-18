@@ -1,6 +1,6 @@
 package com.suzzxl.nginxlens.collection.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.suzzxl.framework.common.exception.ErrorCode;
 import com.suzzxl.framework.tenant.core.aop.TenantIgnore;
 import com.suzzxl.nginxlens.analytics.service.AggregateIngestService;
@@ -66,7 +66,7 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
         if (existing != null) return replay(existing, hash);
 
         Long sourceId = parseSourceId(request.getSourceId());
-        LogSourceDO source = sources.selectOne(new LambdaQueryWrapper<LogSourceDO>()
+        LogSourceDO source = sources.selectOne(new LambdaQueryWrapperX<LogSourceDO>()
                 .eq(LogSourceDO::getTenantId, agent.getTenantId())
                 .eq(LogSourceDO::getId, sourceId).last("FOR UPDATE"));
         if (source == null) throw exception(SOURCE_NOT_AVAILABLE);
@@ -98,7 +98,7 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
 
     private AgentDO authenticate(Long serverId, String credential) {
         if (serverId == null || credential == null || !credential.matches("^[A-Za-z0-9_-]{43}$")) return null;
-        return agents.selectOne(new LambdaQueryWrapper<AgentDO>()
+        return agents.selectOne(new LambdaQueryWrapperX<AgentDO>()
                 .eq(AgentDO::getServerId, serverId)
                 .eq(AgentDO::getCredentialHash, AgentServiceImpl.hashCredential(credential))
                 .eq(AgentDO::getRevoked, false));

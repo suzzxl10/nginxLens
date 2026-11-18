@@ -1,6 +1,6 @@
 package com.suzzxl.nginxlens.request.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.suzzxl.framework.common.exception.ErrorCode;
 import com.suzzxl.framework.common.pojo.PageResult;
 import com.suzzxl.framework.tenant.core.aop.TenantIgnore;
@@ -80,7 +80,7 @@ public class RequestDetailServiceImpl implements RequestDetailService {
         Long sourceId;
         try { sourceId = Long.parseLong(request.getSourceId()); }
         catch (NumberFormatException ex) { throw exception(INVALID); }
-        LogSourceDO source = sources.selectOne(new LambdaQueryWrapper<LogSourceDO>()
+        LogSourceDO source = sources.selectOne(new LambdaQueryWrapperX<LogSourceDO>()
                 .eq(LogSourceDO::getTenantId, agent.getTenantId()).eq(LogSourceDO::getServerId, serverId)
                 .eq(LogSourceDO::getId, sourceId).last("FOR UPDATE"));
         if (source == null || !Objects.equals(source.getConfigVersion(), request.getSourceConfigVersion())) {
@@ -135,7 +135,7 @@ public class RequestDetailServiceImpl implements RequestDetailService {
         long oldest = System.currentTimeMillis() - Duration.ofDays(policy.getDetailRetentionDays()).toMillis();
         long start = Math.max(oldest, request.getStartEpochMillis());
         if (start >= request.getEndEpochMillis()) return new PageResult<>(List.of(), 0L);
-        var query = new LambdaQueryWrapper<RequestDetailDO>()
+        var query = new LambdaQueryWrapperX<RequestDetailDO>()
                 .eq(RequestDetailDO::getTenantId, SettingsServiceImpl.currentTenantId())
                 .eq(RequestDetailDO::getSiteId, request.getSiteId())
                 .eq(request.getServerId() != null, RequestDetailDO::getServerId, request.getServerId())
@@ -153,7 +153,7 @@ public class RequestDetailServiceImpl implements RequestDetailService {
     public RequestRespVO get(Long id) {
         SettingsDO policy = requireEnabled();
         if (id == null || id < 1) throw exception(NOT_FOUND);
-        RequestDetailDO row = details.selectOne(new LambdaQueryWrapper<RequestDetailDO>()
+        RequestDetailDO row = details.selectOne(new LambdaQueryWrapperX<RequestDetailDO>()
                 .eq(RequestDetailDO::getTenantId, SettingsServiceImpl.currentTenantId()).eq(RequestDetailDO::getId, id));
         if (row == null || row.getTimestampEpochMillis() < System.currentTimeMillis()
                 - Duration.ofDays(policy.getDetailRetentionDays()).toMillis()) throw exception(NOT_FOUND);

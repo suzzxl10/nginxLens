@@ -7,7 +7,7 @@ import com.suzzxl.nginxlens.collection.dal.dataobject.LogFormatDO;
 import com.suzzxl.nginxlens.collection.dal.mysql.LogFormatMapper;
 import com.suzzxl.nginxlens.collection.dal.mysql.LogSourceMapper;
 import com.suzzxl.nginxlens.collection.dal.dataobject.LogSourceDO;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
@@ -84,7 +84,7 @@ public class LogFormatServiceImpl implements LogFormatService {
     }
 
     private void ensureUnused(String id) {
-        if (!sourceMapper.selectList(new LambdaQueryWrapper<LogSourceDO>().eq(LogSourceDO::getFormat, id).last("FOR UPDATE")).isEmpty()) throw exception(IN_USE);
+        if (!sourceMapper.selectList(new LambdaQueryWrapperX<LogSourceDO>().eq(LogSourceDO::getFormat, id).last("FOR UPDATE")).isEmpty()) throw exception(IN_USE);
     }
 
     private LogFormatDO lockFormat(String id) {

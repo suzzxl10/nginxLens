@@ -1,6 +1,6 @@
 package com.suzzxl.nginxlens.collection.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.suzzxl.framework.common.exception.ErrorCode;
 import com.suzzxl.nginxlens.collection.dal.dataobject.AggregateBatchDO;
 import com.suzzxl.nginxlens.collection.dal.dataobject.LogSourceDO;
@@ -31,8 +31,8 @@ public class CollectionResourceDeletionGuard implements ResourceDeletionGuard {
             throw new IllegalArgumentException("删除目标无效");
         }
         Long tenantId = SettingsServiceImpl.currentTenantId();
-        var batchQuery = new LambdaQueryWrapper<AggregateBatchDO>().eq(AggregateBatchDO::getTenantId, tenantId);
-        var sourceQuery = new LambdaQueryWrapper<LogSourceDO>().eq(LogSourceDO::getTenantId, tenantId);
+        var batchQuery = new LambdaQueryWrapperX<AggregateBatchDO>().eq(AggregateBatchDO::getTenantId, tenantId);
+        var sourceQuery = new LambdaQueryWrapperX<LogSourceDO>().eq(LogSourceDO::getTenantId, tenantId);
         String revisionColumn;
         switch (type) {
             case "site" -> {

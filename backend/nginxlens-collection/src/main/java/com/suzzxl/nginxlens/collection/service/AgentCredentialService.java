@@ -1,6 +1,6 @@
 package com.suzzxl.nginxlens.collection.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.suzzxl.framework.tenant.core.aop.TenantIgnore;
 import com.suzzxl.nginxlens.collection.dal.dataobject.AgentDO;
 import com.suzzxl.nginxlens.collection.dal.mysql.AgentMapper;
@@ -16,7 +16,7 @@ public class AgentCredentialService {
     public AgentDO authenticate(Long serverId, String credential) {
         if (serverId == null || serverId < 1 || credential == null
                 || !credential.matches("^[A-Za-z0-9_-]{43}$")) return null;
-        AgentDO agent = mapper.selectOne(new LambdaQueryWrapper<AgentDO>()
+        AgentDO agent = mapper.selectOne(new LambdaQueryWrapperX<AgentDO>()
                 .eq(AgentDO::getServerId, serverId)
                 .eq(AgentDO::getCredentialHash, AgentServiceImpl.hashCredential(credential))
                 .eq(AgentDO::getRevoked, false));

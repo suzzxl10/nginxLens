@@ -1,6 +1,6 @@
 package com.suzzxl.nginxlens.collection.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.suzzxl.framework.tenant.core.aop.TenantIgnore;
 import com.suzzxl.framework.tenant.core.context.TenantContextHolder;
 import com.suzzxl.nginxlens.collection.controller.app.vo.AgentProgressReqVO;
@@ -31,7 +31,7 @@ public class SourceProgressService {
         var agent = credentials.authenticate(serverId, credential);
         if (agent == null) return false;
         var available = new HashMap<String, LogSourceDO>();
-        for (var source : sources.selectList(new LambdaQueryWrapper<LogSourceDO>()
+        for (var source : sources.selectList(new LambdaQueryWrapperX<LogSourceDO>()
                 .eq(LogSourceDO::getTenantId, agent.getTenantId()).eq(LogSourceDO::getServerId, serverId))) {
             available.put(source.getId().toString(), source);
         }

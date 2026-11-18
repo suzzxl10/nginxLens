@@ -1,6 +1,6 @@
 package com.suzzxl.nginxlens.request.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.suzzxl.framework.common.exception.ErrorCode;
 import com.suzzxl.nginxlens.request.dal.dataobject.DetailBatchDO;
 import com.suzzxl.nginxlens.request.dal.dataobject.RequestDetailDO;
@@ -25,8 +25,8 @@ public class RequestResourceDeletionGuard implements ResourceDeletionGuard {
             throw new IllegalArgumentException("删除目标无效");
         }
         Long tenantId = SettingsServiceImpl.currentTenantId();
-        var detailQuery = new LambdaQueryWrapper<RequestDetailDO>().eq(RequestDetailDO::getTenantId, tenantId);
-        var batchQuery = new LambdaQueryWrapper<DetailBatchDO>().eq(DetailBatchDO::getTenantId, tenantId);
+        var detailQuery = new LambdaQueryWrapperX<RequestDetailDO>().eq(RequestDetailDO::getTenantId, tenantId);
+        var batchQuery = new LambdaQueryWrapperX<DetailBatchDO>().eq(DetailBatchDO::getTenantId, tenantId);
         switch (type) {
             case "site" -> { detailQuery.eq(RequestDetailDO::getSiteId, id); batchQuery.eq(DetailBatchDO::getSiteId, id); }
             case "server" -> { detailQuery.eq(RequestDetailDO::getServerId, id); batchQuery.eq(DetailBatchDO::getServerId, id); }

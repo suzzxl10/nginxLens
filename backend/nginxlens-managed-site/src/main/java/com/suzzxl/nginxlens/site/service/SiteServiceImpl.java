@@ -7,7 +7,7 @@ import com.suzzxl.nginxlens.site.controller.admin.vo.SiteSaveReqVO;
 import com.suzzxl.nginxlens.site.dal.dataobject.SiteDO;
 import com.suzzxl.nginxlens.site.dal.mysql.SiteMapper;
 import com.suzzxl.nginxlens.settings.service.ResourceDeletionGuard;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -71,7 +71,7 @@ public class SiteServiceImpl implements SiteService {
     @Override
     public SiteDO lockSite(Long id) {
         if (id == null || id < 1) throw exception(SITE_NOT_FOUND);
-        SiteDO site = mapper.selectOne(new LambdaQueryWrapper<SiteDO>()
+        SiteDO site = mapper.selectOne(new LambdaQueryWrapperX<SiteDO>()
                 .eq(SiteDO::getId, id).last("FOR UPDATE"));
         if (site == null) throw exception(SITE_NOT_FOUND);
         return site;

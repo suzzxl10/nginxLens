@@ -1,6 +1,6 @@
 package com.suzzxl.nginxlens.collection.dal.mysql;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.suzzxl.framework.mybatis.core.mapper.BaseMapperX;
 import com.suzzxl.nginxlens.collection.dal.dataobject.AggregateBatchDO;
 import org.apache.ibatis.annotations.Insert;
@@ -19,14 +19,14 @@ public interface AggregateBatchMapper extends BaseMapperX<AggregateBatchDO> {
     int insertIgnore(AggregateBatchDO batch);
 
     default AggregateBatchDO selectByIdentity(Long tenantId, Long serverId, String batchId) {
-        return selectOne(new LambdaQueryWrapper<AggregateBatchDO>()
+        return selectOne(new LambdaQueryWrapperX<AggregateBatchDO>()
                 .eq(AggregateBatchDO::getTenantId, tenantId)
                 .eq(AggregateBatchDO::getServerId, serverId)
                 .eq(AggregateBatchDO::getBatchId, batchId));
     }
 
     default AggregateBatchDO selectByIdentityForUpdate(Long tenantId, Long serverId, String batchId) {
-        return selectOne(new LambdaQueryWrapper<AggregateBatchDO>()
+        return selectOne(new LambdaQueryWrapperX<AggregateBatchDO>()
                 .eq(AggregateBatchDO::getTenantId, tenantId)
                 .eq(AggregateBatchDO::getServerId, serverId)
                 .eq(AggregateBatchDO::getBatchId, batchId)

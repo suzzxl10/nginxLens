@@ -3,7 +3,7 @@ package com.suzzxl.nginxlens.collection.service;
 import com.suzzxl.framework.common.exception.ErrorCode;
 import com.suzzxl.framework.common.pojo.PageResult;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.suzzxl.nginxlens.collection.controller.admin.vo.LogSourcePageReqVO;
 import com.suzzxl.nginxlens.collection.controller.admin.vo.LogSourceSaveReqVO;
 import com.suzzxl.nginxlens.collection.dal.dataobject.LogSourceDO;
@@ -118,7 +118,7 @@ public class LogSourceServiceImpl implements LogSourceService {
 
     private LogSourceDO lockSource(Long id) {
         if (id == null || id < 1) throw exception(SOURCE_NOT_FOUND);
-        LogSourceDO source = mapper.selectOne(new LambdaQueryWrapper<LogSourceDO>()
+        LogSourceDO source = mapper.selectOne(new LambdaQueryWrapperX<LogSourceDO>()
                 .eq(LogSourceDO::getId, id).last("FOR UPDATE"));
         if (source == null) throw exception(SOURCE_NOT_FOUND);
         return source;

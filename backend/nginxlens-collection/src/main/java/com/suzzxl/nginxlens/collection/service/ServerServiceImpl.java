@@ -9,7 +9,7 @@ import com.suzzxl.nginxlens.collection.dal.mysql.ServerMapper;
 import com.suzzxl.nginxlens.collection.dal.dataobject.AgentDO;
 import com.suzzxl.nginxlens.collection.dal.mysql.AgentMapper;
 import com.suzzxl.nginxlens.settings.service.ResourceDeletionGuard;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -76,7 +76,7 @@ public class ServerServiceImpl implements ServerService {
     @Override
     public ServerDO lockServer(Long id) {
         if (id == null || id < 1) throw exception(SERVER_NOT_FOUND);
-        ServerDO server = mapper.selectOne(new LambdaQueryWrapper<ServerDO>()
+        ServerDO server = mapper.selectOne(new LambdaQueryWrapperX<ServerDO>()
                 .eq(ServerDO::getId, id).last("FOR UPDATE"));
         if (server == null) throw exception(SERVER_NOT_FOUND);
         return server;

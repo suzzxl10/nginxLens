@@ -1,7 +1,7 @@
 package com.suzzxl.nginxlens.collection.service;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.suzzxl.framework.common.exception.ErrorCode;
 import com.suzzxl.framework.tenant.core.aop.TenantIgnore;
 import com.suzzxl.nginxlens.collection.controller.admin.vo.AgentStatusRespVO;
@@ -85,7 +85,7 @@ public class AgentServiceImpl implements AgentService {
         Map<Long, AgentStatusRespVO> result = new HashMap<>();
         if (serverIds.isEmpty()) return result;
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-        for (AgentDO agent : mapper.selectList(new LambdaQueryWrapper<AgentDO>()
+        for (AgentDO agent : mapper.selectList(new LambdaQueryWrapperX<AgentDO>()
                 .select(AgentDO::getServerId, AgentDO::getRevoked, AgentDO::getLastHeartbeat)
                 .in(AgentDO::getServerId, serverIds))) {
             result.put(agent.getServerId(), toStatus(agent, now));
