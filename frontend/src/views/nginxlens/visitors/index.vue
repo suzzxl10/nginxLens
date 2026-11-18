@@ -29,20 +29,11 @@
         />
       </div>
       <el-empty v-else-if="!loading" :description="t('analytics.visitors.empty')" />
-      <VisitorRequestDetails
-        v-if="range && hasPermission(['nginxlens:request:query'])"
-        :site-id="siteId"
-        :server-id="serverId"
-        :range="range"
-        :timezone="timezone"
-      />
     </AnalyticsReportState>
   </AnalyticsPageShell>
 </template>
 
 <script setup lang="ts">
-import { hasPermission } from '@/directives/permission/hasPermi'
-import VisitorRequestDetails from '../analytics/components/VisitorRequestDetails.vue'
 import AnalyticsDataPanel from '../analytics/components/AnalyticsDataPanel.vue'
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
 import AnalyticsReportFilters from '../analytics/components/AnalyticsReportFilters.vue'
@@ -52,18 +43,8 @@ import { useAnalyticsReport } from '../analytics/useAnalyticsReport'
 
 defineOptions({ name: 'NginxLensVisitors' })
 const { t } = useI18n()
-const {
-  filterProps,
-  stateProps,
-  siteId,
-  serverId,
-  period,
-  range,
-  timezone,
-  visitorRows,
-  loading,
-  load
-} = useAnalyticsReport('visitors')
+const { filterProps, stateProps, siteId, serverId, period, visitorRows, loading, load } =
+  useAnalyticsReport('visitors')
 const periodOptions = computed(() =>
   (['today', 'week', 'month'] as const).map((value) => ({
     label: t(`analytics.period.${value}`),

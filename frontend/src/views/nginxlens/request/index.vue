@@ -126,7 +126,35 @@
         >{{ t('analytics.loadError') }}
         <el-button link @click="load">{{ t('analytics.retry') }}</el-button></div
       >
-      <RequestRecordTable v-else v-loading="loading" :records="records">
+      <el-table
+        v-else
+        v-loading="loading"
+        :data="records"
+        row-key="id"
+        :empty-text="t('analytics.request.noRecords')"
+      >
+        <el-table-column :label="t('analytics.request.time')" min-width="180"
+          ><template #default="{ row }">{{
+            formatTimestamp(row.timestampEpochMillis)
+          }}</template></el-table-column
+        >
+        <el-table-column prop="serverId" :label="t('analytics.request.server')" min-width="130" />
+        <el-table-column prop="clientIp" label="IP" min-width="150" />
+        <el-table-column prop="method" :label="t('analytics.request.method')" width="100" />
+        <el-table-column
+          prop="path"
+          :label="t('analytics.request.path')"
+          min-width="220"
+          show-overflow-tooltip
+        />
+        <el-table-column prop="status" :label="t('analytics.request.status')" width="100" />
+        <el-table-column :label="t('analytics.request.duration')" width="130"
+          ><template #default="{ row }">{{
+            row.requestTimeMillis == null
+              ? t('analytics.request.notProvided')
+              : row.requestTimeMillis
+          }}</template></el-table-column
+        >
         <el-table-column :label="t('source.actions')" width="100"
           ><template #default="{ row }"
             ><el-button link type="primary" @click="showDetail(row as RequestApi.RequestRecord)">{{
@@ -134,7 +162,7 @@
             }}</el-button></template
           ></el-table-column
         >
-      </RequestRecordTable>
+      </el-table>
       <Pagination
         v-model:page="page.pageNo"
         v-model:limit="page.pageSize"
@@ -180,7 +208,6 @@
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import RequestRecordTable from '../analytics/components/RequestRecordTable.vue'
 import * as RequestApi from '@/api/nginxlens/request'
 import * as ServerApi from '@/api/nginxlens/server'
 import { hasPermission } from '@/directives/permission/hasPermi'
