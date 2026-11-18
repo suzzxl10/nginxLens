@@ -4,6 +4,7 @@
   "description": "基于 Vue 3、Vite 8、Element Plus 和 TypeScript",
   "author": "xingyu",
   "private": false,
+  "type": "module",
   "scripts": {
     "i": "npm install",
     "dev": "vite --mode development",

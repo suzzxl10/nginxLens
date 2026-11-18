@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import type { Plugin } from 'vite'
-import { isEnabledViewModule } from '../../src/config/modules'
+import { isEnabledViewModule } from '../../src/config/modules.ts'
 
 const virtualId = 'virtual:workspace-views'
 const resolvedId = '\0' + virtualId

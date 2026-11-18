@@ -9,8 +9,8 @@ import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import viteCompression from 'vite-plugin-compression'
 import { createSvgIconsPlugin } from 'vite-plugin-svg-icons-ng'
 import UnoCSS from 'unocss/vite'
-import { workspaceIcons } from './icons'
-import { workspaceViews } from './views'
+import { workspaceIcons } from './icons.ts'
+import { workspaceViews } from './views.ts'
 
 export function createVitePlugins(isBuild = false, env: Record<string, string> = {}) {
   const root = process.cwd()
