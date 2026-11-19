@@ -246,6 +246,8 @@ const dialogVisible = ref(false)
 const saving = ref(false)
 const formats = ref<SourceApi.LogFormat[]>([])
 const formatError = ref(false)
+let formatVersion = 0
+let wasDeactivated = false
 const form = reactive<SourceApi.LogSourceSave>({
   siteId: '',
   serverId: '',
@@ -257,11 +259,14 @@ const formRef = ref<FormInstance>()
 const selectedFormat = computed(() => formats.value.find((item) => item.id === form.format))
 const formatName = (id: string) => formats.value.find((item) => item.id === id)?.name || id
 const loadFormats = async () => {
+  const version = ++formatVersion
   try {
-    formats.value = await SourceApi.getLogFormats()
+    const result = await SourceApi.getLogFormats()
+    if (version !== formatVersion) return
+    formats.value = result
     formatError.value = false
   } catch {
-    formatError.value = true
+    if (version === formatVersion) formatError.value = true
   }
 }
 const siteOptions = ref<SiteApi.SiteVO[]>([])
@@ -490,7 +495,17 @@ onMounted(() => {
   if (!routeSiteId()) loadSources()
   loadFormats()
 })
-onActivated(loadFormats)
+onActivated(() => {
+  if (!wasDeactivated) return
+  wasDeactivated = false
+  void loadFormats()
+})
+onDeactivated(() => {
+  wasDeactivated = true
+})
+onBeforeUnmount(() => {
+  formatVersion++
+})
 </script>
 <style scoped>
 .source-page {
