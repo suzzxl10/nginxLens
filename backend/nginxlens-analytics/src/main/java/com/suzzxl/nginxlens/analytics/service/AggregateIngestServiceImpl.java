@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.Set;
 
@@ -83,11 +84,12 @@ public class AggregateIngestServiceImpl implements AggregateIngestService {
     private void writePaths(AggregateIngestCommand command, MetricBucketDO bucket, MetricBucketCommand item) {
         if (item.getPaths() == null || item.getPaths().isEmpty()) return;
         Set<String> known = new HashSet<>(paths.selectPathsForUpdate(bucket));
+        long namedPaths = known.stream().filter(value -> !"[other]".equals(value)).count();
+        var rows = new ArrayList<PathBucketDO>();
         for (PathMetricCommand metric : item.getPaths()) {
             String path = metric.getPath();
-            long namedPaths = known.stream().filter(value -> !"[other]".equals(value)).count();
             if (!known.contains(path) && namedPaths >= 99) path = "[other]";
-            known.add(path);
+            if (known.add(path) && !"[other]".equals(path)) namedPaths++;
             PathBucketDO row = new PathBucketDO();
             row.setTenantId(command.getTenantId());
             row.setSiteId(command.getSiteId());
@@ -102,8 +104,9 @@ public class AggregateIngestServiceImpl implements AggregateIngestService {
             row.setStatus5xxCount(metric.getStatus5xxCount());
             row.setTotalRequestTimeMillis(metric.getTotalRequestTimeMillis());
             row.setTimedRequestCount(metric.getTimedRequestCount());
-            paths.upsert(row);
+            rows.add(row);
         }
+        paths.upsert(rows);
     }
 
     private static String hash(String value) {

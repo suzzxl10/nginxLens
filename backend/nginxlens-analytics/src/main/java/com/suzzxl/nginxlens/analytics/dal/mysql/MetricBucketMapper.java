@@ -85,19 +85,19 @@ public interface MetricBucketMapper extends BaseMapperX<MetricBucketDO> {
 
     @Select("""
             <script>
-            SELECT bucket_start AS bucketStart, SUM(request_count) AS requestCount,
+            SELECT <choose><when test="hourly">CAST(DATE_FORMAT(bucket_start, '%Y-%m-%d %H:00:00') AS DATETIME)</when><otherwise>bucket_start</otherwise></choose> AS bucketStart, SUM(request_count) AS requestCount,
                    SUM(page_view_count) AS pageViewCount, SUM(status4xx_count) AS status4xxCount,
                    SUM(status5xx_count) AS status5xxCount
             FROM nl_metric_bucket WHERE site_id = #{siteId}
               <if test="serverId != null">AND server_id = #{serverId}</if>
               AND rule_version = #{ruleVersion} AND bucket_start &gt;= #{start}
               AND bucket_start &lt; #{end} AND deleted = b'0'
-            GROUP BY bucket_start ORDER BY bucket_start LIMIT 44641
+            GROUP BY bucketStart ORDER BY bucketStart LIMIT 44641
             </script>
             """)
     List<MinuteSeriesRow> selectMinuteSeries(@Param("siteId") Long siteId,
             @Param("serverId") Long serverId, @Param("ruleVersion") Integer ruleVersion,
-            @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+            @Param("start") LocalDateTime start, @Param("end") LocalDateTime end, @Param("hourly") boolean hourly);
 
     @Select("""
             <script>

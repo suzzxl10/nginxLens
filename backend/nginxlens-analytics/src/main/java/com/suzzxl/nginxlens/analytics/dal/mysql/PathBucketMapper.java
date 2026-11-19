@@ -38,16 +38,19 @@ public interface PathBucketMapper extends BaseMapperX<PathBucketDO> {
     List<String> selectPathsForUpdate(MetricBucketDO bucket);
 
     @Insert("""
+            <script>
             INSERT INTO nl_path_bucket
               (tenant_id, site_id, server_id, source_id, bucket_start, rule_version,
                path, path_hash, request_count, status4xx_count, status5xx_count,
                total_request_time_millis, timed_request_count,
                creator, create_time, updater, update_time, deleted)
             VALUES
-              (#{tenantId}, #{siteId}, #{serverId}, #{sourceId}, #{bucketStart}, #{ruleVersion},
-               #{path}, #{pathHash}, #{requestCount}, #{status4xxCount}, #{status5xxCount},
-               #{totalRequestTimeMillis}, #{timedRequestCount},
+            <foreach collection="buckets" item="bucket" separator=",">
+              (#{bucket.tenantId}, #{bucket.siteId}, #{bucket.serverId}, #{bucket.sourceId}, #{bucket.bucketStart}, #{bucket.ruleVersion},
+               #{bucket.path}, #{bucket.pathHash}, #{bucket.requestCount}, #{bucket.status4xxCount}, #{bucket.status5xxCount},
+               #{bucket.totalRequestTimeMillis}, #{bucket.timedRequestCount},
                '', CURRENT_TIMESTAMP, '', CURRENT_TIMESTAMP, b'0')
+            </foreach>
             ON DUPLICATE KEY UPDATE
               request_count = request_count + VALUES(request_count),
               status4xx_count = status4xx_count + VALUES(status4xx_count),
@@ -55,8 +58,9 @@ public interface PathBucketMapper extends BaseMapperX<PathBucketDO> {
               total_request_time_millis = total_request_time_millis + VALUES(total_request_time_millis),
               timed_request_count = timed_request_count + VALUES(timed_request_count),
               update_time = CURRENT_TIMESTAMP
+            </script>
             """)
-    int upsert(PathBucketDO bucket);
+    int upsert(@Param("buckets") List<PathBucketDO> buckets);
 
     @Select("""
             <script>

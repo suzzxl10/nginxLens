@@ -128,8 +128,14 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
         ZoneId zone;
         try { zone = ZoneId.of(request.getTimezone()); }
         catch (DateTimeException | NullPointerException ex) { throw exception(INVALID_RANGE); }
+        Instant rangeStart = Instant.ofEpochMilli(request.getStartEpochMillis());
+        Instant rangeEnd = Instant.ofEpochMilli(request.getEndEpochMillis());
+        var transition = zone.getRules().nextTransition(rangeStart.minusNanos(1));
+        boolean hourly = !"minute".equals(request.getGranularity())
+                && zone.getRules().getOffset(rangeStart).getTotalSeconds() % 3600 == 0
+                && (transition == null || !transition.getInstant().isBefore(rangeEnd));
         List<MinuteSeriesRow> rows = mapper.selectMinuteSeries(request.getSiteId(), request.getServerId(),
-                request.getRuleVersion(), utc(request.getStartEpochMillis()), utc(request.getEndEpochMillis()));
+                request.getRuleVersion(), utc(request.getStartEpochMillis()), utc(request.getEndEpochMillis()), hourly);
         TreeMap<Long, SeriesPointRespVO> grouped = new TreeMap<>();
         for (MinuteSeriesRow row : rows) {
             ZonedDateTime time = row.getBucketStart().toInstant(ZoneOffset.UTC).atZone(zone);

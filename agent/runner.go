@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"time"
 )
@@ -94,6 +95,9 @@ func (r *runner) copyState() *journalState {
 	return &next
 }
 func (r *runner) commit(next *journalState) error {
+	if reflect.DeepEqual(r.state, next) {
+		return nil
+	}
 	if err := r.journal.save(next); err != nil {
 		r.fatal = true
 		return err
