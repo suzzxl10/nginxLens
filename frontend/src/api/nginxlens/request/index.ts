@@ -23,6 +23,7 @@ export interface RequestPageParams {
   path?: string
   clientIp?: string
   status?: number
+  statusClass?: 4 | 5
 }
 
 export const getRequestPage = (params: RequestPageParams) =>

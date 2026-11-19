@@ -47,16 +47,35 @@ export const useAnalyticsSettings = (
     saving.value = true
     saveError.value = false
     try {
+      const messages: string[] = []
       if (form.detailsEnabled !== saved.value.detailsEnabled) {
-        try {
-          await confirm(
-            t(
-              form.detailsEnabled
-                ? 'analytics.settings.enableConfirm'
-                : 'analytics.settings.disableConfirm',
-              { days: form.detailRetentionDays }
-            )
+        messages.push(
+          t(
+            form.detailsEnabled
+              ? 'analytics.settings.enableConfirm'
+              : 'analytics.settings.disableConfirm',
+            { days: form.detailRetentionDays }
           )
+        )
+      }
+      const now = Date.now()
+      for (const [key, label] of [
+        ['aggregateRetentionDays', 'analytics.settings.retention'],
+        ['detailRetentionDays', 'analytics.settings.detailRetention']
+      ] as const) {
+        if (form[key] >= saved.value[key]) continue
+        messages.push(
+          t('analytics.settings.shortenConfirm', {
+            label: t(label),
+            before: saved.value[key],
+            after: form[key],
+            cutoff: new Date(now - form[key] * 86_400_000).toISOString()
+          })
+        )
+      }
+      if (messages.length) {
+        try {
+          await confirm(messages.join(' '))
         } catch {
           form.detailsEnabled = saved.value.detailsEnabled
           return false

@@ -164,7 +164,7 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
     @Override
     public List<PathMetricRespVO> getPaths(PathsReqVO request) {
         validateRange(request);
-        if (!"requests".equals(request.getSort()) && !"errors".equals(request.getSort())) throw exception(INVALID_RANGE);
+        if (request.getSort() == null || !List.of("requests", "errors", "4xx", "5xx").contains(request.getSort())) throw exception(INVALID_RANGE);
         return paths.selectTopPaths(request.getSiteId(), request.getServerId(), request.getRuleVersion(),
                 utc(request.getStartEpochMillis()), utc(request.getEndEpochMillis()), request.getSort());
     }

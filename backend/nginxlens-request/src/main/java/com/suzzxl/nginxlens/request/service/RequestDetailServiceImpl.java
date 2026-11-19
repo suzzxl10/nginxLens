@@ -133,6 +133,8 @@ public class RequestDetailServiceImpl implements RequestDetailService {
                 || request.getPageSize() == null || request.getPageSize() < 1 || request.getPageSize() > 100) {
             throw exception(INVALID);
         }
+        Integer family = request.getStatusClass();
+        if (family != null && (family < 4 || family > 5 || request.getStatus() != null)) throw exception(INVALID);
         sites.getSite(request.getSiteId());
         String path = request.getPath() == null || request.getPath().isBlank() ? null : normalizePath(request.getPath());
         String clientIp = request.getClientIp() == null || request.getClientIp().isBlank() ? null : normalizeIp(request.getClientIp());
@@ -149,6 +151,7 @@ public class RequestDetailServiceImpl implements RequestDetailService {
                 .ge(RequestDetailDO::getTimestampEpochMillis, start)
                 .lt(RequestDetailDO::getTimestampEpochMillis, request.getEndEpochMillis())
                 .orderByDesc(RequestDetailDO::getTimestampEpochMillis).orderByDesc(RequestDetailDO::getId);
+        if (family != null) query.between(RequestDetailDO::getStatus, family * 100, family * 100 + 99);
         PageResult<RequestDetailDO> result = details.selectPage(request, query);
         return new PageResult<>(result.getList().stream().map(this::toResponse).toList(), result.getTotal());
     }

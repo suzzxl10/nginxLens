@@ -1,37 +1,14 @@
 <script lang="ts" setup>
-import pageError from '@/assets/svgs/404.svg'
-import networkError from '@/assets/svgs/500.svg'
-import noPermission from '@/assets/svgs/403.svg'
+import BrandMark from '@/components/Workspace/BrandMark.vue'
 import { propTypes } from '@/utils/propTypes'
 
 defineOptions({ name: 'Error' })
 
-interface ErrorMap {
-  url: string
-  message: string
-  buttonText: string
-}
-
 const { t } = useI18n()
-
-const errorMap: {
-  [key: string]: ErrorMap
-} = {
-  '404': {
-    url: pageError,
-    message: t('error.pageError'),
-    buttonText: t('error.returnToHome')
-  },
-  '500': {
-    url: networkError,
-    message: t('error.networkError'),
-    buttonText: t('error.returnToHome')
-  },
-  '403': {
-    url: noPermission,
-    message: t('error.noPermission'),
-    buttonText: t('error.returnToHome')
-  }
+const messages: Record<string, string> = {
+  '403': 'error.noPermission',
+  '404': 'error.pageError',
+  '500': 'error.networkError'
 }
 
 const props = defineProps({
@@ -46,13 +23,40 @@ const btnClick = () => {
 </script>
 
 <template>
-  <div class="flex justify-center">
-    <div class="text-center">
-      <img :src="errorMap[type].url" alt="" width="350" />
-      <div class="text-14px text-[var(--el-color-info)]">{{ errorMap[type].message }}</div>
-      <div class="mt-20px">
-        <el-button type="primary" @click="btnClick">{{ errorMap[type].buttonText }}</el-button>
-      </div>
-    </div>
-  </div>
+  <main class="error-page">
+    <BrandMark />
+    <strong>{{ type }}</strong>
+    <h1>{{ t(messages[type]!) }}</h1>
+    <el-button type="primary" @click="btnClick">{{ t('error.returnToHome') }}</el-button>
+  </main>
 </template>
+
+<style scoped>
+.error-page {
+  display: grid;
+  min-height: 100dvh;
+  padding: 32px;
+  text-align: center;
+  background: radial-gradient(
+    ellipse at center,
+    var(--workspace-accent-bg),
+    var(--app-content-bg-color) 68%
+  );
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+}
+
+.error-page strong {
+  font-size: clamp(72px, 12vw, 156px);
+  font-weight: 650;
+  line-height: 1;
+  color: var(--workspace-ink);
+  text-shadow: 0 8px 36px rgb(78 121 255 / 22%);
+}
+
+.error-page h1 {
+  font-size: 20px;
+  font-weight: 500;
+}
+</style>

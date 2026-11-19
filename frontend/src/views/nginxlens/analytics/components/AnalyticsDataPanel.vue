@@ -6,11 +6,13 @@
         ><p>{{ description }}</p></div
       >
     </header>
+    <slot name="controls"></slot>
     <div v-if="rows.length" class="data-rows">
       <div v-for="row in rows" :key="row.label" class="data-row"
         ><span>{{ row.label }}</span
-        ><strong>{{ row.value }}</strong></div
-      >
+        ><strong>{{ row.value }}</strong
+        ><slot name="action" :row="row"></slot
+      ></div>
     </div>
     <el-empty v-else :description="emptyDescription" :image-size="80" />
   </article>
@@ -40,12 +42,7 @@ withDefaults(
 }
 
 .is-open {
-  padding: 28px 0;
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--workspace-line);
-  border-radius: 0;
-  box-shadow: none;
+  border-top-color: var(--workspace-gold);
 }
 
 header {
@@ -79,6 +76,8 @@ header p {
 }
 
 .data-row span {
+  min-width: 0;
+  flex: 1;
   overflow-wrap: anywhere;
 }
 

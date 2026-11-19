@@ -62,8 +62,9 @@ export const getSeries = (
   params: AnalyticsOverviewParams & { granularity: 'minute' | 'hour' | 'day'; timezone: string }
 ) => request.get<AnalyticsSeriesPoint[]>({ url: '/nginxlens/analytics/series', params })
 
-export const getPaths = (params: AnalyticsOverviewParams & { sort?: 'requests' | 'errors' }) =>
-  request.get<AnalyticsPath[]>({ url: '/nginxlens/analytics/paths', params })
+export const getPaths = (
+  params: AnalyticsOverviewParams & { sort?: 'requests' | 'errors' | '4xx' | '5xx' }
+) => request.get<AnalyticsPath[]>({ url: '/nginxlens/analytics/paths', params })
 
 export const getAnalyticsTimezone = () =>
   request.get<string>({ url: '/nginxlens/analytics/timezone' })

@@ -9,6 +9,6 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class PathsReqVO extends OverviewReqVO {
     @NotBlank
-    @Pattern(regexp = "requests|errors")
+    @Pattern(regexp = "requests|errors|4xx|5xx")
     private String sort = "requests";
 }

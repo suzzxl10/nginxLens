@@ -50,7 +50,8 @@ const tab = ref<CollectionTab>(readTab())
 const selectTab = (value: CollectionTab) => {
   tab.value = value
   const query: LocationQueryRaw = { ...route.query, tab: value === 'sites' ? undefined : value }
-  if (value !== 'sources') delete query.siteId
+  if (value !== 'sources') delete query.sourceId
+  if (value !== 'sources' && value !== 'progress') delete query.siteId
   void router.replace({ query })
 }
 watch(

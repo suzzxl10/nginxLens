@@ -27,8 +27,9 @@ public interface LogSourceMapper extends BaseMapperX<LogSourceDO> {
         """)
     LogSourceDO selectRevision(@Param("tenantId") Long tenantId, @Param("sourceId") Long sourceId,
             @Param("serverId") Long serverId, @Param("version") Integer version);
-    default PageResult<LogSourceDO> selectPage(PageParam page, Long siteId, Long serverId, String path) {
+    default PageResult<LogSourceDO> selectPage(PageParam page, Long sourceId, Long siteId, Long serverId, String path) {
         return selectPage(page, new LambdaQueryWrapperX<LogSourceDO>()
+                .eqIfPresent(LogSourceDO::getId, sourceId)
                 .eqIfPresent(LogSourceDO::getSiteId, siteId)
                 .eqIfPresent(LogSourceDO::getServerId, serverId)
                 .apply(path != null && !path.isBlank(), "LOCATE({0}, path) > 0", path)

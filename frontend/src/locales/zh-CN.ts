@@ -136,6 +136,9 @@ export default {
       }
     },
     errors: {
+      rankHint: '按所选状态码类别的错误数排序。选择趋势点可查看该小时。其他路径仅提供汇总。',
+      allHours: '全部时段',
+      viewRequests: '查看请求',
       rate: '错误率',
       rateHint: '(4xx + 5xx) / 当前筛选的请求数；无请求时不计算。',
       title: '异常分析',
@@ -153,6 +156,7 @@ export default {
       pathsPending: '路径维度汇总接入后展示，当前不会保存逐条请求。'
     },
     request: {
+      exactCode: '精确状态码',
       ipArea: 'IP 归属地',
       clear: '删除该站点明细',
       clearConfirm:
@@ -196,6 +200,8 @@ export default {
       invalidTimezone: '请输入有效的 IANA 时区，例如 UTC 或 Asia/Shanghai。',
       cleanup: '清理过期数据',
       cleanupHint: '按服务端已保存的保留期限清理；不使用未保存草稿。',
+      shortenConfirm:
+        '「{label}」将从 {before} 天缩短为 {after} 天。按当前时间估算，下次清理将永久删除 {cutoff}（UTC）之前的相应数据。确认保存？',
       cleanupConfirm:
         '确认按已保存的保留期限清理过期汇总与请求明细？清理不可恢复，不删除服务器源日志。',
       cleanupResult: '已清理 {aggregate} 条汇总与 {details} 条请求明细。',
@@ -224,7 +230,8 @@ export default {
     },
     collection: {
       progress: '采集状态',
-      progressHint: '区分未连接、零流量、积压和数据缺口；每 15 秒刷新，超过 30 秒未上报标记过期。',
+      progressHint: '每 15 秒刷新，超过 2 分钟未上报时标记过期。',
+      lastLoaded: '最近刷新成功时间 {time}',
       detailDeliveryHint:
         '汇总使用持久化批次恢复。明细只在内存中尽力传送，断网或重启可能丢失；丢弃数量会在节点下一次上报后更新。',
       sourceId: '来源 ID',

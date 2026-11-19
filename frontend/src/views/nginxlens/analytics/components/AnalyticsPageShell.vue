@@ -44,7 +44,7 @@ const privacyText = computed(() => props.privacy ?? t('analytics.privacy'))
   padding: 8px 0 32px;
   margin: 0 auto;
   color: var(--workspace-ink);
-  background: var(--workspace-surface);
+  background: transparent;
 }
 .analytics-page__heading {
   display: flex;

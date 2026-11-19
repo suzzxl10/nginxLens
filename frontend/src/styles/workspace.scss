@@ -1,5 +1,6 @@
 :root {
   --workspace-surface: #fff;
+  --workspace-gold: #946922;
   --workspace-subtle: #f1f5f8;
   --app-content-bg-color: #f1f5f8;
   --workspace-shadow: 0 4px 24px rgb(24 48 68 / 4%);
@@ -24,37 +25,45 @@
 }
 
 html.dark {
-  --workspace-surface: #202734;
-  --workspace-subtle: #272f3c;
-  --workspace-line: #394353;
-  --workspace-ink: #e7eaf0;
-  --workspace-muted: #a1adbd;
+  color-scheme: dark;
+
+  --workspace-gold: #ddb771;
+  --el-bg-color-page: #081225;
+  --el-fill-color-blank: var(--workspace-surface);
+  --el-fill-color: #192f50;
+  --el-fill-color-lighter: #13253f;
+  --el-text-color-placeholder: #95a9c5;
+  --workspace-surface: #102240;
+  --workspace-subtle: #0c1a31;
+  --workspace-line: #2a4061;
+  --workspace-ink: #edf3ff;
+  --workspace-muted: #adbed6;
   --workspace-shadow: 0 4px 24px rgb(0 0 0 / 12%);
-  --workspace-accent: #86d9cf;
-  --workspace-accent-bg: #233f42;
-  --workspace-accent-border: #386568;
-  --app-content-bg-color: #181e28;
-  --login-bg-color: #181e28;
-  --el-bg-color: #181e28;
-  --el-bg-color-overlay: #202734;
-  --el-text-color-primary: #e7eaf0;
-  --el-text-color-regular: #c7ceda;
-  --el-text-color-secondary: #a1adbd;
-  --el-border-color: #445063;
-  --el-border-color-light: #394353;
-  --el-border-color-lighter: #303a4b;
-  --el-fill-color-light: #2b3443;
-  --left-menu-bg-color: #202734 !important;
-  --left-menu-bg-light-color: #272f3c !important;
-  --left-menu-text-color: #bdc7d8 !important;
-  --left-menu-text-active-color: #86d9cf !important;
-  --left-menu-bg-active-color: #233f42 !important;
-  --left-menu-collapse-bg-active-color: #233f42 !important;
-  --logo-title-text-color: #e7eaf0 !important;
-  --top-header-bg-color: #202734 !important;
-  --top-header-text-color: #c7ceda !important;
-  --top-header-hover-color: #303a4b !important;
-  --top-tool-border-color: #394353 !important;
+  --workspace-accent: #91b1ff;
+  --workspace-accent-bg: #19335d;
+  --workspace-accent-border: #34578b;
+  --app-content-bg-color: #081225;
+  --login-bg-color: #081225;
+  --el-bg-color: #081225;
+  --el-bg-color-overlay: #102240;
+  --el-text-color-primary: #edf3ff;
+  --el-text-color-regular: #d0dced;
+  --el-text-color-secondary: #adbed6;
+  --el-border-color: #455d7b;
+  --el-border-color-light: #2a4061;
+  --el-border-color-lighter: #233956;
+  --el-fill-color-light: #172b49;
+  --left-menu-bg-color: #081225 !important;
+  --left-menu-bg-light-color: #0c1a31 !important;
+  --left-menu-text-color: #c4d3e8 !important;
+  --left-menu-text-active-color: #91b1ff !important;
+  --left-menu-bg-active-color: #19335d !important;
+  --left-menu-collapse-bg-active-color: #19335d !important;
+  --logo-title-text-color: #edf3ff !important;
+  --top-header-bg-color: #102240 !important;
+  --top-header-text-color: #d0dced !important;
+  --top-header-hover-color: #233956 !important;
+  --top-tool-border-color: #2a4061 !important;
 }
 
 body {
@@ -304,9 +313,9 @@ html.dark {
     --el-button-text-color: var(--workspace-accent);
     --el-button-bg-color: var(--workspace-accent-bg);
     --el-button-border-color: var(--workspace-accent-border);
-    --el-button-hover-text-color: #c8fff5;
-    --el-button-hover-bg-color: #2d5355;
-    --el-button-hover-border-color: #70b8ae;
+    --el-button-hover-text-color: #edf3ff;
+    --el-button-hover-bg-color: #203d72;
+    --el-button-hover-border-color: #7299da;
   }
 
   .v-layout .el-tag--primary {

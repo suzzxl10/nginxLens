@@ -5,19 +5,20 @@ import { hasPermission } from '@/directives/permission/hasPermi'
 import { dailyRange, dateInTimezone, periodRange } from './timeRange'
 
 export const useAnalyticsReport = (
-  mode: 'overview' | 'daily' | 'realtime' | 'errors' | 'visitors' = 'overview'
+  mode: 'overview' | 'daily' | 'realtime' | 'errors' | 'visitors' = 'overview',
+  initial?: { siteId: string; serverId: string; period: 'today' | 'week' | 'month' }
 ) => {
   const sites = ref<SiteApi.SiteVO[]>([])
-  const siteId = ref('')
+  const siteId = ref(initial?.siteId ?? '')
   const servers = ref<ServerApi.ServerVO[]>([])
-  const serverId = ref('')
+  const serverId = ref(initial?.serverId ?? '')
   const siteLoading = ref(false)
   const serverLoading = ref(false)
   const siteError = ref(false)
   const serverError = ref(false)
   const sitesLoaded = ref(false)
   const canListServers = hasPermission(['nginxlens:server:query'])
-  const period = ref<'today' | 'week' | 'month'>('today')
+  const period = ref<'today' | 'week' | 'month'>(initial?.period ?? 'today')
   const timezone = ref('Asia/Shanghai')
   const date = ref(dateInTimezone(Date.now(), timezone.value))
   const data = ref<AnalyticsApi.AnalyticsOverviewVO>()
@@ -144,7 +145,9 @@ export const useAnalyticsReport = (
           granularity: mode === 'realtime' ? 'minute' : 'hour',
           timezone: timezone.value
         }),
-        AnalyticsApi.getPaths({ ...params, sort: mode === 'errors' ? 'errors' : 'requests' })
+        mode === 'realtime' || mode === 'errors'
+          ? []
+          : AnalyticsApi.getPaths({ ...params, sort: 'requests' })
       ])
       if (version !== requestVersion || disposed) return
       data.value = report
@@ -194,6 +197,7 @@ export const useAnalyticsReport = (
     void loadServers()
     await initialTimezone
     initialTimezone = undefined
+    if (!disposed && initial?.siteId) void load()
     if (!disposed && !wasDeactivated) startTimer()
   })
   onActivated(() => {

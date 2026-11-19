@@ -22,4 +22,6 @@ public class RequestPageReqVO extends PageParam {
     private String clientIp;
     @Min(100) @Max(599)
     private Integer status;
+    @Min(4) @Max(5)
+    private Integer statusClass;
 }

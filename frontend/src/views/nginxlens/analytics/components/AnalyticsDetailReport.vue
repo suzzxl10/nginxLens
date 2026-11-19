@@ -42,8 +42,21 @@
           :description="t(trendHint)"
           :points="series"
           :timezone="timezone"
+          @select-bucket="bucket = $event"
+        />
+        <ErrorPathRanking
+          v-if="kind === 'errors'"
+          v-model:bucket="bucket"
+          v-model:family="family"
+          :site-id="siteId"
+          :server-id="serverId"
+          :period="period"
+          :range="range"
+          :timezone="timezone"
+          :points="series"
         />
         <AnalyticsDataPanel
+          v-else
           :title="t(panelTitle)"
           :description="t(panelHint)"
           :empty-description="t('analytics.noData')"
@@ -56,6 +69,7 @@
 
 <script setup lang="ts">
 import AnalyticsMetricGrid from './AnalyticsMetricGrid.vue'
+import ErrorPathRanking from './ErrorPathRanking.vue'
 import AnalyticsPageShell from './AnalyticsPageShell.vue'
 import AnalyticsDataPanel from './AnalyticsDataPanel.vue'
 import AnalyticsTrend from './AnalyticsTrend.vue'
@@ -66,6 +80,9 @@ import { formatCount as number } from '../formatCount'
 import { dateInTimezone } from '../timeRange'
 
 const props = defineProps<{ kind: 'daily' | 'realtime' | 'errors' }>()
+const restored = props.kind === 'errors' ? window.history.state?.errorReport : undefined
+const bucket = ref<number | undefined>(restored?.bucket)
+const family = ref<'4xx' | '5xx'>(restored?.family === '4xx' ? '4xx' : '5xx')
 const { t } = useI18n()
 const {
   filterProps,
@@ -82,8 +99,12 @@ const {
   timezone,
   loading,
   paused,
+  range,
   load
-} = useAnalyticsReport(props.kind)
+} = useAnalyticsReport(props.kind, restored)
+watch([siteId, serverId, period], () => {
+  bucket.value = undefined
+})
 const futureDate = (value: Date) => {
   const localDate = `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
   return localDate > dateInTimezone(Date.now(), timezone.value)
@@ -184,19 +205,6 @@ const panelRows = computed(() => {
       .map((server) => ({
         label: server.name,
         value: t(`agent.states.${server.agentStatus?.status || 'not_registered'}`)
-      }))
-  }
-  if (props.kind === 'errors') {
-    return paths.value
-      .map((item) => ({
-        path: item.path,
-        count: BigInt(item.status4xxCount) + BigInt(item.status5xxCount)
-      }))
-      .filter((item) => item.count > 0n)
-      .sort((left, right) => (left.count > right.count ? -1 : left.count < right.count ? 1 : 0))
-      .map((item) => ({
-        label: item.path === '[other]' ? t('analytics.otherPaths') : item.path,
-        value: number(item.count.toString())
       }))
   }
   return paths.value.map((item) => ({

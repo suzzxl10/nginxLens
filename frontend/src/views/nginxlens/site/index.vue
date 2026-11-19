@@ -36,7 +36,7 @@
           :formatter="dateFormatter"
           min-width="180"
         />
-        <el-table-column :label="t('site.actions')" width="260">
+        <el-table-column :label="t('site.actions')" min-width="330">
           <template #default="{ row }">
             <el-button
               link
@@ -54,6 +54,18 @@
             >
               {{ t('site.viewSources') }}
             </el-button>
+            <el-button
+              link
+              type="primary"
+              v-hasPermi="['nginxlens:source:query', 'nginxlens:server:query']"
+              @click="
+                router.push({
+                  path: '/nginxlens/collection',
+                  query: { tab: 'progress', siteId: row.id }
+                })
+              "
+              >{{ t('analytics.collection.progress') }}</el-button
+            >
             <el-button
               link
               type="danger"

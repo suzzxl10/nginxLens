@@ -78,7 +78,7 @@ const currentYear = new Date().getFullYear()
   padding: 44px 56px 32px;
   overflow: hidden;
   color: #f0f8f4;
-  background: #0c1e36;
+  background: radial-gradient(ellipse at 65% 45%, #18345a, #081225 72%);
   flex-direction: column;
 }
 .brand {
@@ -88,7 +88,7 @@ const currentYear = new Date().getFullYear()
   font-size: 21px;
   font-weight: 600;
 }
-.brand svg {
+.brand .console-brand-mark {
   width: 40px;
   height: 40px;
   flex: none;
@@ -125,7 +125,11 @@ const currentYear = new Date().getFullYear()
 .scene-art {
   width: 100%;
   height: 100%;
-  background: url('@/assets/login-observatory.png') center / contain no-repeat;
+  background:
+    linear-gradient(120deg, #5987d9 48%, #ddb771),
+    url('@/assets/login-observatory.png') center / contain no-repeat;
+  background-blend-mode: color;
+  mask-image: radial-gradient(ellipse at center, black 55%, transparent 82%);
   animation: float 9s ease-in-out infinite;
 }
 .scene svg {
@@ -135,7 +139,7 @@ const currentYear = new Date().getFullYear()
 .flow,
 .tracer {
   fill: none;
-  stroke: #a2f4ff;
+  stroke: #94c6ff;
   stroke-width: 4.5;
   stroke-linecap: round;
   stroke-dasharray: 24 850;
@@ -148,13 +152,13 @@ const currentYear = new Date().getFullYear()
   animation-delay: -3.2s;
 }
 .tracer {
-  stroke: #c4ffe9;
+  stroke: #bdd8ff;
   stroke-dasharray: 38 750;
   animation-duration: 6s;
 }
 .pulse {
   fill: none;
-  stroke: #52ffc1;
+  stroke: #70a7ff;
   stroke-width: 2;
   transform-box: fill-box;
   transform-origin: center;
@@ -164,7 +168,7 @@ const currentYear = new Date().getFullYear()
   animation-delay: -1.2s;
 }
 .pulse--three {
-  stroke: #ffd154;
+  stroke: #ddb771;
   animation-delay: -2.4s;
 }
 .form-side {
@@ -259,7 +263,7 @@ footer {
   .brand-side {
     padding: 24px;
   }
-  .brand svg {
+  .brand .console-brand-mark {
     width: 33px;
     height: 33px;
   }

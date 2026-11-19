@@ -93,13 +93,23 @@
             :placeholder="t('analytics.request.exactIp')"
         /></el-form-item>
         <el-form-item :label="t('analytics.request.status')"
-          ><el-input-number
+          ><el-select
+            v-model="filters.statusClass"
+            class="status-filter"
+            clearable
+            placeholder="4xx / 5xx"
+          >
+            <el-option label="4xx" :value="4" />
+            <el-option label="5xx" :value="5" />
+          </el-select>
+          <el-input-number
+            v-if="!filters.statusClass"
             v-model="filters.status"
             :min="100"
             :max="599"
             :precision="0"
             :controls="false"
-            :placeholder="t('analytics.request.allStatus')"
+            :placeholder="t('analytics.request.exactCode')"
         /></el-form-item>
         <el-form-item :label="t('analytics.request.timeRange')"
           ><el-date-picker
@@ -156,7 +166,11 @@
           min-width="220"
           show-overflow-tooltip
         />
-        <el-table-column prop="status" :label="t('analytics.request.status')" width="100" />
+        <el-table-column prop="status" :label="t('analytics.request.status')" width="100">
+          <template #default="{ row }">
+            <el-tag :type="statusTag(row.status)" size="small">{{ row.status }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column :label="t('analytics.request.duration')" width="130"
           ><template #default="{ row }">{{
             row.requestTimeMillis == null
@@ -179,7 +193,12 @@
         @pagination="load"
       />
     </div>
-    <Dialog v-model="detailVisible" :title="t('action.detail')" width="640">
+    <el-drawer
+      v-model="detailVisible"
+      :title="t('action.detail')"
+      size="min(540px, 100vw)"
+      append-to-body
+    >
       <div v-loading="detailLoading">
         <el-alert
           v-if="detailError"
@@ -214,7 +233,7 @@
           }}</el-descriptions-item>
         </el-descriptions>
       </div>
-    </Dialog>
+    </el-drawer>
   </AnalyticsPageShell>
 </template>
 
@@ -226,28 +245,32 @@ import { hasPermission } from '@/directives/permission/hasPermi'
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
 import AnalyticsSiteFilter from '../analytics/components/AnalyticsSiteFilter.vue'
 import { useSiteOptions } from '../analytics/useSiteOptions'
+import { readRequestScope } from '../analytics/requestDrilldown'
 
 defineOptions({ name: 'NginxLensRequest' })
 const { t } = useI18n()
 const router = useRouter()
+const scope = readRequestScope(router.currentRoute.value.query)
 const message = useMessage()
 const { sites, siteId, loading: siteLoading, error: siteError, load: loadSites } = useSiteOptions()
-const serverId = ref('')
+if (scope) siteId.value = scope.siteId
+const serverId = ref(scope?.serverId || '')
 const servers = ref<ServerApi.ServerVO[]>([])
 const serverLoading = ref(false)
 const serverError = ref(false)
 const canListServers = hasPermission(['nginxlens:server:query'])
 const policy = ref<Awaited<ReturnType<typeof RequestApi.getRequestPolicy>>>()
 const policyError = ref(false)
-const filters = reactive<{ path: string; clientIp: string; status?: number }>({
-  path: '',
+const filters = reactive<{ path: string; clientIp: string; status?: number; statusClass?: 4 | 5 }>({
+  path: scope?.path || '',
+  statusClass: scope?.statusClass,
   clientIp: ''
 })
 const initialDates = (): [number, number] => {
   const now = Date.now()
   return [now - 24 * 60 * 60 * 1000, now]
 }
-const dates = ref(initialDates())
+const dates = ref<[number, number]>(scope ? [scope.start, scope.end] : initialDates())
 const applied = ref<RequestApi.RequestPageParams>()
 const page = reactive({ pageNo: 1, pageSize: 10 })
 const records = ref<RequestApi.RequestRecord[]>([])
@@ -268,6 +291,11 @@ let disposed = false
 let wasDeactivated = false
 let initializing = true
 const formatTimestamp = (timestamp: number) => new Date(timestamp).toLocaleString()
+const statusTag = (status: number) => {
+  if (status >= 500) return 'danger'
+  if (status >= 400) return 'warning'
+  return status >= 300 ? 'info' : 'success'
+}
 const openSettings = () => router.push('/nginxlens/settings')
 const loadServers = async (name = '') => {
   if (!canListServers) return
@@ -355,12 +383,13 @@ const search = () => {
     endEpochMillis: end,
     path: filters.path.trim() || undefined,
     clientIp: filters.clientIp.trim() || undefined,
-    status: filters.status
+    status: filters.statusClass ? undefined : filters.status,
+    statusClass: filters.statusClass || undefined
   }
   void load()
 }
 const reset = () => {
-  Object.assign(filters, { path: '', clientIp: '', status: undefined })
+  Object.assign(filters, { path: '', clientIp: '', status: undefined, statusClass: undefined })
   dates.value = initialDates()
   search()
 }
@@ -484,6 +513,10 @@ onBeforeUnmount(() => {
 }
 .request-server {
   width: 190px;
+}
+.status-filter {
+  width: 112px;
+  margin-right: 8px;
 }
 .request-state {
   padding: 24px;

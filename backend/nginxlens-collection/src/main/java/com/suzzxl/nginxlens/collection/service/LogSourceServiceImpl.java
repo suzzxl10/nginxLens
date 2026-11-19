@@ -104,7 +104,7 @@ public class LogSourceServiceImpl implements LogSourceService {
 
     @Override
     public PageResult<LogSourceDO> getSourcePage(LogSourcePageReqVO request) {
-        return mapper.selectPage(request, request.getSiteId(), request.getServerId(),
+        return mapper.selectPage(request, request.getSourceId(), request.getSiteId(), request.getServerId(),
                 request.getPath() == null ? null : request.getPath().trim());
     }
 

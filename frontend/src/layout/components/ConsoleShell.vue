@@ -77,25 +77,6 @@ const canVisitTenant = computed(
   --tags-view-height: 40px;
   --app-content-padding: 28px;
   --top-tool-height: 64px;
-  --app-content-bg-color: var(--workspace-surface);
-  --workspace-accent: #078c80;
-  --workspace-accent-bg: #e8f8f5;
-  --workspace-accent-border: #a7ddd5;
-  --el-color-primary: #078c80;
-  --el-color-primary-light-3: #4daea5;
-  --el-color-primary-light-5: #83c8c2;
-  --el-color-primary-light-7: #b8e2de;
-  --el-color-primary-light-8: #d4efec;
-  --el-color-primary-light-9: #eaf7f5;
-  --el-color-primary-dark-2: #067269;
-  --left-menu-bg-color: #0d223a;
-  --left-menu-bg-light-color: #0d223a;
-  --left-menu-bg-active-color: #078c80;
-  --left-menu-collapse-bg-active-color: #078c80;
-  --left-menu-text-color: #c8d8e7;
-  --left-menu-text-active-color: #fff;
-  --left-menu-border-color: #18344f;
-  --logo-title-text-color: #fff;
 
   display: grid;
   height: 100%;
@@ -124,17 +105,14 @@ const canVisitTenant = computed(
     font-weight: 600;
     color: var(--logo-title-text-color);
     text-decoration: none;
-    background: #0d223a;
+    background: var(--left-menu-bg-color);
     gap: 12px;
     align-items: center;
   }
 
   &__brand .console-brand-mark {
-    --console-mark-ink: #152b37;
-
     width: 30px;
     height: 30px;
-    color: #a8ece1;
   }
 
   &__account {
@@ -200,7 +178,8 @@ const canVisitTenant = computed(
   & &__menu :deep(.el-menu-item.is-active) {
     font-weight: 600;
     color: #fff !important;
-    background: #078c80 !important;
+    background: var(--left-menu-bg-active-color) !important;
+    box-shadow: inset 3px 0 #4e79ff;
   }
 
   & &__menu :deep(.el-menu-item.is-active::before) {
@@ -210,7 +189,7 @@ const canVisitTenant = computed(
   & &__menu :deep(.el-menu-item:not(.is-active):hover),
   & &__menu :deep(.el-sub-menu__title:hover) {
     color: #fff !important;
-    background: #153550 !important;
+    background: var(--left-menu-bg-active-color) !important;
   }
 
   & &__menu :deep(.el-sub-menu.is-active > .el-sub-menu__title:not(:hover)) {

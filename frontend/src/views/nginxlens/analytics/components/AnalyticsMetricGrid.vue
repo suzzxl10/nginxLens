@@ -16,15 +16,20 @@ defineProps<{ items: { label: string; value: string; hint: string }[] }>()
 .metric-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 36px;
-  margin-bottom: 32px;
-  border-bottom: 1px solid var(--workspace-line);
+  gap: 1px;
+  margin: 16px 0;
+  overflow: hidden;
+  background: var(--workspace-line);
+  border: 1px solid var(--workspace-line);
+  border-radius: 12px;
+  box-shadow: var(--workspace-shadow);
 }
 .metric-card {
   display: flex;
   min-width: 0;
   min-height: 142px;
-  padding: 22px 0 28px;
+  padding: 20px 24px;
+  background: linear-gradient(130deg, var(--workspace-surface) 55%, var(--workspace-accent-bg));
   flex-direction: column;
 }
 .metric-card span,
@@ -38,7 +43,8 @@ defineProps<{ items: { label: string; value: string; hint: string }[] }>()
   margin: 15px 0 12px;
   overflow: hidden;
   font-size: clamp(28px, 2.6vw, 38px);
-  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
   line-height: 1;
   text-overflow: ellipsis;
 }
@@ -51,12 +57,9 @@ defineProps<{ items: { label: string; value: string; hint: string }[] }>()
   }
 }
 @media (width <= 520px) {
-  .metric-grid {
-    gap: 16px;
-  }
   .metric-card {
     min-height: 125px;
-    padding: 17px 0 22px;
+    padding: 16px;
   }
 }
 </style>

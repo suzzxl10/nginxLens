@@ -118,29 +118,18 @@ const updatedAt = computed(() =>
 <style scoped lang="scss">
 .overview-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1.8fr) minmax(240px, 1fr);
+  gap: 16px;
+  align-items: start;
 }
-.load-state {
-  display: grid;
-  min-height: 320px;
-  place-content: center;
-  gap: 8px;
-  text-align: center;
-  color: var(--workspace-muted);
-}
-.load-state strong {
-  color: var(--workspace-ink);
-}
-.load-state p {
-  margin: 0;
-}
-.filter-error {
+.updated-at {
+  margin: 14px 0;
   font-size: 12px;
-  color: var(--el-color-danger);
+  color: var(--workspace-muted);
 }
 @media (width <= 1000px) {
   .overview-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

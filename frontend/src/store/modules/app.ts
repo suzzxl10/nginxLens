@@ -69,7 +69,7 @@ export const useAppStore = defineStore('app', {
       fixedMenu: wsCache.get('fixedMenu') || false, // 是否固定菜单
 
       layout: normalizeLayout(wsCache.get(CACHE_KEY.LAYOUT)), // layout布局
-      isDark: wsCache.get(CACHE_KEY.IS_DARK) || false, // 是否是暗黑模式
+      isDark: wsCache.get(CACHE_KEY.IS_DARK) ?? true,
       currentSize: wsCache.get('default') || 'default', // 组件尺寸
       theme: resolveTheme(wsCache.get(CACHE_KEY.THEME) || {})
     }

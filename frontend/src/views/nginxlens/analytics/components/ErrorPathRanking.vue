@@ -1,0 +1,185 @@
+<template>
+  <AnalyticsDataPanel
+    v-loading="loading"
+    :title="t('analytics.errors.paths')"
+    :description="t('analytics.errors.rankHint')"
+    :empty-description="failed ? t('analytics.loadError') : t('analytics.noData')"
+    :rows="rows"
+  >
+    <template #controls>
+      <div class="ranking-controls">
+        <el-segmented
+          v-model="family"
+          :options="['4xx', '5xx']"
+          :aria-label="t('analytics.request.status')"
+        />
+        <el-select
+          v-model="bucket"
+          clearable
+          filterable
+          :empty-values="[null, undefined]"
+          :value-on-clear="undefined"
+          :placeholder="t('analytics.errors.allHours')"
+          :aria-label="t('analytics.request.timeRange')"
+        >
+          <el-option
+            v-for="point in points"
+            :key="point.bucketStartEpochMillis"
+            :value="point.bucketStartEpochMillis"
+            :label="formatter.format(point.bucketStartEpochMillis)"
+          />
+        </el-select>
+        <el-button v-if="failed" link type="primary" @click="load">{{
+          t('analytics.retry')
+        }}</el-button>
+      </div>
+      <p v-if="canRead && enabled === false">
+        {{ t('analytics.request.disabled') }}
+        <router-link v-if="canReadSettings" to="/nginxlens/settings">
+          {{ t('analytics.request.goSettings') }}
+        </router-link>
+      </p>
+      <el-button v-if="canRead && policyError" link @click="loadPolicy"
+        >{{ t('analytics.loadError') }} · {{ t('analytics.retry') }}</el-button
+      >
+    </template>
+    <template #action="{ row }">
+      <el-button
+        v-if="canRead && enabled && row.label !== t('analytics.otherPaths')"
+        link
+        type="primary"
+        @click="open(row.label)"
+        >{{ t('analytics.errors.viewRequests') }}</el-button
+      >
+    </template>
+  </AnalyticsDataPanel>
+</template>
+
+<script setup lang="ts">
+import { getPaths, type AnalyticsSeriesPoint } from '@/api/nginxlens/analytics'
+import { getRequestPolicy } from '@/api/nginxlens/request'
+import { hasPermission } from '@/directives/permission/hasPermi'
+import { formatCount } from '../formatCount'
+import AnalyticsDataPanel from './AnalyticsDataPanel.vue'
+
+const props = defineProps<{
+  siteId: string
+  serverId: string
+  period: 'today' | 'week' | 'month'
+  range?: { startEpochMillis: number; endEpochMillis: number }
+  timezone: string
+  points: AnalyticsSeriesPoint[]
+}>()
+const bucket = defineModel<number>('bucket')
+const family = defineModel<'4xx' | '5xx'>('family', { required: true })
+const { t } = useI18n()
+const router = useRouter()
+const formatter = computed(
+  () =>
+    new Intl.DateTimeFormat(undefined, {
+      timeZone: props.timezone,
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZoneName: 'shortOffset'
+    })
+)
+const selectedRange = computed(() => {
+  const { range } = props
+  if (!range || bucket.value === undefined) return range
+  const startEpochMillis = Math.max(range.startEpochMillis, bucket.value)
+  const endEpochMillis = Math.min(range.endEpochMillis, bucket.value + 3600_000)
+  return startEpochMillis < endEpochMillis ? { startEpochMillis, endEpochMillis } : undefined
+})
+const canRead = hasPermission(['nginxlens:request:query'])
+const canReadSettings = hasPermission(['nginxlens:settings:query'])
+const enabled = ref<boolean>()
+const policyError = ref(false)
+const loadPolicy = async () => {
+  if (!canRead) return
+  policyError.value = false
+  try {
+    enabled.value = (await getRequestPolicy()).detailsEnabled
+  } catch {
+    enabled.value = undefined
+    policyError.value = true
+  }
+}
+onMounted(loadPolicy)
+onActivated(() => {
+  if (enabled.value !== undefined || policyError.value) void loadPolicy()
+})
+const ranking = ref<Awaited<ReturnType<typeof getPaths>>>([])
+const rows = computed(() =>
+  ranking.value.map((item) => ({
+    label: item.path === '[other]' ? t('analytics.otherPaths') : item.path,
+    value: formatCount(family.value === '5xx' ? item.status5xxCount : item.status4xxCount)
+  }))
+)
+const failed = ref(false)
+const loading = ref(false)
+let version = 0
+const load = async () => {
+  const current = ++version
+  ranking.value = []
+  failed.value = false
+  loading.value = false
+  if (!selectedRange.value || !props.siteId) return
+  loading.value = true
+  try {
+    const result = await getPaths({
+      ...selectedRange.value,
+      siteId: props.siteId,
+      serverId: props.serverId || undefined,
+      ruleVersion: 1,
+      sort: family.value
+    })
+    if (current === version) ranking.value = result
+  } catch {
+    if (current === version) failed.value = true
+  } finally {
+    if (current === version) loading.value = false
+  }
+}
+watch([selectedRange, family, () => props.siteId, () => props.serverId], load, { immediate: true })
+onBeforeUnmount(() => {
+  version++
+})
+const open = (path: string) => {
+  if (!enabled.value || !selectedRange.value) return
+  const { siteId, serverId, period } = props
+  const { startEpochMillis: start, endEpochMillis: end } = selectedRange.value
+  window.history.replaceState(
+    {
+      ...window.history.state,
+      errorReport: { siteId, serverId, period, bucket: bucket.value, family: family.value }
+    },
+    ''
+  )
+  void router.push({
+    path: '/nginxlens/request',
+    query: {
+      siteId,
+      serverId: serverId || undefined,
+      path,
+      start,
+      end,
+      statusClass: family.value[0]
+    }
+  })
+}
+</script>
+
+<style scoped>
+.ranking-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-block: 12px;
+}
+
+.ranking-controls .el-select {
+  width: min(240px, 100%);
+}
+</style>

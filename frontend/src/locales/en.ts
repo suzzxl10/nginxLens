@@ -145,6 +145,10 @@ export default {
       }
     },
     errors: {
+      rankHint:
+        'Ranked by the selected error class. Select a trend point to inspect that hour. Other paths are aggregated.',
+      allHours: 'All hours',
+      viewRequests: 'View requests',
       rate: 'Error rate',
       rateHint: '(4xx + 5xx) / filtered requests. Not calculated when there are no requests.',
       title: 'Error analysis',
@@ -163,6 +167,7 @@ export default {
       pathsPending: 'Path aggregates will appear without storing individual requests.'
     },
     request: {
+      exactCode: 'Exact status code',
       ipArea: 'IP location',
       clear: 'Delete site records',
       clearConfirm:
@@ -209,6 +214,8 @@ export default {
       invalidTimezone: 'Enter a valid IANA timezone such as UTC or Asia/Shanghai.',
       cleanup: 'Clean up expired data',
       cleanupHint: 'Uses retention already saved on the server, excluding unsaved changes.',
+      shortenConfirm:
+        '{label} will decrease from {before} to {after} days. Based on the current time, the next cleanup will permanently delete the affected data older than {cutoff} (UTC). Save changes?',
       cleanupConfirm:
         'Permanently remove expired aggregates and request records using saved retention settings? Source log files are unaffected.',
       cleanupResult: 'Removed {aggregate} aggregate rows and {details} request records.',
@@ -239,8 +246,8 @@ export default {
     },
     collection: {
       progress: 'Collection health',
-      progressHint:
-        'Distinguish unconnected sources, zero traffic, backlog, and gaps. Refreshes every 15 seconds; reports older than 30 seconds are stale.',
+      lastLoaded: 'Last successful refresh at {time}',
+      progressHint: 'Refreshes every 15 seconds. Reports older than 2 minutes are marked stale.',
       detailDeliveryHint:
         'Aggregates recover from persistent batches. Request details are delivered from memory on a best-effort basis and can be lost during outages or restarts. Dropped counts update with the next report.',
       sourceId: 'Source ID',

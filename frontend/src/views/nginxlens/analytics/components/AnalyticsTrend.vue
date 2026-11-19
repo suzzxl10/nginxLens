@@ -4,13 +4,14 @@
       <h2>{{ title }}</h2>
       <p>{{ description }}</p>
     </header>
-    <Echart v-if="points.length" :options="options" height="300px" />
+    <Echart v-if="points.length" :options="options" height="300px" @point-click="selectPoint" />
     <el-empty v-else :description="t('analytics.noData')" :image-size="80" />
   </article>
 </template>
 
 <script setup lang="ts">
 import type { EChartsOption } from 'echarts'
+import { useAppStore } from '@/store/modules/app'
 import { Echart } from '@/components/Echart'
 import type { AnalyticsSeriesPoint } from '@/api/nginxlens/analytics'
 import { formatCount } from '../formatCount'
@@ -27,6 +28,12 @@ const props = withDefaults(
   { errors: false, open: false }
 )
 const { t } = useI18n()
+const appStore = useAppStore()
+const emit = defineEmits<{ selectBucket: [start: number] }>()
+const selectPoint = (index: number) => {
+  const point = props.points[index]
+  if (props.errors && point) emit('selectBucket', point.bucketStartEpochMillis)
+}
 const options = computed<EChartsOption>(() => {
   const definitions = props.errors
     ? [
@@ -44,11 +51,15 @@ const options = computed<EChartsOption>(() => {
     hour: '2-digit',
     minute: '2-digit'
   })
+  const labelColor = appStore.getIsDark ? '#adbed6' : '#485971'
+  const gridColor = appStore.getIsDark ? '#2a4061' : '#e1e8ee'
   return {
     aria: { enabled: true },
-    color: props.errors ? ['#e6a23c', '#f56c6c'] : ['#2870f5', '#20b8aa'],
+    animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    color: props.errors ? ['#dba854', '#ef797d'] : ['#4e79ff', '#58bba9'],
+    textStyle: { color: labelColor },
     grid: { left: 55, right: 20, top: 45, bottom: 55 },
-    legend: { type: 'scroll' as const },
+    legend: { type: 'scroll' as const, textStyle: { color: labelColor } },
     tooltip: {
       trigger: 'axis',
       renderMode: 'richText',
@@ -66,13 +77,21 @@ const options = computed<EChartsOption>(() => {
     xAxis: {
       type: 'category',
       data: props.points.map((point) => formatter.format(point.bucketStartEpochMillis)),
-      boundaryGap: false
+      boundaryGap: false,
+      axisLabel: { color: labelColor },
+      axisLine: { lineStyle: { color: gridColor } }
     },
-    yAxis: { type: 'value', minInterval: 1 },
-    series: definitions.map(({ key, name }) => ({
+    yAxis: {
+      type: 'value',
+      minInterval: 1,
+      axisLabel: { color: labelColor },
+      splitLine: { lineStyle: { color: gridColor } }
+    },
+    series: definitions.map(({ key, name }, index) => ({
       name,
       type: 'line' as const,
-      showSymbol: false,
+      showSymbol: props.errors,
+      areaStyle: !props.errors && index === 0 ? { opacity: 0.12 } : undefined,
       // 坐标用于趋势形状；tooltip 从原始响应读取完整计数，不使用图表内部的浮点数。
       data: props.points.map((point) => String(point[key]))
     }))
@@ -91,11 +110,7 @@ const options = computed<EChartsOption>(() => {
 }
 
 .is-open {
-  padding: 28px 0;
-  border: 0;
-  border-bottom: 1px solid var(--workspace-line);
-  border-radius: 0;
-  box-shadow: none;
+  background: linear-gradient(160deg, var(--workspace-surface) 45%, var(--workspace-accent-bg));
 }
 
 h2 {

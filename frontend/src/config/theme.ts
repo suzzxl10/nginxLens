@@ -2,16 +2,16 @@ import type { ThemeTypes } from '@/types/theme'
 
 /** 工作台默认配色；浏览器内已保存的自定义主题优先。 */
 export const defaultTheme: ThemeTypes = {
-  elColorPrimary: '#147d83',
-  leftMenuBorderColor: '#213743',
-  leftMenuBgColor: '#152b37',
-  leftMenuBgLightColor: '#152b37',
-  leftMenuBgActiveColor: '#24464e',
-  leftMenuCollapseBgActiveColor: '#24464e',
-  leftMenuTextColor: '#bccbd2',
-  leftMenuTextActiveColor: '#a8ece1',
-  logoTitleTextColor: '#f1f7fa',
-  logoBorderColor: '#213743',
+  elColorPrimary: '#3965dc',
+  leftMenuBorderColor: '#233a58',
+  leftMenuBgColor: '#081225',
+  leftMenuBgLightColor: '#0c1a31',
+  leftMenuBgActiveColor: '#203d72',
+  leftMenuCollapseBgActiveColor: '#203d72',
+  leftMenuTextColor: '#bccde4',
+  leftMenuTextActiveColor: '#eaf1ff',
+  logoTitleTextColor: '#fff3d6',
+  logoBorderColor: '#233a58',
   topHeaderBgColor: '#ffffff',
   topHeaderTextColor: '#465268',
   topHeaderHoverColor: '#f2f3f5',
@@ -63,7 +63,7 @@ const contrast = (a: Rgb, b: Rgb) =>
 // 兼容旧缓存和部分主题配置，仅修正不可读的文字色，保留可读的自定义配色。
 export const resolveTheme = (saved: ThemeTypes = {}): ThemeTypes => {
   const theme = { ...defaultTheme, ...saved }
-  const primary = theme.elColorPrimary || '#147d83'
+  const primary = theme.elColorPrimary || defaultTheme.elColorPrimary!
   const base = parseThemeColor(theme.leftMenuBgColor, primary, [255, 255, 255])
   if (!base) return theme
   const active = parseThemeColor(theme.leftMenuBgActiveColor, primary, base) || base

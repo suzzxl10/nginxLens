@@ -75,6 +75,12 @@ public interface PathBucketMapper extends BaseMapperX<PathBucketDO> {
               AND bucket_start &lt; #{end} AND deleted = b'0'
             GROUP BY path_hash, path
             <choose>
+              <when test="sort == '4xx'">
+                HAVING SUM(status4xx_count) &gt; 0 ORDER BY SUM(status4xx_count) DESC, path ASC
+              </when>
+              <when test="sort == '5xx'">
+                HAVING SUM(status5xx_count) &gt; 0 ORDER BY SUM(status5xx_count) DESC, path ASC
+              </when>
               <when test="sort == 'errors'">
                 HAVING SUM(status4xx_count) + SUM(status5xx_count) &gt; 0
                 ORDER BY SUM(status4xx_count) + SUM(status5xx_count) DESC, path ASC

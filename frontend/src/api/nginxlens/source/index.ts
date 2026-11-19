@@ -35,6 +35,7 @@ export interface LogSourceSave {
   configVersion?: number
 }
 export const getSourcePage = (params: {
+  sourceId?: string
   pageNo: number
   pageSize: number
   siteId?: string

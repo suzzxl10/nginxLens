@@ -10,6 +10,9 @@
       </el-button>
     </header>
     <ContentWrap>
+      <el-tag v-if="appliedFilters.sourceId" closable @close="resetFilters">
+        {{ t('analytics.collection.sourceId') }} {{ appliedFilters.sourceId }}
+      </el-tag>
       <el-form :inline="true" class="source-filters" @submit.prevent="searchSources">
         <el-form-item :label="t('source.site')">
           <el-select
@@ -232,7 +235,12 @@ const sources = ref<SourceApi.LogSourceVO[]>([])
 const total = ref(0)
 const query = reactive({ pageNo: 1, pageSize: 10 })
 const filters = reactive<{ siteId?: string; serverId?: string; path?: string }>({})
-const appliedFilters = reactive<{ siteId?: string; serverId?: string; path?: string }>({})
+const appliedFilters = reactive<{
+  sourceId?: string
+  siteId?: string
+  serverId?: string
+  path?: string
+}>({})
 const filterSites = ref<SiteApi.SiteVO[]>([])
 const filterServers = ref<ServerApi.ServerVO[]>([])
 const filterSiteLoading = ref(false)
@@ -310,11 +318,13 @@ const loadSources = async () => {
 const searchSources = () => {
   routeSiteVersion++
   filterSiteLoading.value = false
-  if (route.query.siteId !== undefined) {
+  if (route.query.siteId !== undefined || route.query.sourceId !== undefined) {
     const nextQuery = { ...route.query }
+    delete nextQuery.sourceId
     delete nextQuery.siteId
     void router.replace({ query: nextQuery })
   }
+  appliedFilters.sourceId = undefined
   appliedFilters.siteId = filters.siteId || undefined
   appliedFilters.serverId = filters.serverId || undefined
   appliedFilters.path = filters.path?.trim() || undefined
@@ -454,20 +464,22 @@ const remove = async (row: SourceApi.LogSourceVO) => {
   if (sources.value.length === 1 && query.pageNo > 1) query.pageNo--
   await loadSources()
 }
-const routeSiteId = () => {
-  const id = route.query.siteId
+const routeId = (id: unknown) => {
   return typeof id === 'string' && /^[1-9]\d{0,18}$/.test(id) && BigInt(id) <= 9223372036854775807n
     ? id
     : undefined
 }
+const routeSiteId = () => routeId(route.query.siteId)
 watch(
-  () => [route.path, route.query.tab, route.query.siteId],
+  () => [route.path, route.query.tab, route.query.siteId, route.query.sourceId],
   async () => {
     const siteId = routeSiteId()
     const active =
       route.path === '/nginxlens/source' ||
       (route.path === '/nginxlens/collection' && route.query.tab === 'sources')
-    if (!active || !siteId) return
+    const sourceId = routeId(route.query.sourceId)
+    if (!active || (!siteId && !sourceId && !appliedFilters.sourceId)) return
+    appliedFilters.sourceId = sourceId
     const version = ++routeSiteVersion
     filterSiteVersion++
     filterSiteLoading.value = true
@@ -480,6 +492,10 @@ watch(
     appliedFilters.path = undefined
     query.pageNo = 1
     void loadSources()
+    if (!siteId) {
+      filterSiteLoading.value = false
+      return
+    }
     try {
       const site = await SiteApi.getSite(siteId)
       if (version === routeSiteVersion) filterSites.value = [site]
@@ -492,7 +508,7 @@ watch(
   { immediate: true }
 )
 onMounted(() => {
-  if (!routeSiteId()) loadSources()
+  if (!routeSiteId() && !routeId(route.query.sourceId)) loadSources()
   loadFormats()
 })
 onActivated(() => {

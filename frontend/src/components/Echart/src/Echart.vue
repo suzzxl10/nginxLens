@@ -14,6 +14,7 @@ import 'echarts/lib/component/markLine'
 import 'echarts/lib/component/markArea'
 
 defineOptions({ name: 'EChart' })
+const emit = defineEmits<{ pointClick: [index: number] }>()
 
 const { getPrefixCls, variables } = useDesign()
 
@@ -64,6 +65,7 @@ const styles = computed(() => {
 const initChart = () => {
   if (unref(elRef) && props.options) {
     echartRef = echarts.init(unref(elRef) as HTMLElement)
+    echartRef.on('click', 'series.line', (params) => emit('pointClick', params.dataIndex))
     echartRef?.setOption(unref(options), props.notMerge)
   }
 }
@@ -104,6 +106,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  echartRef?.dispose()
+  echartRef = null
   window.removeEventListener('resize', resizeHandler)
   unref(contentEl) &&
     (unref(contentEl) as Element).removeEventListener('transitionend', contentResizeHandler)

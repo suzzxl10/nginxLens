@@ -12,7 +12,7 @@ export const CACHE_KEY = {
   USER: 'user',
   VisitTenantId: 'visitTenantId',
   // 系统设置
-  IS_DARK: 'isDark',
+  IS_DARK: 'deepSeaDark',
   LANG: 'lang',
   THEME: 'theme',
   LAYOUT: 'layout',
