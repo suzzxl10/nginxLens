@@ -8,6 +8,7 @@ import java.util.List;
 
 @Data
 public class AgentDetailBatchReqVO {
+    public static final int MAX_RECORDS = 1000;
     @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{16,64}")
     private String batchId;
     @NotBlank @Pattern(regexp = "[1-9][0-9]{0,18}")
@@ -16,7 +17,7 @@ public class AgentDetailBatchReqVO {
     private Integer sourceConfigVersion;
     @NotNull @Min(1)
     private Long policyVersion;
-    @NotEmpty @Size(max = 200) @Valid
+    @NotEmpty @Size(max = MAX_RECORDS) @Valid
     private List<@NotNull AgentDetailRecordReqVO> records;
 
     @JsonAnySetter

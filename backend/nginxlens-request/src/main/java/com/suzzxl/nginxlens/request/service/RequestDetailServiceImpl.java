@@ -184,7 +184,8 @@ public class RequestDetailServiceImpl implements RequestDetailService {
                 || request.getSourceId() == null || !request.getSourceId().matches("[1-9][0-9]{0,18}")
                 || request.getSourceConfigVersion() == null || request.getSourceConfigVersion() < 1
                 || request.getPolicyVersion() == null || request.getPolicyVersion() < 1
-                || request.getRecords() == null || request.getRecords().isEmpty() || request.getRecords().size() > 200) {
+                || request.getRecords() == null || request.getRecords().isEmpty()
+                || request.getRecords().size() > AgentDetailBatchReqVO.MAX_RECORDS) {
             throw exception(INVALID);
         }
     }

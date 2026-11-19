@@ -391,8 +391,8 @@ func (r *runner) details(ctx context.Context, src source, rows []logRecord) {
 	}
 	for len(rows) > 0 {
 		n := len(rows)
-		if n > 200 {
-			n = 200
+		if n > 1000 {
+			n = 1000
 		}
 		part := rows[:n]
 		rows = rows[n:]
