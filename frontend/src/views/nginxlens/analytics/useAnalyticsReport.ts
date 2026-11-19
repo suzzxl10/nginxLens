@@ -44,6 +44,7 @@ export const useAnalyticsReport = (
   let serverVersion = 0
   let disposed = false
   let wasDeactivated = false
+  let initialTimezone: Promise<void> | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let nextServerRefresh = 0
 
@@ -53,6 +54,8 @@ export const useAnalyticsReport = (
     siteError.value = false
     try {
       const result = await SiteApi.getSitePage({ pageNo: 1, pageSize: 50, name: name.trim() })
+      // 默认站点会触发报表查询，先应用首屏统计时区和日报日期。
+      if (initialTimezone) await initialTimezone
       if (version !== siteVersion || disposed) return
       const selected = sites.value.find((item) => item.id === siteId.value)
       sites.value =
@@ -184,12 +187,14 @@ export const useAnalyticsReport = (
     }
   }
   onMounted(async () => {
-    await loadTimezone()
-    if (disposed) return
-    if (mode === 'daily') date.value = dateInTimezone(Date.now(), timezone.value)
+    initialTimezone = loadTimezone().then(() => {
+      if (!disposed && mode === 'daily') date.value = dateInTimezone(Date.now(), timezone.value)
+    })
     void loadSites()
     void loadServers()
-    startTimer()
+    await initialTimezone
+    initialTimezone = undefined
+    if (!disposed && !wasDeactivated) startTimer()
   })
   onActivated(() => {
     startTimer()

@@ -6,11 +6,14 @@ const dateFormatter = (timezone: string) =>
     day: '2-digit'
   })
 
-export const dateInTimezone = (timestamp: number, timezone: string): string => {
-  const parts = dateFormatter(timezone).formatToParts(timestamp)
+const calendarDate = (formatter: Intl.DateTimeFormat, timestamp: number): string => {
+  const parts = formatter.formatToParts(timestamp)
   const part = (type: string) => parts.find((item) => item.type === type)!.value
   return `${part('year')}-${part('month')}-${part('day')}`
 }
+
+export const dateInTimezone = (timestamp: number, timezone: string) =>
+  calendarDate(dateFormatter(timezone), timestamp)
 
 export const shiftDate = (date: string, days: number): string => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Invalid calendar date')
@@ -25,15 +28,16 @@ export const shiftDate = (date: string, days: number): string => {
 // 搜索该时区自然日的第一个时刻，覆盖夏令时的 23 / 25 小时日。
 export const dayStart = (date: string, timezone: string): number => {
   shiftDate(date, 0)
+  const formatter = dateFormatter(timezone)
   const utc = Date.parse(`${date}T00:00:00Z`)
   let low = utc - 36 * 60 * 60 * 1000
   let high = utc + 36 * 60 * 60 * 1000
   while (low < high) {
     const middle = Math.floor((low + high) / 2)
-    if (dateInTimezone(middle, timezone) < date) low = middle + 1
+    if (calendarDate(formatter, middle) < date) low = middle + 1
     else high = middle
   }
-  if (dateInTimezone(low, timezone) !== date) throw new Error('Calendar date does not exist')
+  if (calendarDate(formatter, low) !== date) throw new Error('Calendar date does not exist')
   return low
 }
 
