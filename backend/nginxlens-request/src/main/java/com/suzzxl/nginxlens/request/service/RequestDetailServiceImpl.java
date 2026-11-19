@@ -115,8 +115,8 @@ public class RequestDetailServiceImpl implements RequestDetailService {
             record.setServerId(serverId);
             record.setSourceId(sourceId);
             record.setSiteId(source.getSiteId());
-            details.insert(record);
         }
+        if (!retained.isEmpty()) details.insertDetails(retained);
         ipArea.warmAfterCommit(retained.stream().map(RequestDetailDO::getClientIp).distinct().toList());
         return new AgentDetailBatchRespVO(request.getBatchId(), false, retained.size());
     }
