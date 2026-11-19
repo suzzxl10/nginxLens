@@ -266,6 +266,7 @@ let serverVersion = 0
 let detailVersion = 0
 let disposed = false
 let wasDeactivated = false
+let initializing = true
 const formatTimestamp = (timestamp: number) => new Date(timestamp).toLocaleString()
 const openSettings = () => router.push('/nginxlens/settings')
 const loadServers = async (name = '') => {
@@ -403,12 +404,15 @@ const showDetail = async (record: RequestApi.RequestRecord) => {
 watch([siteId, serverId], () => {
   detailVersion++
   detailVisible.value = false
-  search()
+  if (!initializing) search()
 })
 watch(detailVisible, (visible) => {
   if (!visible) detailVersion++
 })
-onMounted(reload)
+onMounted(async () => {
+  await reload()
+  initializing = false
+})
 onActivated(() => {
   if (!wasDeactivated) return
   wasDeactivated = false
