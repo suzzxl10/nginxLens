@@ -140,6 +140,15 @@
         >
         <el-table-column prop="serverId" :label="t('analytics.request.server')" min-width="130" />
         <el-table-column prop="clientIp" label="IP" min-width="150" />
+        <el-table-column
+          :label="t('analytics.request.ipArea')"
+          min-width="160"
+          show-overflow-tooltip
+        >
+          <template #default="{ row }">{{
+            row.clientIpArea || t('analytics.visitors.labels._unknown')
+          }}</template>
+        </el-table-column>
         <el-table-column prop="method" :label="t('analytics.request.method')" width="100" />
         <el-table-column
           prop="path"
@@ -186,6 +195,9 @@
             detail.serverId
           }}</el-descriptions-item>
           <el-descriptions-item label="IP">{{ detail.clientIp }}</el-descriptions-item>
+          <el-descriptions-item :label="t('analytics.request.ipArea')">
+            {{ detail.clientIpArea || t('analytics.visitors.labels._unknown') }}
+          </el-descriptions-item>
           <el-descriptions-item :label="t('analytics.request.method')">{{
             detail.method
           }}</el-descriptions-item>

@@ -2,7 +2,7 @@
 
 ## 1. 选择运行目标
 
-独立 UX 只需浏览器；实际应用需要前端、Java 服务、ZXL 依赖和已初始化的 MySQL / Redis。Agent 与自动部署尚未实现，不能按原型的接入按钮安装采集器。
+独立 UX 只需浏览器。实际应用需要前端、Java 服务、ZXL 依赖和已初始化的 MySQL / Redis。需要采集真实日志时，按 [Agent 说明](../agent/README.md) 配置 Go Agent。
 
 ## 2. 环境准备
 
@@ -12,7 +12,7 @@
 | Java | JDK 21 | backend/pom.xml |
 | Maven | 需兼容当前 Spring Boot 项目 | 仓库没有 Maven Wrapper，安装版本须实际验证 |
 | ZXL | com.suzzxl 的 1.0.0 系列依赖可解析 | 由现有私有仓库或本机 Maven 配置提供，不擅自改成其他坐标 |
-| MySQL | 可连接且已初始化框架所需数据 | 仓库尚未提供初始化 SQL；版本和初始化方式在 M0 核验 |
+| MySQL | 可连接且已初始化框架和 nginxLens 业务数据 | 先应用与依赖版本一致的 ZXL SQL，再按业务 SQL 说明初始化 |
 | Redis | 可连接 | 地址和认证来自后端 local 配置及环境变量 |
 
 先检查 java、mvn、node、npm 是否来自预期安装。依赖无法解析或框架库表缺失时，先补齐环境，不通过关闭认证、数据库或权限模块来规避。
@@ -44,7 +44,7 @@ java -jar nginxlens-server/target/nginxlens-server-0.1.0-SNAPSHOT.jar --spring.p
 
 当前默认 local 端口为 18080。环境变量名称以配置中的占位符为准，当前包括 MySQL 密码及 Redis 的主机、端口、数据库、密码；需要更换数据库地址或用户名时同步检查数据源配置。不要把真实值写入文档或新的示例。
 
-目前只存在 application.yaml 和 application-local.yaml。test / prod 配置、数据库初始化和部署尚待开发，不能把 local 配置当作生产发布方案。
+中央服务提供 local、test 和 prod 配置。初始化与升级见 [SQL 说明](../backend/doc/sql/README.md)，容器部署使用 `deploy/compose.yaml`。
 
 ## 5. 启动 Vue 前端
 
@@ -82,7 +82,7 @@ npm run lint
 
 仅检查时使用 lint 的 :check 脚本；带 --fix / --write 的脚本会修改文件。稳定性测试主要验证框架逻辑，不替代真实登录、权限和业务联调。test / prod 构建仅在明确需要时执行。
 
-后端目前没有 nginxLens 业务测试用例，mvn package 成功也不代表采集和分析业务可用。后续测试范围见[开发计划](development-plan.md)与[UX 验收](development-plan.md#ux-acceptance)。
+后端业务用例位于各模块的 `src/test/`。采集与分析模块可以通过 `mvn -pl nginxlens-collection -am test` 验证。Agent 运行 `go test ./...` 可验证合成日志、两个独立 Agent 的协议行为和故障隔离。真实服务仍需执行下面的联调步骤。
 
 ## 7. 常见问题
 
@@ -93,7 +93,7 @@ npm run lint
 | 前端有页面但登录失败 | 后端 18080 是否为当前进程、API 地址和前缀、跨域、真实返回内容；HTTP 200 不等于认证成功 |
 | 80 端口无法使用 | 使用 --port 指定空闲端口，核对启动输出 |
 | 菜单或新页面不显示 | 登录权限信息、模块开关、页面注册表和缓存过滤；新增目录不自动获得菜单权限 |
-| 原型能操作但 Vue 不可用 | 原型使用虚构数据，Vue 的业务骨架尚未接入真实 API |
+| 原型能操作但 Vue 不可用 | 检查服务、业务表和角色权限，确认 Agent 是否已上报采集进度 |
 | 显示内容与当前 UX 不一致 | 核对浏览器地址为 doc/pulse-prototype/index.html 或 login.html，再手动刷新 |
 
 ## 8. 发布与双 Agent 验收

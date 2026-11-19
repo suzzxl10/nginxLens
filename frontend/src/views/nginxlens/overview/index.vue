@@ -71,7 +71,10 @@ const periodOptions = computed(() => [
   { label: t('analytics.period.month'), value: 'month' }
 ])
 const pathRows = computed(() =>
-  paths.value.map((item) => ({ label: item.path, value: number(item.requestCount) }))
+  paths.value.map((item) => ({
+    label: item.path === '[other]' ? t('analytics.otherPaths') : item.path,
+    value: number(item.requestCount)
+  }))
 )
 const metrics = computed(() => [
   {

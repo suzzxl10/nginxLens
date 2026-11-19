@@ -1,6 +1,6 @@
 # 流镜前后端分析与开发计划
 
-> 基线：2026-11-11，仓库提交 8f6f3f1；此次通过源码和配置审阅制定计划，未重新启动服务或运行构建。此前前端补提交时的 53 项稳定性测试、类型检查、local 构建与 lint 已通过，该结果不等于业务接口联调通过。
+> 下文阶段分析基于 2026-11-11 的提交 8f6f3f1。首版业务源码现已包括 Go Agent、中央服务接口、Vue 分析页面和部署脚本。当前能力见[项目总览](../README.md)，部署和双 Agent 验收步骤见[本地开发指南](local-development.md#8-发布与双-agent-验收)。
 
 设计依据：[主 UX 原型](pulse-prototype/index.html)、[登录 UX](pulse-prototype/login.html)、[交互验收](#ux-acceptance)、[产品设计](product-design.md)。
 

@@ -9,6 +9,7 @@ export default {
       'Merged HLL estimates, approximately 3.25% standard relative error. UV uses IP and client data, not verified people.',
     pathRankingHint:
       'Ranked by requests. Paths that exceed the per-minute limit are grouped under Other paths.',
+    otherPaths: 'Other paths',
     coverage: {
       states: {
         complete: 'Completed minutes in this range are covered',
@@ -162,6 +163,7 @@ export default {
       pathsPending: 'Path aggregates will appear without storing individual requests.'
     },
     request: {
+      ipArea: 'IP location',
       clear: 'Delete site records',
       clearConfirm:
         'Delete all saved request records for "{site}"? This cannot be undone. Aggregates and source log files are retained.',

@@ -9,6 +9,7 @@ export interface RequestRecord {
   path: string
   status: number
   clientIp: string
+  clientIpArea?: string | null
   requestTimeMillis?: number | null
 }
 

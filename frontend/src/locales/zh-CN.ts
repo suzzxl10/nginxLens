@@ -6,7 +6,8 @@ export default {
     distinctIncomplete: '当前范围缺少可合并的去重摘要，或超出计算预算。请尝试缩短时间范围。',
     distinctHint:
       '跨节点 HLL 估计，标准相对误差约 3.25%；UV 按 IP 与客户端信息估计，不等于真实人数。',
-    pathRankingHint: '按请求数排序；每分钟有界聚合，低频路径可归入 [other]。',
+    pathRankingHint: '按请求数排序。每分钟超出统计上限的路径归入「其他路径」。',
+    otherPaths: '其他路径',
     coverage: {
       states: {
         complete: '已确认所选范围内结束的分钟',
@@ -152,6 +153,7 @@ export default {
       pathsPending: '路径维度汇总接入后展示，当前不会保存逐条请求。'
     },
     request: {
+      ipArea: 'IP 归属地',
       clear: '删除该站点明细',
       clearConfirm:
         '确认删除站点「{site}」的全部已保存请求明细？此操作不可恢复，不删除汇总数据，也不修改服务器源日志。',

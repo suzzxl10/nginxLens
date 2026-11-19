@@ -194,9 +194,15 @@ const panelRows = computed(() => {
       }))
       .filter((item) => item.count > 0n)
       .sort((left, right) => (left.count > right.count ? -1 : left.count < right.count ? 1 : 0))
-      .map((item) => ({ label: item.path, value: number(item.count.toString()) }))
+      .map((item) => ({
+        label: item.path === '[other]' ? t('analytics.otherPaths') : item.path,
+        value: number(item.count.toString())
+      }))
   }
-  return paths.value.map((item) => ({ label: item.path, value: number(item.requestCount) }))
+  return paths.value.map((item) => ({
+    label: item.path === '[other]' ? t('analytics.otherPaths') : item.path,
+    value: number(item.requestCount)
+  }))
 })
 const trendTitle = computed(
   () =>
