@@ -26,7 +26,6 @@ export const useSiteOptions = () => {
       if (requestVersion === version && !disposed) loading.value = false
     }
   }
-  onMounted(() => load())
   onBeforeUnmount(() => {
     disposed = true
     version++

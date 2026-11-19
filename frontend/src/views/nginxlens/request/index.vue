@@ -265,6 +265,7 @@ let policyVersion = 0
 let serverVersion = 0
 let detailVersion = 0
 let disposed = false
+let wasDeactivated = false
 const formatTimestamp = (timestamp: number) => new Date(timestamp).toLocaleString()
 const openSettings = () => router.push('/nginxlens/settings')
 const loadServers = async (name = '') => {
@@ -409,9 +410,14 @@ watch(detailVisible, (visible) => {
 })
 onMounted(reload)
 onActivated(() => {
+  if (!wasDeactivated) return
+  wasDeactivated = false
   void loadPolicy().then(() => {
     if (policy.value?.detailsEnabled) void load()
   })
+})
+onDeactivated(() => {
+  wasDeactivated = true
 })
 onBeforeUnmount(() => {
   disposed = true
