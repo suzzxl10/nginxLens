@@ -22,6 +22,7 @@ type runner struct {
 	errors   map[string]string
 	network  retry
 	rejected map[string]sourceRetry
+	lastScan map[string]int64
 	geo      visitorGeo
 	fatal    bool
 	more     bool
@@ -65,7 +66,7 @@ func newRunner(cfg config, c *client) (*runner, error) {
 		return nil, err
 	}
 	return &runner{client: c, journal: j, state: state, interval: time.Duration(cfg.IntervalSeconds) * time.Second, geo: openVisitorGeo(cfg.DataDir),
-		files: map[string]*os.File{}, errors: map[string]string{}, rejected: map[string]sourceRetry{}}, nil
+		files: map[string]*os.File{}, errors: map[string]string{}, rejected: map[string]sourceRetry{}, lastScan: map[string]int64{}}, nil
 }
 func (r *runner) close() {
 	r.geo.close()
@@ -142,6 +143,7 @@ func (r *runner) sync(ctx context.Context) error {
 	for id, cp := range next.Checkpoints {
 		if !seen[id] && cp.Pending == nil {
 			delete(next.Checkpoints, id)
+			delete(r.lastScan, id)
 			if f := r.files[id]; f != nil {
 				f.Close()
 				delete(r.files, id)
@@ -349,7 +351,7 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 	} else {
 		next.Drained = 0
 	}
-	if next.GapCount != cp.GapCount || next.ParseFailures != cp.ParseFailures || scanStartedAt < next.CoverageEnd {
+	if next.GapCount != cp.GapCount || next.ParseFailures != cp.ParseFailures || scanStartedAt < next.CoverageEnd || scanStartedAt < r.lastScan[src.ID] {
 		next.resetCoverage()
 	}
 	if caughtUp {
@@ -358,7 +360,9 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 			next.CoverageStart = scanStartedAt
 		}
 		if len(rows) == 0 {
-			next.CoverageEnd = scanStartedAt
+			if next.CoverageEnd == 0 || scanStartedAt/60000 > next.CoverageEnd/60000 {
+				next.CoverageEnd = scanStartedAt
+			}
 		} else {
 			next.PendingCoverageEnd = scanStartedAt
 		}
@@ -377,6 +381,7 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 	if err := r.checkpoint(src.ID, next); err != nil {
 		return nil, err
 	}
+	r.lastScan[src.ID] = scanStartedAt
 	r.more = !eof
 	return rows, nil
 }
