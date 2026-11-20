@@ -7,7 +7,9 @@ import com.suzzxl.nginxlens.settings.service.SettingsService;
 import com.suzzxl.nginxlens.settings.service.SettingsServiceImpl;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 import java.util.List;
 
@@ -18,44 +20,61 @@ public class RetentionServiceImpl implements RetentionService {
     private final SettingsService settings;
     private final JdbcTemplate jdbc;
     private final AnalyticsRetentionService analytics;
-    public RetentionServiceImpl(SettingsService settings, JdbcTemplate jdbc, AnalyticsRetentionService analytics) {
+    private final TransactionTemplate pageTransaction;
+
+    public RetentionServiceImpl(SettingsService settings, JdbcTemplate jdbc, AnalyticsRetentionService analytics,
+            PlatformTransactionManager transactions) {
+        pageTransaction = new TransactionTemplate(transactions);
+        pageTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.settings = settings;
         this.jdbc = jdbc;
         this.analytics = analytics;
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public RetentionCleanupRespVO cleanupCurrent() { return cleanupTenant(SettingsServiceImpl.currentTenantId()); }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public RetentionCleanupRespVO cleanupTenant(Long tenantId) {
-        SettingsDO policy = settings.lockForTenant(tenantId);
         long now = System.currentTimeMillis();
+        RetentionCleanupRespVO result = new RetentionCleanupRespVO();
+        for (int page = 1; page <= MAX_PAGES; page++) {
+            boolean lastPage = page == MAX_PAGES;
+            pageTransaction.executeWithoutResult(status -> {
+                cleanupPage(tenantId, now, result);
+                if (lastPage || !result.getPartial()) recordRun(tenantId, now, result);
+            });
+            if (!result.getPartial()) break;
+        }
+        return result;
+    }
+
+    private void cleanupPage(Long tenantId, long now, RetentionCleanupRespVO result) {
+        SettingsDO policy = settings.lockForTenant(tenantId);
         long aggregateCutoff = now - Duration.ofDays(policy.getAggregateRetentionDays()).toMillis();
         long detailCutoff = now - Duration.ofDays(policy.getDetailRetentionDays()).toMillis();
-        RetentionCleanupRespVO result = new RetentionCleanupRespVO();
-        var aggregate = analytics.cleanupExpired(tenantId, aggregateCutoff);
+        var aggregate = analytics.cleanupExpiredPage(tenantId, aggregateCutoff);
         if (aggregate.deletedCount() > 0) {
             jdbc.update("UPDATE nl_settings SET aggregate_coverage_floor_millis = GREATEST(aggregate_coverage_floor_millis, ?) WHERE tenant_id = ?",
                     aggregateCutoff, tenantId);
         }
-        long details = deletePages("DELETE FROM nl_request_detail WHERE tenant_id = ? AND timestamp_epoch_millis < ? LIMIT " + PAGE_SIZE,
+        int details = jdbc.update("DELETE FROM nl_request_detail WHERE tenant_id = ? AND timestamp_epoch_millis < ? LIMIT " + PAGE_SIZE,
                 tenantId, detailCutoff);
-        result.setAggregateDeleted(aggregate.deletedCount());
-        result.setDetailsDeleted(details);
-        result.setPartial(aggregate.partial() || details == (long) PAGE_SIZE * MAX_PAGES);
+        result.setAggregateDeleted(result.getAggregateDeleted() + aggregate.deletedCount());
+        result.setDetailsDeleted(result.getDetailsDeleted() + details);
+        result.setPartial(aggregate.partial() || details == PAGE_SIZE);
+    }
+
+    private void recordRun(Long tenantId, long now, RetentionCleanupRespVO result) {
         result.setCompletedAtEpochMillis(System.currentTimeMillis());
         // 批次身份永久保留为轻量元数据，防止清理或显式删除后旧批次复活。
         jdbc.update("""
                 INSERT INTO nl_cleanup_run
                   (tenant_id, aggregate_deleted, details_deleted, partial, completed_at_epoch_millis)
                 VALUES (?, ?, ?, ?, ?)
-                """, tenantId, result.getAggregateDeleted(), details, result.getPartial(), result.getCompletedAtEpochMillis());
+                """, tenantId, result.getAggregateDeleted(), result.getDetailsDeleted(), result.getPartial(), result.getCompletedAtEpochMillis());
         jdbc.update("DELETE FROM nl_cleanup_run WHERE tenant_id = ? AND completed_at_epoch_millis < ?",
                 tenantId, now - Duration.ofDays(30).toMillis());
-        return result;
     }
 
     @Override
@@ -72,15 +91,5 @@ public class RetentionServiceImpl implements RetentionService {
             return result;
         }, SettingsServiceImpl.currentTenantId());
         return rows.isEmpty() ? null : rows.get(0);
-    }
-
-    private long deletePages(String sql, Object tenantId, Object cutoff) {
-        long deleted = 0;
-        for (int page = 0; page < MAX_PAGES; page++) {
-            int affected = jdbc.update(sql, tenantId, cutoff);
-            deleted += affected;
-            if (affected < PAGE_SIZE) break;
-        }
-        return deleted;
     }
 }

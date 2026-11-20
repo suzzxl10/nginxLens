@@ -474,6 +474,11 @@ CREATE TABLE IF NOT EXISTS nl_visitor_bucket (
   CONSTRAINT fk_nl_visitor_metric FOREIGN KEY (metric_bucket_id) REFERENCES nl_metric_bucket (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
+-- ===== 024-add-aggregate-expiry-indexes.sql =====
+-- 按租户和过期时间定位待清理的记录。
+CREATE INDEX idx_nl_metric_expiry ON nl_metric_bucket (tenant_id, bucket_start);
+CREATE INDEX idx_nl_path_expiry ON nl_path_bucket (tenant_id, bucket_start);
+
 -- ===== 014-flatten-business-menus.sql =====
 -- 在 002、004、007、009 和 012 完成后执行。执行前备份并核对重复菜单和角色授权。
 -- 原菜单 ID 和按钮子节点保持不变；仅移动本产品已知页面，路由地址保持不变。

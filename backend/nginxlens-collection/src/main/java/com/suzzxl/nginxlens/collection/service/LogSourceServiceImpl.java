@@ -42,6 +42,7 @@ public class LogSourceServiceImpl implements LogSourceService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createSource(LogSourceSaveReqVO request) {
+        logFormatService.validate(request.getFormat());
         validate(request, null);
         LogSourceDO source = toSource(request);
         source.setConfigVersion(1);
@@ -56,6 +57,7 @@ public class LogSourceServiceImpl implements LogSourceService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateSource(LogSourceSaveReqVO request) {
+        logFormatService.validate(request.getFormat());
         LogSourceDO existing = lockSource(request.getId());
         if (request.getConfigVersion() == null || request.getConfigVersion() < 1
                 || request.getConfigVersion() == Integer.MAX_VALUE
@@ -109,7 +111,6 @@ public class LogSourceServiceImpl implements LogSourceService {
     }
 
     private void validate(LogSourceSaveReqVO request, Long id) {
-        logFormatService.validate(request.getFormat());
         siteService.lockSite(request.getSiteId());
         serverService.lockServer(request.getServerId());
         LogSourceDO existing = mapper.selectByServerAndPath(request.getServerId(), request.getPath());

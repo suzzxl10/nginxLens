@@ -24,13 +24,17 @@ public final class DistinctSketch {
     public static byte[] merge(byte[] left, byte[] right) {
         if (left == null && right == null) return null;
         byte[] result = new byte[REGISTERS];
-        if (left != null && left.length != REGISTERS || right != null && right.length != REGISTERS) {
-            throw new IllegalArgumentException("去重摘要长度无效");
-        }
-        for (int i = 0; i < REGISTERS; i++) {
-            result[i] = (byte) Math.max(left == null ? 0 : left[i], right == null ? 0 : right[i]);
-        }
+        mergeInto(result, left);
+        mergeInto(result, right);
         return result;
+    }
+
+    static void mergeInto(byte[] result, byte[] registers) {
+        if (registers == null) return;
+        if (registers.length != REGISTERS) throw new IllegalArgumentException("去重摘要长度无效");
+        for (int i = 0; i < REGISTERS; i++) {
+            result[i] = (byte) Math.max(result[i], registers[i]);
+        }
     }
 
     public static long estimate(byte[] registers) {

@@ -78,7 +78,8 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
         response.setCoverage(ReportCoverageVO.evaluate(coverage.forReport(request.getSiteId(), request.getServerId()),
                 startMillis, endMillis, System.currentTimeMillis(), policy.getAggregateRetentionDays(),
                 policy.getAggregateCoverageFloorMillis(), row.getBucketCount()));
-        byte[] ip = null, visitor = null;
+        byte[] ip = new byte[DistinctSketch.REGISTERS];
+        byte[] visitor = new byte[DistinctSketch.REGISTERS];
         boolean complete = row.getBucketCount() != null && row.getBucketCount() <= 100000;
         long lastId = 0, sketchCount = 0;
         // keyset 分页避免一次将多节点一个月的全部寄存器载入堆；超出预算时仍返回精确计数。
@@ -89,8 +90,8 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
             for (MetricBucketDO sketch : sketches) {
                 complete &= Boolean.TRUE.equals(sketch.getDistinctComplete())
                         && sketch.getIpSketch() != null && sketch.getVisitorSketch() != null;
-                ip = DistinctSketch.merge(ip, sketch.getIpSketch());
-                visitor = DistinctSketch.merge(visitor, sketch.getVisitorSketch());
+                DistinctSketch.mergeInto(ip, sketch.getIpSketch());
+                DistinctSketch.mergeInto(visitor, sketch.getVisitorSketch());
             }
             if (sketches.size() < 1000 || sketchCount >= 100000) break;
             lastId = sketches.getLast().getId();

@@ -16,7 +16,7 @@ public interface SourceProgressMapper extends BaseMapperX<SourceProgressDO> {
         VALUES (#{sourceId}, #{serverId}, #{configVersion}, #{readOffset}, #{parseFailures}, #{gapCount},
            #{droppedDetails}, #{pendingBatches}, #{lastSuccessEpochMillis}, #{state}, #{reportedAtEpochMillis}, #{tenantId},
            #{coverageStartEpochMillis,jdbcType=BIGINT}, #{coverageEndEpochMillis,jdbcType=BIGINT})
-        ON DUPLICATE KEY UPDATE config_version=VALUES(config_version),read_offset=VALUES(read_offset),
+        ON DUPLICATE KEY UPDATE server_id=VALUES(server_id),config_version=VALUES(config_version),read_offset=VALUES(read_offset),
           parse_failures=VALUES(parse_failures),gap_count=VALUES(gap_count),dropped_details=VALUES(dropped_details),
           pending_batches=VALUES(pending_batches),last_success_epoch_millis=VALUES(last_success_epoch_millis),
           state=VALUES(state),reported_at_epoch_millis=VALUES(reported_at_epoch_millis),

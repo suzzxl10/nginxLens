@@ -32,9 +32,13 @@ public class SourceProgressService implements CollectionCoverage {
     public boolean report(Long serverId, String credential, AgentProgressReqVO report) {
         var agent = credentials.authenticate(serverId, credential);
         if (agent == null) return false;
+        if (report.getSources().isEmpty()) return true;
+        var ids = report.getSources().stream().map(AgentProgressReqVO.Entry::getSourceId).distinct().toList();
         var available = new HashMap<String, LogSourceDO>();
+        // 在进度提交前保持来源配置稳定，避免迁移前的上报覆盖新版本。
         for (var source : sources.selectList(new LambdaQueryWrapperX<LogSourceDO>()
-                .eq(LogSourceDO::getTenantId, agent.getTenantId()).eq(LogSourceDO::getServerId, serverId))) {
+                .eq(LogSourceDO::getTenantId, agent.getTenantId()).eq(LogSourceDO::getServerId, serverId)
+                .in(LogSourceDO::getId, ids).orderByAsc(LogSourceDO::getId).last("FOR SHARE"))) {
             available.put(source.getId().toString(), source);
         }
         long now = System.currentTimeMillis();
