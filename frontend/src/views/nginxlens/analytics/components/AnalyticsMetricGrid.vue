@@ -1,10 +1,15 @@
 <template>
   <div class="metric-grid">
-    <article v-for="item in items" :key="item.label" class="metric-card">
+    <article
+      v-for="item in items"
+      :key="item.label"
+      class="metric-card"
+      :title="compact ? item.hint : undefined"
+    >
       <Icon v-if="item.icon" :icon="item.icon" class="metric-icon" aria-hidden="true" />
       <span>{{ item.label }}</span
       ><strong :class="{ 'metric-text': item.text }">{{ item.value }}</strong
-      ><small>{{ item.hint }}</small>
+      ><small :class="{ 'sr-only': compact }">{{ item.hint }}</small>
       <svg v-if="item.spark" class="metric-spark" viewBox="0 0 100 32" aria-hidden="true">
         <polygon :points="'0,32 ' + item.spark + ' 100,32'" />
         <polyline :points="item.spark" />
@@ -15,6 +20,7 @@
 
 <script setup lang="ts">
 defineProps<{
+  compact?: boolean
   items: {
     label: string
     value: string

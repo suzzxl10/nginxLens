@@ -2,7 +2,7 @@
   <AnalyticsPageShell
     :eyebrow="kind.toUpperCase()"
     :title="t(`analytics.${kind}.title`)"
-    :description="t(`analytics.${kind}.description`)"
+    :description="kind === 'daily' ? undefined : t(`analytics.${kind}.description`)"
   >
     <template #filters>
       <AnalyticsReportFilters
@@ -42,7 +42,7 @@
       <el-button :loading="loading" @click="load">{{ t('analytics.refresh') }}</el-button>
     </template>
     <AnalyticsReportState compact v-bind="stateProps" @retry="load">
-      <AnalyticsMetricGrid :items="metrics" />
+      <AnalyticsMetricGrid :items="metrics" :compact="kind === 'daily'" />
       <p v-if="kind === 'errors' && peak" class="wb-banner"
         ><Icon icon="ep:warning-filled" />
         {{
@@ -68,13 +68,9 @@
             )
           "
           :description="
-            t(
-              kind === 'daily'
-                ? 'workbench.dayHint'
-                : kind === 'errors'
-                  ? 'analytics.errors.rankHint'
-                  : 'workbench.liveHint'
-            )
+            kind === 'daily'
+              ? undefined
+              : t(kind === 'errors' ? 'analytics.errors.rankHint' : 'workbench.liveHint')
           "
           :points="series"
           :timezone="timezone"

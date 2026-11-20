@@ -2,7 +2,7 @@
   <article class="trend-panel" :class="{ 'is-open': open }">
     <header>
       <h2>{{ title }}</h2>
-      <p>{{ description }}</p>
+      <p v-if="description">{{ description }}</p>
     </header>
     <Echart v-if="points.length" :options="options" height="300px" @point-click="selectPoint" />
     <el-empty v-else :description="t('analytics.noData')" :image-size="80" />
@@ -19,7 +19,7 @@ import { formatCount } from '../formatCount'
 const props = withDefaults(
   defineProps<{
     title: string
-    description: string
+    description?: string
     points: AnalyticsSeriesPoint[]
     timezone: string
     errors?: boolean
