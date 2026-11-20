@@ -670,11 +670,11 @@ $prefix-cls: #{$namespace}-menu;
       position: relative;
     }
 
-    // 设置子菜单的背景颜色
+    // 作为子菜单的默认底色，工作台可沿用一级菜单的透明背景。
     .#{$elNamespace}-menu {
       .#{$elNamespace}-sub-menu__title,
       .#{$elNamespace}-menu-item:not(.is-active) {
-        background-color: var(--left-menu-bg-light-color) !important;
+        background-color: var(--left-menu-bg-light-color);
       }
     }
   }
