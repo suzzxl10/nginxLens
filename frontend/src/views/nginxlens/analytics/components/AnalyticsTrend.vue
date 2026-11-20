@@ -126,7 +126,7 @@ const options = computed<EChartsOption>(() => {
   padding: 24px;
   background: var(--workspace-surface);
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--workspace-panel-radius);
   box-shadow: var(--workspace-shadow);
 }
 

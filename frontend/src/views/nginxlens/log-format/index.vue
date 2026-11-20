@@ -1,6 +1,6 @@
 <template>
   <section class="format-page">
-    <header class="format-heading">
+    <header class="workspace-page-heading">
       <div
         ><h1>{{ t('logFormat.title') }}</h1
         ><p>{{ t('logFormat.description') }}</p></div
@@ -164,30 +164,6 @@ const remove = async (item: api.LogFormat) => {
 onMounted(load)
 </script>
 <style scoped>
-.format-page {
-  max-width: 1600px;
-  margin: 0 auto;
-  color: var(--workspace-ink);
-}
-
-.format-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  margin: 12px 0 26px;
-}
-
-.format-heading h1 {
-  margin: 0;
-  font-size: 28px;
-}
-
-.format-heading p {
-  margin: 8px 0 0;
-  color: var(--workspace-muted);
-}
-
 .format-search {
   max-width: 280px;
   margin-bottom: 16px;
@@ -218,12 +194,5 @@ onMounted(load)
 
 small {
   color: var(--workspace-muted);
-}
-
-@media (width <= 600px) {
-  .format-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
 }
 </style>

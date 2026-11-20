@@ -1,6 +1,6 @@
 <template>
   <div class="profile-page">
-    <header class="profile-page__heading"><h1>个人中心</h1><p>管理个人资料与账户设置。</p></header>
+    <header class="workspace-page-heading"><h1>个人中心</h1><p>管理个人资料与账户设置。</p></header>
     <section class="profile-page__summary" :aria-label="t('profile.user.title')"
       ><ProfileUser ref="profileUserRef"
     /></section>
@@ -63,30 +63,12 @@ const handleBasicInfoSuccess = async () => {
 </script>
 <style scoped lang="scss">
 .profile-page {
-  max-width: 1280px;
-  margin: 0 auto;
-  &__heading {
-    margin-bottom: 24px;
-  }
-  h1 {
-    margin: 0;
-    font-size: 24px;
-    font-weight: 600;
-    letter-spacing: -0.6px;
-    color: var(--workspace-ink);
-  }
-  &__heading p {
-    margin: 8px 0 0;
-    font-size: 13px;
-    line-height: 1.7;
-    color: var(--workspace-muted);
-  }
   &__summary,
   &__content {
     min-width: 0;
     background: var(--workspace-surface);
     border: 1px solid var(--workspace-line);
-    border-radius: 12px;
+    border-radius: var(--workspace-panel-radius);
     box-shadow: var(--workspace-shadow);
   }
   &__summary {
@@ -129,7 +111,7 @@ const handleBasicInfoSuccess = async () => {
     align-self: stretch;
     background: var(--workspace-subtle);
     border-right: 1px solid var(--workspace-line);
-    border-radius: 12px 0 0 12px;
+    border-radius: var(--workspace-panel-radius) 0 0 var(--workspace-panel-radius);
     flex-shrink: 0;
     float: none;
   }

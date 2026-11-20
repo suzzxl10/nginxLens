@@ -1,5 +1,5 @@
 <template>
-  <img src="@/assets/brand-mark.svg" alt="" class="console-brand-mark" />
+  <img src="@/assets/favicon.svg" alt="" class="console-brand-mark" />
 </template>
 <style scoped>
 .console-brand-mark {

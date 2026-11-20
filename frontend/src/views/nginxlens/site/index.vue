@@ -1,6 +1,6 @@
 <template>
   <section class="site-page">
-    <header class="site-heading">
+    <header class="workspace-page-heading">
       <div
         ><h1>{{ t('workbench.sitesHeading') }}</h1
         ><p>{{ t('site.description') }}</p></div
@@ -227,34 +227,8 @@ const save = async () => {
 onMounted(loadSites)
 </script>
 <style scoped lang="scss">
-.site-page {
-  max-width: 1600px;
-  margin: 0 auto;
-  color: var(--workspace-ink);
-}
-.site-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  margin: 12px 0 26px;
-}
-.site-heading h1 {
-  margin: 0;
-  font-size: 28px;
-}
-.site-heading p {
-  margin: 8px 0 0;
-  color: var(--workspace-muted);
-}
 .site-error {
   padding: 24px 0;
   color: var(--el-color-danger);
-}
-@media (width <= 600px) {
-  .site-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
 }
 </style>

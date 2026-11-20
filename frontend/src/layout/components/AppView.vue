@@ -37,13 +37,15 @@ provide('reload', reload)
       }
     ]"
   >
-    <router-view v-if="routerAlive">
-      <template #default="{ Component, route }">
-        <keep-alive :include="getCaches">
-          <component :is="Component" :key="route.meta.viewKey || route.fullPath" />
-        </keep-alive>
-      </template>
-    </router-view>
+    <div class="mx-auto max-w-1440px">
+      <router-view v-if="routerAlive">
+        <template #default="{ Component, route }">
+          <keep-alive :include="getCaches">
+            <component :is="Component" :key="route.meta.viewKey || route.fullPath" />
+          </keep-alive>
+        </template>
+      </router-view>
+    </div>
   </section>
   <Footer v-if="footer" />
 </template>

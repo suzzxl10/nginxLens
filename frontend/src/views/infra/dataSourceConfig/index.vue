@@ -1,4 +1,5 @@
 <template>
+  <WorkspaceRouteHeading />
   <ContentWrap>
     <!-- 搜索工作栏 -->
     <el-form class="-mb-15px" :inline="true">

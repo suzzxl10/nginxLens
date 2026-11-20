@@ -1,6 +1,6 @@
 <template>
   <section class="analytics-page" :aria-labelledby="titleId">
-    <header class="analytics-page__heading">
+    <header class="workspace-page-heading">
       <div>
         <span class="analytics-page__eyebrow">{{ eyebrow }}</span>
         <h1 :id="titleId">{{ title }}</h1>
@@ -50,31 +50,15 @@ const privacyText = computed(() => props.privacy ?? t('analytics.privacy'))
 
 <style scoped lang="scss">
 .analytics-page {
-  max-width: 1440px;
   min-height: calc(100vh - 150px);
   padding: 0 0 32px;
   margin: 0 auto;
   color: var(--workspace-ink);
   background: transparent;
 }
-.analytics-page__heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  margin: 0 0 20px;
-}
 .analytics-page__eyebrow {
   display: none;
 }
-h1 {
-  margin: 0 0 2px;
-  font-size: clamp(24px, 2.2vw, 28px);
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -1px;
-}
-.analytics-page__heading p,
 .analytics-page__privacy {
   margin: 0;
   font-size: 13px;
@@ -108,10 +92,6 @@ h1 {
   margin-top: 20px;
 }
 @media (width <= 767px) {
-  .analytics-page__heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
   .analytics-page__actions {
     width: 100%;
   }

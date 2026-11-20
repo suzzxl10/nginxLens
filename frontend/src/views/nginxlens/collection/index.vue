@@ -1,8 +1,5 @@
 <template>
   <section class="collection-page">
-    <header v-if="tab !== 'sites'" class="workspace-page-heading"
-      ><h1>{{ t('workbench.sitesHeading') }}</h1></header
-    >
     <nav class="collection-tabs" :aria-label="t('analytics.collection.tabs')">
       <button
         v-for="item in tabs"
@@ -64,10 +61,6 @@ watch(
 </script>
 
 <style scoped lang="scss">
-.collection-page {
-  max-width: 1440px;
-  margin: 0 auto;
-}
 .collection-tabs {
   display: flex;
   gap: 26px;

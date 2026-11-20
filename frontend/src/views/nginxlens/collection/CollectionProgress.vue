@@ -1,6 +1,6 @@
 <template>
   <section class="progress-page">
-    <header>
+    <header class="workspace-page-heading">
       <div
         ><h1>{{ t('analytics.collection.progress') }}</h1
         ><p>{{ t('analytics.collection.progressHint') }}</p></div
@@ -228,24 +228,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  margin: 12px 0 26px;
-}
-
-h1 {
-  margin: 0;
-  font-size: 28px;
-}
-
-header p {
-  margin: 8px 0 0;
-  color: var(--workspace-muted);
-}
-
 .progress-error {
   padding: 24px 0;
 }
@@ -260,12 +242,5 @@ header p {
 
 .el-alert {
   margin-bottom: 16px;
-}
-
-@media (width <= 600px) {
-  header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
 }
 </style>

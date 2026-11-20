@@ -1,6 +1,6 @@
 <template>
   <section class="server-page">
-    <header class="server-heading">
+    <header class="workspace-page-heading">
       <div
         ><h1>{{ t('workbench.serverHeading') }}</h1
         ><p>{{ t('server.description') }}</p></div
@@ -240,34 +240,8 @@ const save = async () => {
 onMounted(loadServers)
 </script>
 <style scoped lang="scss">
-.server-page {
-  max-width: 1600px;
-  margin: 0 auto;
-  color: var(--workspace-ink);
-}
-.server-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  margin: 12px 0 26px;
-}
-.server-heading h1 {
-  margin: 0;
-  font-size: 28px;
-}
-.server-heading p {
-  margin: 8px 0 0;
-  color: var(--workspace-muted);
-}
 .server-error {
   padding: 24px 0;
   color: var(--el-color-danger);
-}
-@media (width <= 600px) {
-  .server-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
 }
 </style>

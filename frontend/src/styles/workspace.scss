@@ -2,6 +2,7 @@
 
 :root {
   --workspace-surface: #fff;
+  --workspace-panel-radius: 18px;
   --workspace-gold: #946922;
   --workspace-subtle: #f1f4fb;
   --app-content-bg-color: #f1f4fb;
@@ -89,13 +90,26 @@ a:focus-visible,
 }
 
 .workspace-page-heading {
-  padding: 4px 0 22px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 20px;
 
   h1 {
-    font-size: 24px;
-    font-weight: 600;
-    line-height: 1.4;
-    letter-spacing: -0.5px;
+    margin: 0;
+    font-size: clamp(24px, 2.2vw, 28px);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+    color: var(--workspace-ink);
+  }
+
+  p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--workspace-muted);
   }
 }
 
@@ -113,7 +127,7 @@ a:focus-visible,
     color: var(--workspace-ink);
     background: var(--workspace-surface);
     border-color: var(--workspace-line);
-    border-radius: 18px;
+    border-radius: var(--workspace-panel-radius);
     box-shadow: var(--workspace-shadow);
   }
 
@@ -254,6 +268,11 @@ a:focus-visible,
 }
 
 @media (width <= 767px) {
+  .workspace-page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
   :root {
     --app-content-padding: 14px;
     --top-tool-p-x: 8px;

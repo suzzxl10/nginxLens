@@ -1,6 +1,6 @@
 <template>
   <section class="source-page">
-    <header class="source-heading">
+    <header class="workspace-page-heading">
       <div
         ><h1>{{ t('source.title') }}</h1
         ><p>{{ t('source.description') }}</p></div
@@ -524,30 +524,6 @@ onBeforeUnmount(() => {
 })
 </script>
 <style scoped>
-.source-page {
-  max-width: 1600px;
-  margin: 0 auto;
-  color: var(--workspace-ink);
-}
-
-.source-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  margin: 12px 0 26px;
-}
-
-.source-heading h1 {
-  margin: 0;
-  font-size: 28px;
-}
-
-.source-heading p {
-  margin: 8px 0 0;
-  color: var(--workspace-muted);
-}
-
 .source-error {
   color: var(--el-color-danger);
 }
@@ -567,12 +543,5 @@ onBeforeUnmount(() => {
 
 small {
   color: var(--workspace-muted);
-}
-
-@media (width <= 600px) {
-  .source-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
 }
 </style>

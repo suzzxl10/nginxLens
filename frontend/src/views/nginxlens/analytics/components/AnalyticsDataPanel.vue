@@ -40,7 +40,7 @@ withDefaults(
   padding: 24px;
   background: var(--workspace-surface);
   border: 1px solid var(--workspace-line);
-  border-radius: 18px;
+  border-radius: var(--workspace-panel-radius);
   box-shadow: var(--workspace-shadow);
 }
 

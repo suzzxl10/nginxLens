@@ -1,6 +1,6 @@
 <template>
   <div class="workspace-list" :class="{ 'workspace-list--compact': compact }">
-    <header class="workspace-list__heading">
+    <header class="workspace-page-heading">
       <div class="workspace-list__title"
         ><h1>{{ title }}</h1
         ><p>{{ description }}</p></div
@@ -113,28 +113,6 @@ const filtersId = useId()
 </script>
 <style scoped lang="scss">
 .workspace-list {
-  &__heading {
-    display: flex;
-    padding: 2px 0 24px;
-    gap: 24px;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  &__heading h1 {
-    margin: 0;
-    font-size: 24px;
-    font-weight: 600;
-    letter-spacing: -0.6px;
-  }
-
-  &__title p {
-    margin: 8px 0 0;
-    font-size: 13px;
-    line-height: 1.7;
-    color: var(--workspace-muted);
-  }
-
   &__actions {
     display: flex;
     gap: 8px;
@@ -166,7 +144,7 @@ const filtersId = useId()
     padding: 20px 12px;
     background: var(--workspace-surface);
     border: 1px solid var(--workspace-line);
-    border-radius: 12px;
+    border-radius: var(--workspace-panel-radius);
     box-shadow: var(--workspace-shadow);
   }
 
@@ -192,7 +170,7 @@ const filtersId = useId()
     min-width: 0;
     background: var(--workspace-surface);
     border: 1px solid var(--workspace-line);
-    border-radius: 12px;
+    border-radius: var(--workspace-panel-radius);
     box-shadow: var(--workspace-shadow);
   }
 
@@ -375,12 +353,6 @@ const filtersId = useId()
 
 @media (width <= 767px) {
   .workspace-list {
-    &__heading {
-      align-items: flex-start;
-      flex-direction: column;
-      gap: 18px;
-    }
-
     &__layout.has-aside {
       grid-template-areas: 'dept' 'records';
       grid-template-columns: minmax(0, 1fr);
