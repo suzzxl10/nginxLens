@@ -11,7 +11,6 @@ import com.suzzxl.nginxlens.analytics.dal.mysql.PathBucketMapper;
 import com.suzzxl.nginxlens.analytics.dal.mysql.VisitorBucketMapper;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.VisitorStatsRespVO;
 import com.suzzxl.framework.tenant.core.aop.TenantIgnore;
-import com.suzzxl.nginxlens.settings.service.SettingsServiceImpl;
 import com.suzzxl.nginxlens.analytics.dal.dataobject.MetricBucketDO;
 import com.suzzxl.nginxlens.analytics.dal.dataobject.MinuteSeriesRow;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.SeriesReqVO;
@@ -79,22 +78,29 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
         response.setCoverage(ReportCoverageVO.evaluate(coverage.forReport(request.getSiteId(), request.getServerId()),
                 startMillis, endMillis, System.currentTimeMillis(), policy.getAggregateRetentionDays(),
                 policy.getAggregateCoverageFloorMillis(), row.getBucketCount()));
+        if (!request.isIncludeDistinct()) {
+            response.setDistinctComplete(false);
+            return response;
+        }
         byte[] ip = new byte[DistinctSketch.REGISTERS];
         byte[] visitor = new byte[DistinctSketch.REGISTERS];
         boolean complete = row.getBucketCount() != null && row.getBucketCount() <= 100000;
         long lastId = 0, sketchCount = 0;
         // keyset 分页避免一次将多节点一个月的全部寄存器载入堆；超出预算时仍返回精确计数。
-        while (complete) {
+        while (complete && sketchCount < row.getBucketCount()) {
             List<MetricBucketDO> sketches = mapper.selectSketches(request.getSiteId(), request.getServerId(),
                     request.getRuleVersion(), start, end, lastId);
             sketchCount += sketches.size();
             for (MetricBucketDO sketch : sketches) {
-                complete &= Boolean.TRUE.equals(sketch.getDistinctComplete())
-                        && sketch.getIpSketch() != null && sketch.getVisitorSketch() != null;
+                if (!Boolean.TRUE.equals(sketch.getDistinctComplete())
+                        || sketch.getIpSketch() == null || sketch.getVisitorSketch() == null) {
+                    complete = false;
+                    break;
+                }
                 DistinctSketch.mergeInto(ip, sketch.getIpSketch());
                 DistinctSketch.mergeInto(visitor, sketch.getVisitorSketch());
             }
-            if (sketches.size() < 1000 || sketchCount >= 100000) break;
+            if (sketches.size() < 1000) break;
             lastId = sketches.getLast().getId();
         }
         complete &= row.getBucketCount() != null && row.getBucketCount() == sketchCount;

@@ -130,7 +130,10 @@ export const useAnalyticsReport = (
       const report =
         mode === 'visitors'
           ? await AnalyticsApi.getVisitorStats(params)
-          : await AnalyticsApi.getOverview(params)
+          : await AnalyticsApi.getOverview({
+              ...params,
+              includeDistinct: mode === 'overview' || mode === 'daily'
+            })
       if (version !== requestVersion || disposed) return
       if (report.timezone && report.timezone !== timezone.value) {
         timezone.value = report.timezone
@@ -149,7 +152,9 @@ export const useAnalyticsReport = (
           granularity: mode === 'realtime' ? 'minute' : 'hour',
           timezone: timezone.value
         }),
-        mode === 'errors' ? [] : AnalyticsApi.getPaths({ ...params, sort: 'requests' }),
+        mode === 'overview' || mode === 'realtime'
+          ? AnalyticsApi.getPaths({ ...params, sort: 'requests' })
+          : [],
         mode === 'overview'
           ? AnalyticsApi.getVisitorStats(params).catch(() => undefined)
           : undefined,

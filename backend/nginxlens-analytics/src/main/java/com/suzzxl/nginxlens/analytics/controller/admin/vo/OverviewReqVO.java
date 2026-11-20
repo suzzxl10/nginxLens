@@ -8,6 +8,7 @@ import lombok.Data;
 
 @Data
 public class OverviewReqVO {
+    private boolean includeDistinct = true;
     @NotNull
     @Positive
     private Long siteId;

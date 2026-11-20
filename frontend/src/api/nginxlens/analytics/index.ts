@@ -38,7 +38,7 @@ export interface AnalyticsOverviewParams {
   endEpochMillis: number
 }
 
-export const getOverview = (params: AnalyticsOverviewParams) =>
+export const getOverview = (params: AnalyticsOverviewParams & { includeDistinct?: boolean }) =>
   request.get<AnalyticsOverviewVO>({ url: '/nginxlens/analytics/overview', params })
 
 export interface AnalyticsSeriesPoint {
