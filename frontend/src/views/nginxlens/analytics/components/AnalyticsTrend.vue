@@ -23,6 +23,8 @@ const props = withDefaults(
     points: AnalyticsSeriesPoint[]
     timezone: string
     errors?: boolean
+    daily?: boolean
+    realtime?: boolean
     open?: boolean
   }>(),
   { errors: false, open: false }
@@ -40,10 +42,14 @@ const options = computed<EChartsOption>(() => {
         { key: 'status4xxCount' as const, name: '4xx' },
         { key: 'status5xxCount' as const, name: '5xx' }
       ]
-    : [
-        { key: 'requestCount' as const, name: t('analytics.metrics.requests') },
-        { key: 'pageViewCount' as const, name: t('analytics.metrics.pv') }
-      ]
+    : props.daily
+      ? [{ key: 'pageViewCount' as const, name: t('analytics.metrics.pv') }]
+      : props.realtime
+        ? [{ key: 'requestCount' as const, name: t('analytics.metrics.requests') }]
+        : [
+            { key: 'requestCount' as const, name: t('analytics.metrics.requests') },
+            { key: 'pageViewCount' as const, name: t('analytics.metrics.pv') }
+          ]
   const formatter = new Intl.DateTimeFormat(undefined, {
     timeZone: props.timezone,
     month: '2-digit',
@@ -52,11 +58,18 @@ const options = computed<EChartsOption>(() => {
     minute: '2-digit'
   })
   const labelColor = appStore.getIsDark ? '#adbed6' : '#485971'
+  const peak = props.daily
+    ? props.points.reduce(
+        (max, point, index) =>
+          BigInt(point.pageViewCount) > BigInt(props.points[max]?.pageViewCount ?? 0) ? index : max,
+        0
+      )
+    : -1
   const gridColor = appStore.getIsDark ? '#2a4061' : '#e2e6f2'
   return {
     aria: { enabled: true },
     animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    color: props.errors ? ['#dba854', '#ef797d'] : ['#2a5cf0', '#0a8f84'],
+    color: props.errors ? ['#d07a00', '#c81f3c'] : ['#2a5cf0', '#0a8f84'],
     textStyle: { color: labelColor },
     grid: { left: 55, right: 20, top: 45, bottom: 55 },
     legend: { type: 'scroll' as const, textStyle: { color: labelColor } },
@@ -77,7 +90,7 @@ const options = computed<EChartsOption>(() => {
     xAxis: {
       type: 'category',
       data: props.points.map((point) => formatter.format(point.bucketStartEpochMillis)),
-      boundaryGap: false,
+      boundaryGap: true,
       axisLabel: { color: labelColor },
       axisLine: { lineStyle: { color: gridColor } }
     },
@@ -89,13 +102,19 @@ const options = computed<EChartsOption>(() => {
     },
     series: definitions.map(({ key, name }, index) => ({
       name,
-      type: 'line' as const,
+      type: props.errors || props.daily || props.realtime ? ('bar' as const) : ('line' as const),
+      stack: props.errors ? 'errors' : undefined,
+      itemStyle: { borderRadius: [3, 3, 0, 0] },
       showSymbol: props.errors,
       smooth: !props.errors,
       lineStyle: { width: 3 },
       areaStyle: !props.errors && index === 0 ? { opacity: 0.12 } : undefined,
       // 坐标用于趋势形状；tooltip 从原始响应读取完整计数，不使用图表内部的浮点数。
-      data: props.points.map((point) => String(point[key]))
+      data: props.points.map((point, position) =>
+        position === peak
+          ? { value: String(point[key]), itemStyle: { color: '#d6247a' } }
+          : String(point[key])
+      )
     }))
   }
 })
@@ -106,13 +125,13 @@ const options = computed<EChartsOption>(() => {
   min-width: 0;
   padding: 24px;
   background: var(--workspace-surface);
-  border: 1px solid var(--workspace-line);
+  border: 0;
   border-radius: 18px;
   box-shadow: var(--workspace-shadow);
 }
 
 .is-open {
-  border-top: 3px solid var(--workspace-accent);
+  min-height: 372px;
 }
 
 h2 {

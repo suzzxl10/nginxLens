@@ -472,7 +472,7 @@ export default defineComponent({
           }
           uniqueOpened={unref(menuMode) === 'horizontal' ? false : unref(uniqueOpened)}
           backgroundColor={unref(menuBgColor)}
-          ellipsis={unref(menuMode) === 'horizontal' ? true : undefined}
+          ellipsis={unref(menuMode) === 'horizontal' ? !props.workspaceFirst : undefined}
           textColor={unref(menuTextColor)}
           activeTextColor={unref(menuActiveTextColor)}
           popperClass={
@@ -485,7 +485,29 @@ export default defineComponent({
           {{
             default: () => {
               const { renderMenuItem } = useRenderMenuItem()
-              return renderMenuItem(unref(routers))
+              if (!props.workspaceFirst || unref(menuMode) === 'horizontal' || unref(collapse))
+                return renderMenuItem(unref(routers))
+              const groups: AppRouteRecordRaw[][] = [[], [], []]
+              for (const route of unref(routers).filter((item) => !item.meta?.hidden)) {
+                const group =
+                  route.name === 'Home' ||
+                  /\/(daily|realtime|visitors|errors|request)$/.test(route.path)
+                    ? 0
+                    : route.path.startsWith('/nginxlens/')
+                      ? 1
+                      : 2
+                groups[group]!.push(route)
+              }
+              return groups.flatMap((group, i) =>
+                group.length
+                  ? [
+                      <li role="presentation" class="menu-group">
+                        {t(['workbench.read', 'workbench.manage', 'workbench.other'][i]!)}
+                      </li>,
+                      ...renderMenuItem(group)
+                    ]
+                  : []
+              )
             }
           }}
         </ElMenu>

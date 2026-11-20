@@ -25,6 +25,7 @@ export const useAnalyticsReport = (
   const series = ref<AnalyticsApi.AnalyticsSeriesPoint[]>([])
   const paths = ref<AnalyticsApi.AnalyticsPath[]>([])
   const visitorRows = ref<AnalyticsApi.VisitorStatsRow[]>()
+  const serverMetrics = ref<AnalyticsApi.ServerMetric[]>()
   const loading = ref(false)
   const error = ref(false)
   const paused = ref(false)
@@ -99,6 +100,7 @@ export const useAnalyticsReport = (
       data.value = undefined
       series.value = []
       paths.value = []
+      serverMetrics.value = undefined
       visitorRows.value = undefined
       range.value = undefined
     }
@@ -139,17 +141,22 @@ export const useAnalyticsReport = (
         range.value = selectedRange
         return
       }
-      const [points, ranking, visitors] = await Promise.all([
+      const [points, ranking, visitors, nodes] = await Promise.all([
         AnalyticsApi.getSeries({
           ...params,
+          startEpochMillis:
+            mode === 'realtime' ? params.endEpochMillis - 30 * 60000 : params.startEpochMillis,
           granularity: mode === 'realtime' ? 'minute' : 'hour',
           timezone: timezone.value
         }),
-        mode === 'realtime' || mode === 'errors'
-          ? []
-          : AnalyticsApi.getPaths({ ...params, sort: 'requests' }),
+        mode === 'errors' ? [] : AnalyticsApi.getPaths({ ...params, sort: 'requests' }),
         mode === 'overview'
           ? AnalyticsApi.getVisitorStats(params).catch(() => undefined)
+          : undefined,
+        mode === 'errors' || mode === 'realtime'
+          ? AnalyticsApi.getServerMetrics({ ...params, errors: mode === 'errors' }).catch(
+              () => undefined
+            )
           : undefined
       ])
       if (version !== requestVersion || disposed) return
@@ -157,6 +164,7 @@ export const useAnalyticsReport = (
       series.value = points
       visitorRows.value = visitors?.rows
       paths.value = ranking
+      serverMetrics.value = nodes
       range.value = selectedRange
     } catch {
       if (version === requestVersion && !disposed) error.value = true
@@ -266,6 +274,7 @@ export const useAnalyticsReport = (
     series,
     paths,
     visitorRows,
+    serverMetrics,
     loading,
     error,
     paused,

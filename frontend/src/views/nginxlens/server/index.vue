@@ -2,14 +2,19 @@
   <section class="server-page">
     <header class="server-heading">
       <div
-        ><h1>{{ t('server.title') }}</h1
+        ><h1>{{ t('workbench.serverHeading') }}</h1
         ><p>{{ t('server.description') }}</p></div
       >
       <el-button type="primary" v-hasPermi="['nginxlens:server:create']" @click="openCreate">
         <Icon icon="ep:plus" class="mr-5px" />{{ t('server.add') }}
       </el-button>
     </header>
-    <ContentWrap>
+    <WorkbenchCollectionMetrics
+      kind="servers"
+      :total="loading || loadError ? undefined : total"
+      :servers="servers"
+    />
+    <section class="resource-list">
       <el-form :inline="true" @submit.prevent="search">
         <el-form-item :label="t('server.name')">
           <el-input
@@ -30,39 +35,30 @@
         {{ t('server.loadError') }}
         <el-button link type="primary" @click="loadServers">{{ t('server.retry') }}</el-button>
       </div>
-      <el-table v-else v-loading="loading" :data="servers" row-key="id">
-        <el-table-column prop="name" :label="t('server.name')" min-width="180" />
-        <el-table-column prop="description" :label="t('server.remark')" min-width="180" />
-        <el-table-column :label="t('agent.status')" min-width="150">
-          <template #default="{ row }">
-            <el-tag v-if="row.agentStatus" :type="statusTag(row.agentStatus.status)">{{
-              t('agent.states.' + row.agentStatus.status)
-            }}</el-tag>
-            <span v-else>—</span>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('agent.lastHeartbeat')" min-width="180">
-          <template #default="{ row }">{{
-            row.agentStatus?.lastHeartbeat ? formatDate(row.agentStatus.lastHeartbeat) : '—'
-          }}</template>
-        </el-table-column>
-        <el-table-column
-          prop="createTime"
-          :label="t('common.createTime')"
-          :formatter="dateFormatter"
-          min-width="180"
-        />
-        <el-table-column :label="t('server.actions')" width="240">
-          <template #default="{ row }">
+      <div v-else v-loading="loading" class="wb-resources">
+        <article v-for="row in servers" :key="row.id" class="wb-panel wb-resource">
+          <div class="wb-resource-icon"><Icon icon="ep:monitor" /></div><h2>{{ row.name }}</h2
+          ><p>{{ row.description || '—' }}</p
+          ><el-tag v-if="row.agentStatus" :type="statusTag(row.agentStatus.status)">{{
+            t('agent.states.' + row.agentStatus.status)
+          }}</el-tag
+          ><p
+            >{{ t('agent.lastHeartbeat') }} ·
+            {{
+              row.agentStatus?.lastHeartbeat ? formatDate(row.agentStatus.lastHeartbeat) : '—'
+            }}</p
+          >
+          <p>{{ t('common.createTime') }} · {{ formatDate(row.createTime) }}</p
+          ><footer>
             <el-button
               link
               type="primary"
               v-hasPermi="['nginxlens:server:update']"
-              @click="openEdit(row as ServerApi.ServerVO)"
+              @click="openEdit(row)"
             >
               {{ t('server.edit') }}
             </el-button>
-            <el-button link type="primary" @click="openAgent(row as ServerApi.ServerVO)">
+            <el-button link type="primary" @click="openAgent(row)">
               {{ t('agent.title') }}
             </el-button>
             <el-button
@@ -70,19 +66,34 @@
               type="danger"
               v-hasPermi="['nginxlens:server:delete']"
               :disabled="deletingId === row.id"
-              @click="remove(row as ServerApi.ServerVO)"
+              @click="remove(row)"
               >{{ t('action.delete') }}</el-button
             >
-          </template>
-        </el-table-column>
-      </el-table>
+          </footer>
+        </article>
+        <el-empty v-if="!loading && !servers.length" :description="t('analytics.noData')" />
+      </div>
       <Pagination
         v-model:page="query.pageNo"
         v-model:limit="query.pageSize"
         :total="total"
         @pagination="loadServers"
       />
-    </ContentWrap>
+    </section>
+    <section class="wb-panel wb-onboard"
+      ><header
+        ><h2>{{ t('workbench.onboard') }}</h2></header
+      >
+      <ol
+        ><li v-for="(step, i) in ['credential', 'deploy', 'heartbeat', 'associate']" :key="step"
+          ><b>{{ i + 1 }}</b
+          ><div
+            ><strong>{{ t('workbench.' + step) }}</strong
+            ><p>{{ t('workbench.' + step + 'Hint') }}</p></div
+          ></li
+        ></ol
+      ></section
+    >
     <Dialog
       v-model="dialogVisible"
       :title="t(editId ? 'server.editTitle' : 'server.add')"
@@ -126,8 +137,9 @@
   </section>
 </template>
 <script setup lang="ts">
+import WorkbenchCollectionMetrics from '../analytics/components/WorkbenchCollectionMetrics.vue'
 import type { FormInstance } from 'element-plus'
-import { dateFormatter, formatDate } from '@/utils/formatTime'
+import { formatDate } from '@/utils/formatTime'
 import * as ServerApi from '@/api/nginxlens/server'
 import type { AgentStatus } from '@/api/nginxlens/agent'
 import AgentPanel from './AgentPanel.vue'

@@ -17,5 +17,6 @@ public class SourceProgressRespVO {
     private Long lastSuccessEpochMillis;
     private String state;
     private Long reportedAtEpochMillis;
+    private Long coverageStartEpochMillis;
     private Long coverageEndEpochMillis;
 }

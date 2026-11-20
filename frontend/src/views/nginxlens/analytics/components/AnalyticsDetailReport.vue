@@ -9,20 +9,28 @@
         v-bind="filterProps"
         v-model:site-id="siteId"
         v-model:server-id="serverId"
-      >
-        <el-date-picker
-          v-if="kind === 'daily'"
-          v-model="date"
-          type="date"
-          value-format="YYYY-MM-DD"
-          :placeholder="t('analytics.daily.selectDate')"
-          :clearable="false"
-          :disabled-date="futureDate"
-        />
-        <el-segmented v-else-if="kind === 'errors'" v-model="period" :options="periodOptions" />
-      </AnalyticsReportFilters>
+      />
     </template>
     <template #actions>
+      <el-button v-if="kind === 'daily'" :disabled="!date" @click="date = shiftDate(date, -1)"
+        >‹ {{ t('workbench.prevDay') }}</el-button
+      >
+      <el-date-picker
+        v-if="kind === 'daily'"
+        v-model="date"
+        type="date"
+        value-format="YYYY-MM-DD"
+        :placeholder="t('analytics.daily.selectDate')"
+        :clearable="false"
+        :disabled-date="futureDate"
+      />
+      <el-segmented v-else-if="kind === 'errors'" v-model="period" :options="periodOptions" />
+      <el-button
+        v-if="kind === 'daily'"
+        :disabled="!date || date >= dateInTimezone(Date.now(), timezone)"
+        @click="date = shiftDate(date, 1)"
+        >{{ t('workbench.nextDay') }} ›</el-button
+      >
       <template v-if="kind === 'realtime'">
         <el-tag effect="plain">{{
           t(paused ? 'analytics.realtime.paused' : 'analytics.realtime.refreshing')
@@ -33,18 +41,106 @@
       </template>
       <el-button :loading="loading" @click="load">{{ t('analytics.refresh') }}</el-button>
     </template>
-    <AnalyticsReportState v-bind="stateProps" @retry="load">
+    <AnalyticsReportState compact v-bind="stateProps" @retry="load">
       <AnalyticsMetricGrid :items="metrics" />
-      <div class="panel-grid" :class="{ 'is-realtime': kind === 'realtime' }">
+      <p v-if="kind === 'errors' && peak" class="wb-banner"
+        ><Icon icon="ep:warning-filled" />
+        {{
+          t('workbench.peakErrors', {
+            time: clock(peak.bucketStartEpochMillis),
+            count: number(peak.status5xxCount)
+          })
+        }}</p
+      >
+      <div class="wb-grid">
         <AnalyticsTrend
+          class="wb-wide"
+          :daily="kind === 'daily'"
+          :realtime="kind === 'realtime'"
           :errors="kind === 'errors'"
-          :title="t(trendTitle)"
-          :description="t(trendHint)"
+          :title="
+            t(
+              kind === 'daily'
+                ? 'workbench.dayTrend'
+                : kind === 'errors'
+                  ? 'workbench.errorTrend'
+                  : 'workbench.minuteTrend'
+            )
+          "
+          :description="
+            t(
+              kind === 'daily'
+                ? 'workbench.dayHint'
+                : kind === 'errors'
+                  ? 'analytics.errors.rankHint'
+                  : 'workbench.liveHint'
+            )
+          "
           :points="series"
           :timezone="timezone"
           @select-bucket="bucket = $event"
         />
+        <section class="wb-panel" v-if="kind === 'errors'"
+          ><header
+            ><div
+              ><h2>{{ t('workbench.errorNodes') }}</h2
+              ><p>{{ t('workbench.by5xx') }}</p></div
+            ></header
+          >
+          <WorkbenchRanking
+            v-if="nodeRows.length"
+            :rows="nodeRows"
+            :total="data?.status5xxCount || 0"
+          />
+          <el-empty
+            v-else
+            :description="t(serverMetrics ? 'analytics.noData' : 'analytics.loadError')"
+            :image-size="64"
+          />
+        </section>
+        <section v-else class="wb-panel"
+          ><header
+            ><h2>{{
+              t(kind === 'daily' ? 'workbench.dayParts' : 'analytics.overview.status')
+            }}</h2></header
+          >
+          <WorkbenchDonut
+            :rows="slices"
+            :unit="t(kind === 'daily' ? 'analytics.metrics.pv' : 'workbench.requests')"
+          />
+        </section>
+        <WorkbenchCoverage
+          v-if="kind === 'daily' && range"
+          class="wb-full"
+          :site-id="siteId"
+          :server-id="serverId"
+          :range="range"
+          :timezone="timezone"
+          :servers="servers"
+          :coverage="data?.coverage"
+        />
+        <section v-if="kind === 'realtime'" class="wb-panel wb-half"
+          ><header
+            ><h2>{{ t('workbench.activePaths') }}</h2></header
+          >
+          <WorkbenchRanking :rows="pathRanks" :total="data?.requestCount || 0" ordered /><el-empty
+            v-if="!pathRanks.length"
+            :description="t('analytics.noData')"
+            :image-size="64"
+          />
+        </section>
+        <section v-if="kind === 'realtime'" class="wb-panel wb-half"
+          ><header
+            ><h2>{{ t('workbench.serverRequests') }}</h2></header
+          >
+          <WorkbenchRanking :rows="nodeRows" :total="data?.requestCount || 0" /><el-empty
+            v-if="!nodeRows.length"
+            :description="t(serverMetrics ? 'analytics.noData' : 'analytics.loadError')"
+            :image-size="64"
+          />
+        </section>
         <ErrorPathRanking
+          class="wb-full"
           v-if="kind === 'errors'"
           v-model:bucket="bucket"
           v-model:family="family"
@@ -55,13 +151,6 @@
           :timezone="timezone"
           :points="series"
         />
-        <AnalyticsDataPanel
-          v-else
-          :title="t(panelTitle)"
-          :description="t(panelHint)"
-          :empty-description="t('analytics.noData')"
-          :rows="panelRows"
-        />
       </div>
     </AnalyticsReportState>
   </AnalyticsPageShell>
@@ -71,13 +160,15 @@
 import AnalyticsMetricGrid from './AnalyticsMetricGrid.vue'
 import ErrorPathRanking from './ErrorPathRanking.vue'
 import AnalyticsPageShell from './AnalyticsPageShell.vue'
-import AnalyticsDataPanel from './AnalyticsDataPanel.vue'
+import WorkbenchRanking from './WorkbenchRanking.vue'
+import WorkbenchCoverage from './WorkbenchCoverage.vue'
+import WorkbenchDonut from './WorkbenchDonut.vue'
 import AnalyticsTrend from './AnalyticsTrend.vue'
 import AnalyticsReportFilters from './AnalyticsReportFilters.vue'
 import AnalyticsReportState from './AnalyticsReportState.vue'
 import { useAnalyticsReport } from '../useAnalyticsReport'
 import { formatCount as number } from '../formatCount'
-import { dateInTimezone } from '../timeRange'
+import { dateInTimezone, shiftDate } from '../timeRange'
 
 const props = defineProps<{ kind: 'daily' | 'realtime' | 'errors' }>()
 const restored = props.kind === 'errors' ? window.history.state?.errorReport : undefined
@@ -85,6 +176,7 @@ const bucket = ref<number | undefined>(restored?.bucket)
 const family = ref<'4xx' | '5xx'>(restored?.family === '4xx' ? '4xx' : '5xx')
 const { t } = useI18n()
 const {
+  serverMetrics,
   filterProps,
   stateProps,
   siteId,
@@ -114,136 +206,179 @@ const periodOptions = computed(() => [
   { label: t('analytics.period.week'), value: 'week' },
   { label: t('analytics.period.month'), value: 'month' }
 ])
-const updatedAt = computed(() =>
-  data.value?.updatedAtEpochMillis
-    ? new Intl.DateTimeFormat(undefined, {
-        timeZone: timezone.value,
-        hour: '2-digit',
-        minute: '2-digit'
-      }).format(data.value.updatedAtEpochMillis)
-    : t('analytics.waitingData')
+const clock = (time: number) =>
+  new Intl.DateTimeFormat(undefined, {
+    timeZone: timezone.value,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).format(time)
+const peak = computed(() =>
+  series.value.reduce<(typeof series.value)[number] | undefined>(
+    (winner, row) =>
+      BigInt(row.status5xxCount) > BigInt(winner?.status5xxCount ?? 0) ? row : winner,
+    undefined
+  )
 )
-const errorRate = computed(() => {
-  if (!data.value) return '—'
-  const total = BigInt(data.value.requestCount)
-  if (total === 0n) return '—'
-  const errors = BigInt(data.value.status4xxCount) + BigInt(data.value.status5xxCount)
-  return `${(Number((errors * 10000n) / total) / 100).toFixed(2)}%`
+const pathRanks = computed(() =>
+  paths.value.map((row) => ({
+    label: row.path === '[other]' ? t('analytics.otherPaths') : row.path,
+    count: row.requestCount
+  }))
+)
+const nodeRows = computed(() =>
+  (serverMetrics.value ?? []).map((row) => ({
+    label: servers.value.find((s) => s.id === row.serverId)?.name ?? '#' + row.serverId,
+    count: props.kind === 'errors' ? row.status5xxCount : row.requestCount
+  }))
+)
+const slices = computed(() => {
+  if (props.kind === 'daily') {
+    if (!metricData.value) return []
+    const totals = [0n, 0n, 0n, 0n]
+    for (const row of series.value) {
+      const i = Math.floor(Number(clock(row.bucketStartEpochMillis).slice(0, 2)) / 6)
+      totals[i] = totals[i]! + BigInt(row.pageViewCount)
+    }
+    return totals.map((count, i) => ({
+      label: ['00–06', '06–12', '12–18', '18–24'][i]!,
+      count: count.toString()
+    }))
+  }
+  const r = metricData.value
+  return r
+    ? [
+        r.status2xxCount,
+        r.status3xxCount,
+        r.status4xxCount,
+        r.status5xxCount,
+        r.otherStatusCount
+      ].map((count, i) => ({
+        count,
+        label: ['2xx', '3xx', '4xx', '5xx', t('analytics.visitors.labels._other')][i]!
+      }))
+    : []
 })
 const metrics = computed(() => {
-  if (props.kind === 'errors') {
+  const r = metricData.value
+  const metric = (label: string, value: string, hint: string, icon: string) => ({
+    label: t(label),
+    value,
+    hint: t(hint),
+    icon: 'ep:' + icon
+  })
+  const requests = metric(
+    'analytics.metrics.requests',
+    number(r?.requestCount),
+    'analytics.metrics.requestsHint',
+    'data-line'
+  )
+  const errors = metric(
+    'analytics.metrics.serverErrors',
+    number(r?.status5xxCount),
+    'analytics.errors.serverHint',
+    'warning'
+  )
+  const rate =
+    r && BigInt(r.requestCount) > 0n
+      ? (Number((BigInt(r.status5xxCount) * 10000n) / BigInt(r.requestCount)) / 100).toFixed(2) +
+        '%'
+      : '—'
+  if (props.kind === 'daily')
     return [
-      {
-        label: '4xx',
-        value: number(metricData.value?.status4xxCount),
-        hint: t('analytics.errors.clientHint')
-      },
-      {
-        label: '5xx',
-        value: number(metricData.value?.status5xxCount),
-        hint: t('analytics.errors.serverHint')
-      },
-      {
-        label: t('analytics.errors.rate'),
-        value: errorRate.value,
-        hint: t('analytics.errors.rateHint')
-      },
-      {
-        label: t('analytics.metrics.requests'),
-        value: number(metricData.value?.requestCount),
-        hint: t('analytics.errors.denominator')
-      }
+      metric('analytics.metrics.pv', number(r?.pageViewCount), 'analytics.metrics.pvHint', 'view'),
+      metric(
+        'analytics.metrics.uv',
+        number(r?.distinctComplete ? r.visitorCount : undefined),
+        'analytics.overview.uvHint',
+        'user'
+      ),
+      metric(
+        'analytics.metrics.uniqueIp',
+        number(r?.distinctComplete ? r.uniqueIpCount : undefined),
+        'analytics.overview.ipHint',
+        'location'
+      ),
+      requests,
+      metric('workbench.errorRate', rate, 'analytics.errors.denominator', 'warning')
     ]
-  }
-  if (props.kind === 'realtime') {
+  if (props.kind === 'realtime')
     return [
-      {
-        label: t('analytics.realtime.requests5m'),
-        value: number(metricData.value?.requestCount),
-        hint: t('analytics.realtime.minuteWindow')
-      },
-      {
-        label: t('analytics.realtime.pv5m'),
-        value: number(metricData.value?.pageViewCount),
-        hint: t('analytics.metrics.pvHint')
-      },
-      { label: t('analytics.realtime.lastUpdate'), value: updatedAt.value, hint: timezone.value },
-      {
-        label: t('analytics.metrics.serverErrors'),
-        value: number(metricData.value?.status5xxCount),
-        hint: t('analytics.errors.serverHint')
-      }
+      metric(
+        'workbench.minuteTrend',
+        number(
+          series.value.find(
+            (row) => row.bucketStartEpochMillis === (range.value?.endEpochMillis ?? 0) - 120000
+          )?.requestCount
+        ),
+        'workbench.lastMinute',
+        'timer'
+      ),
+      { ...requests, label: t('analytics.realtime.requests5m') },
+      errors,
+      metric(
+        'workbench.activeNodes',
+        serverMetrics.value
+          ? String(serverMetrics.value.filter((n) => BigInt(n.requestCount) > 0n).length) +
+              (serverMetrics.value.length === 50 ? '+' : '')
+          : '—',
+        'workbench.serverWindow',
+        'monitor'
+      )
     ]
-  }
   return [
-    {
-      label: t('analytics.metrics.pv'),
-      value: number(metricData.value?.pageViewCount),
-      hint: t('analytics.metrics.pvHint')
-    },
-    {
-      label: t('analytics.metrics.requests'),
-      value: number(metricData.value?.requestCount),
-      hint: t('analytics.metrics.requestsHint')
-    },
-    {
-      label: '4xx',
-      value: number(metricData.value?.status4xxCount),
-      hint: t('analytics.errors.clientHint')
-    },
-    {
-      label: '5xx',
-      value: number(metricData.value?.status5xxCount),
-      hint: t('analytics.errors.serverHint')
-    }
+    errors,
+    metric(
+      'analytics.metrics.clientErrors',
+      number(r?.status4xxCount),
+      'analytics.errors.clientHint',
+      'warning'
+    ),
+    metric('workbench.errorRate', rate, 'analytics.errors.denominator', 'data-line'),
+    metric(
+      'workbench.peak',
+      peak.value ? clock(peak.value.bucketStartEpochMillis) : '—',
+      'workbench.by5xx',
+      'clock'
+    )
   ]
 })
-const panelRows = computed(() => {
-  if (props.kind === 'realtime') {
-    return servers.value
-      .filter((server) => !serverId.value || server.id === serverId.value)
-      .map((server) => ({
-        label: server.name,
-        value: t(`agent.states.${server.agentStatus?.status || 'not_registered'}`)
-      }))
-  }
-  return paths.value.map((item) => ({
-    label: item.path === '[other]' ? t('analytics.otherPaths') : item.path,
-    value: number(item.requestCount)
-  }))
-})
-const trendTitle = computed(
-  () =>
-    `analytics.${props.kind}.${props.kind === 'daily' ? 'traffic' : props.kind === 'errors' ? 'statusTrend' : 'window'}`
-)
-const trendHint = computed(() => `${trendTitle.value}Hint`)
-const panelTitle = computed(
-  () =>
-    `analytics.${props.kind}.${props.kind === 'daily' ? 'summary' : props.kind === 'errors' ? 'paths' : 'health'}`
-)
-const panelHint = computed(() =>
-  props.kind === 'realtime'
-    ? 'analytics.realtime.registeredNodes'
-    : props.kind === 'errors'
-      ? 'analytics.errors.pathsHint'
-      : 'analytics.pathRankingHint'
-)
 </script>
 
 <style scoped>
-.panel-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+.wb-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
-.is-realtime {
-  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+.wb-grid > .wb-panel {
+  grid-column: span 2;
 }
 
-@media (width <= 1000px) {
-  .panel-grid {
-    grid-template-columns: 1fr;
+.wb-grid > .wb-wide {
+  grid-column: span 4;
+}
+
+.wb-grid > .wb-full {
+  grid-column: 1/-1;
+}
+
+.wb-grid > .wb-half {
+  grid-column: span 3;
+}
+
+@media (width<=1180px) {
+  .wb-grid > .wb-wide {
+    grid-column: 1/-1;
+  }
+
+  .wb-grid > .wb-panel:not(.wb-full, .wb-wide) {
+    grid-column: span 3;
+  }
+}
+
+@media (width<=860px) {
+  .wb-grid > *:nth-child(n) {
+    grid-column: 1/-1;
   }
 }
 </style>

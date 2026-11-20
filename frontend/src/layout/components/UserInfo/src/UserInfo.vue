@@ -10,6 +10,7 @@ import LockPage from './components/LockPage.vue'
 import { useLockStore } from '@/store/modules/lock'
 
 defineOptions({ name: 'UserInfo' })
+const props = defineProps<{ workbench?: boolean }>()
 
 const { t } = useI18n()
 
@@ -54,7 +55,15 @@ const toProfile = async () => {
 <template>
   <ElDropdown class="custom-hover" :class="prefixCls" trigger="click">
     <div class="flex items-center">
-      <ElAvatar :src="avatar" alt="" class="w-[calc(var(--logo-height)-25px)] rounded-[50%]" />
+      <ElAvatar v-if="props.workbench && !userStore.user.avatar" class="workbench-avatar">{{
+        userName.slice(0, 1)
+      }}</ElAvatar>
+      <ElAvatar
+        v-else
+        :src="avatar"
+        alt=""
+        class="w-[calc(var(--logo-height)-25px)] rounded-[50%]"
+      />
       <span class="pl-[5px] text-14px text-[var(--top-header-text-color)] <lg:hidden">
         {{ userName }}
       </span>

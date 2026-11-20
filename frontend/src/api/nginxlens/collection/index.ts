@@ -12,6 +12,7 @@ export interface CollectionProgress {
   lastSuccessEpochMillis?: number | null
   state?: string | null
   reportedAtEpochMillis?: number | null
+  coverageStartEpochMillis?: number | null
   coverageEndEpochMillis?: number | null
 }
 

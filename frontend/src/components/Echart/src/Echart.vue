@@ -65,7 +65,7 @@ const styles = computed(() => {
 const initChart = () => {
   if (unref(elRef) && props.options) {
     echartRef = echarts.init(unref(elRef) as HTMLElement)
-    echartRef.on('click', 'series.line', (params) => emit('pointClick', params.dataIndex))
+    echartRef.on('click', 'series', (params) => emit('pointClick', params.dataIndex))
     echartRef?.setOption(unref(options), props.notMerge)
   }
 }

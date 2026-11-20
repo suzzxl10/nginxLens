@@ -33,6 +33,15 @@
     </template>
     <template #actions>
       <el-button
+        v-if="policy && canToggle"
+        type="primary"
+        :loading="switching"
+        @click="toggleDetails"
+        >{{
+          t(policy.detailsEnabled ? 'workbench.disableDetails' : 'workbench.enableDetails')
+        }}…</el-button
+      >
+      <el-button
         v-hasPermi="['nginxlens:request:delete']"
         type="danger"
         plain
@@ -67,9 +76,55 @@
       <strong>{{ t('analytics.noSite') }}</strong
       ><p>{{ t('analytics.noSiteHint') }}</p>
     </div>
-    <div v-else-if="policy && !policy.detailsEnabled" class="request-empty">
-      <strong>{{ t('analytics.request.emptyTitle') }}</strong
-      ><p>{{ t('analytics.request.emptyHint') }}</p>
+    <div v-else-if="policy && !policy.detailsEnabled" class="wb-grid">
+      <article class="wb-panel"
+        ><h2>{{ t('workbench.savedFields') }}</h2
+        ><ul class="wb-fields"
+          ><li v-for="key in ['time', 'method', 'path', 'status', 'duration']" :key="key"
+            ><Icon icon="ep:check" /> {{ t('analytics.request.' + key) }}</li
+          ><li><Icon icon="ep:check" /> IP</li></ul
+        ></article
+      >
+      <article class="wb-panel"
+        ><h2>{{ t('workbench.excludedFields') }}</h2
+        ><ul class="wb-fields"
+          ><li v-for="key in [t('workbench.body'), 'Cookie', 'Authorization']" :key="key"
+            ><Icon icon="ep:close" /> {{ key }}</li
+          ></ul
+        ></article
+      >
+      <article class="wb-panel"
+        ><h2>{{ t('workbench.limits') }}</h2
+        ><h3>{{ policy.detailRetentionDays }} {{ t('analytics.days') }}</h3
+        ><p>{{ t('analytics.request.disabledHint') }}</p
+        ><p>{{ t('workbench.newOnly') }}</p></article
+      >
+      <article class="wb-panel wb-full"
+        ><header
+          ><h2>{{ t('workbench.previewFields') }}</h2></header
+        ><div class="wb-preview-table"
+          ><table
+            ><thead
+              ><tr
+                ><th
+                  v-for="label in [
+                    t('analytics.request.time'),
+                    t('analytics.request.server'),
+                    'IP',
+                    t('analytics.request.method'),
+                    t('analytics.request.path'),
+                    t('analytics.request.status'),
+                    t('analytics.request.duration')
+                  ]"
+                  :key="label"
+                  >{{ label }}</th
+                ></tr
+              ></thead
+            >
+            <tbody aria-hidden="true"
+              ><tr v-for="i in 3" :key="i"
+                ><td v-for="j in 7" :key="j"><i></i></td></tr></tbody></table></div
+      ></article>
     </div>
     <div v-else class="request-card">
       <el-form
@@ -238,6 +293,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAnalyticsSettings } from '../analytics/useAnalyticsSettings'
 import { useRouter } from 'vue-router'
 import * as RequestApi from '@/api/nginxlens/request'
 import * as ServerApi from '@/api/nginxlens/server'
@@ -295,6 +351,26 @@ const statusTag = (status: number) => {
   if (status >= 500) return 'danger'
   if (status >= 400) return 'warning'
   return status >= 300 ? 'info' : 'success'
+}
+const canToggle =
+  hasPermission(['nginxlens:settings:update']) && hasPermission(['nginxlens:settings:query'])
+const detailSettings = useAnalyticsSettings(message.confirm, t)
+const switching = ref(false)
+async function toggleDetails() {
+  if (switching.value || !policy.value) return
+  const desired = !policy.value.detailsEnabled
+  switching.value = true
+  try {
+    await detailSettings.load()
+    if (detailSettings.loadError.value || !detailSettings.saved.value) return
+    if (detailSettings.saved.value.detailsEnabled !== desired) {
+      detailSettings.form.detailsEnabled = desired
+      if (!(await detailSettings.save())) return
+    }
+    await reload()
+  } finally {
+    switching.value = false
+  }
 }
 const openSettings = () => router.push('/nginxlens/settings')
 const loadServers = async (name = '') => {

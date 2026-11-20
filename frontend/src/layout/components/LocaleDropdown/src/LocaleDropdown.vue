@@ -10,7 +10,8 @@ const { getPrefixCls } = useDesign()
 const prefixCls = getPrefixCls('locale-dropdown')
 
 defineProps({
-  color: propTypes.string.def('')
+  color: propTypes.string.def(''),
+  workbench: Boolean
 })
 
 const localeStore = useLocaleStore()
@@ -31,7 +32,15 @@ const setLang = (lang: LocaleType) => {
 
 <template>
   <ElDropdown :class="prefixCls" trigger="click" @command="setLang">
+    <button
+      v-if="workbench"
+      class="wb-language"
+      type="button"
+      :aria-label="currentLang.lang === 'en' ? 'Language' : '界面语言'"
+      >{{ currentLang.lang === 'en' ? '中' : 'EN' }}</button
+    >
     <Icon
+      v-else
       :class="$attrs.class"
       :color="color"
       :size="18"

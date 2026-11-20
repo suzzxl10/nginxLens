@@ -74,6 +74,7 @@ public class SourceProgressService implements CollectionCoverage {
             item.setDroppedDetails(row.getDroppedDetails()); item.setPendingBatches(row.getPendingBatches());
             item.setLastSuccessEpochMillis(row.getLastSuccessEpochMillis()); item.setState(row.getState());
             item.setReportedAtEpochMillis(row.getReportedAtEpochMillis());
+            item.setCoverageStartEpochMillis(row.getCoverageStartEpochMillis());
             item.setCoverageEndEpochMillis(row.getCoverageEndEpochMillis()); return item;
         }).toList();
     }

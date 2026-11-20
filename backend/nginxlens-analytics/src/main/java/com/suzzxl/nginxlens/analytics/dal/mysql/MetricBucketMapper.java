@@ -1,5 +1,6 @@
 package com.suzzxl.nginxlens.analytics.dal.mysql;
 
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.ServerMetricRespVO;
 import com.suzzxl.framework.mybatis.core.mapper.BaseMapperX;
 import com.suzzxl.nginxlens.analytics.dal.dataobject.MetricBucketDO;
 import com.suzzxl.nginxlens.analytics.dal.dataobject.MetricOverviewRow;
@@ -14,6 +15,22 @@ import com.suzzxl.nginxlens.analytics.dal.dataobject.MinuteSeriesRow;
 
 @Mapper
 public interface MetricBucketMapper extends BaseMapperX<MetricBucketDO> {
+    @Select("""
+            <script>
+            SELECT server_id AS serverId, SUM(request_count) AS requestCount, SUM(status5xx_count) AS status5xxCount
+            FROM nl_metric_bucket WHERE tenant_id = #{tenantId} AND site_id = #{siteId} AND deleted = 0
+              AND rule_version = #{ruleVersion} AND bucket_start &gt;= #{start} AND bucket_start &lt; #{end}
+              <if test="serverId != null">AND server_id = #{serverId}</if>
+            GROUP BY server_id
+            <if test="errors">HAVING SUM(status5xx_count) &gt; 0</if>
+            ORDER BY <choose><when test="errors">status5xxCount</when><otherwise>requestCount</otherwise></choose> DESC,
+              server_id LIMIT 50
+            </script>
+            """)
+    List<ServerMetricRespVO> selectServers(@Param("tenantId") Long tenantId, @Param("siteId") Long siteId,
+            @Param("serverId") Long serverId, @Param("ruleVersion") Integer ruleVersion,
+            @Param("start") LocalDateTime start, @Param("end") LocalDateTime end, @Param("errors") boolean errors);
+
     @Select("""
             <script>
             SELECT id FROM nl_metric_bucket WHERE tenant_id = #{tenantId} AND deleted = b'0'

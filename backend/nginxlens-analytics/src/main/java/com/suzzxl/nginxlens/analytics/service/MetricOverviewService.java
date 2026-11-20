@@ -1,5 +1,6 @@
 package com.suzzxl.nginxlens.analytics.service;
 
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.ServerMetricRespVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.OverviewReqVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.OverviewRespVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.SeriesReqVO;
@@ -14,5 +15,6 @@ public interface MetricOverviewService {
     List<SeriesPointRespVO> getSeries(SeriesReqVO request);
     List<PathMetricRespVO> getPaths(PathsReqVO request);
     VisitorStatsRespVO getVisitors(OverviewReqVO request);
+    List<ServerMetricRespVO> getServers(OverviewReqVO request, boolean errors);
     String getTimezone();
 }

@@ -1,58 +1,83 @@
 <template>
-  <AnalyticsDataPanel
-    v-loading="loading"
-    :title="t('analytics.errors.paths')"
-    :description="t('analytics.errors.rankHint')"
-    :empty-description="failed ? t('analytics.loadError') : t('analytics.noData')"
-    :rows="rows"
-  >
-    <template #controls>
-      <div class="ranking-controls">
-        <el-segmented
-          v-model="family"
-          :options="['4xx', '5xx']"
-          :aria-label="t('analytics.request.status')"
+  <section v-loading="loading" class="wb-panel">
+    <header
+      ><div
+        ><h2>{{ t('analytics.errors.paths') }}</h2
+        ><p>{{ t('analytics.errors.rankHint') }}</p></div
+      ></header
+    >
+
+    <div class="ranking-controls">
+      <el-segmented
+        v-model="family"
+        :options="['4xx', '5xx']"
+        :aria-label="t('analytics.request.status')"
+      />
+      <el-select
+        v-model="bucket"
+        clearable
+        filterable
+        :empty-values="[null, undefined]"
+        :value-on-clear="undefined"
+        :placeholder="t('analytics.errors.allHours')"
+        :aria-label="t('analytics.request.timeRange')"
+      >
+        <el-option
+          v-for="point in points"
+          :key="point.bucketStartEpochMillis"
+          :value="point.bucketStartEpochMillis"
+          :label="formatter.format(point.bucketStartEpochMillis)"
         />
-        <el-select
-          v-model="bucket"
-          clearable
-          filterable
-          :empty-values="[null, undefined]"
-          :value-on-clear="undefined"
-          :placeholder="t('analytics.errors.allHours')"
-          :aria-label="t('analytics.request.timeRange')"
+      </el-select>
+      <el-button v-if="failed" link type="primary" @click="load">{{
+        t('analytics.retry')
+      }}</el-button>
+    </div>
+    <p v-if="canRead && enabled === false">
+      {{ t('analytics.request.disabled') }}
+      <router-link v-if="canReadSettings" to="/nginxlens/settings">
+        {{ t('analytics.request.goSettings') }}
+      </router-link>
+    </p>
+    <el-button v-if="canRead && policyError" link @click="loadPolicy"
+      >{{ t('analytics.loadError') }} · {{ t('analytics.retry') }}</el-button
+    >
+    <div v-if="rows.length" class="wb-preview-table">
+      <table>
+        <thead
+          ><tr
+            ><th scope="col">{{ t('analytics.request.path') }}</th
+            ><th scope="col">{{ t('analytics.request.status') }}</th
+            ><th scope="col">{{ t('workbench.requests') }}</th
+            ><th v-if="canRead && enabled" scope="col">{{ t('analytics.request.title') }}</th></tr
+          ></thead
         >
-          <el-option
-            v-for="point in points"
-            :key="point.bucketStartEpochMillis"
-            :value="point.bucketStartEpochMillis"
-            :label="formatter.format(point.bucketStartEpochMillis)"
-          />
-        </el-select>
-        <el-button v-if="failed" link type="primary" @click="load">{{
-          t('analytics.retry')
-        }}</el-button>
-      </div>
-      <p v-if="canRead && enabled === false">
-        {{ t('analytics.request.disabled') }}
-        <router-link v-if="canReadSettings" to="/nginxlens/settings">
-          {{ t('analytics.request.goSettings') }}
-        </router-link>
-      </p>
-      <el-button v-if="canRead && policyError" link @click="loadPolicy"
-        >{{ t('analytics.loadError') }} · {{ t('analytics.retry') }}</el-button
-      >
-    </template>
-    <template #action="{ row }">
-      <el-button
-        v-if="canRead && enabled && row.label !== t('analytics.otherPaths')"
-        link
-        type="primary"
-        @click="open(row.label)"
-        >{{ t('analytics.errors.viewRequests') }}</el-button
-      >
-    </template>
-  </AnalyticsDataPanel>
+        <tbody
+          ><tr v-for="row in rows" :key="row.path"
+            ><td
+              ><code>{{ row.label }}</code></td
+            ><td
+              ><el-tag :type="family === '5xx' ? 'danger' : 'warning'">{{ family }}</el-tag></td
+            ><td>{{ row.value }}</td
+            ><td v-if="canRead && enabled"
+              ><el-button
+                v-if="row.path !== '[other]'"
+                link
+                type="primary"
+                @click="open(row.path)"
+                >{{ t('analytics.errors.viewRequests') }}</el-button
+              ></td
+            ></tr
+          ></tbody
+        >
+      </table>
+    </div>
+    <el-empty
+      v-else
+      :description="t(failed ? 'analytics.loadError' : 'analytics.noData')"
+      :image-size="64"
+    />
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -60,7 +85,6 @@ import { getPaths, type AnalyticsSeriesPoint } from '@/api/nginxlens/analytics'
 import { getRequestPolicy } from '@/api/nginxlens/request'
 import { hasPermission } from '@/directives/permission/hasPermi'
 import { formatCount } from '../formatCount'
-import AnalyticsDataPanel from './AnalyticsDataPanel.vue'
 
 const props = defineProps<{
   siteId: string
@@ -113,6 +137,7 @@ onActivated(() => {
 const ranking = ref<Awaited<ReturnType<typeof getPaths>>>([])
 const rows = computed(() =>
   ranking.value.map((item) => ({
+    path: item.path,
     label: item.path === '[other]' ? t('analytics.otherPaths') : item.path,
     value: formatCount(family.value === '5xx' ? item.status5xxCount : item.status4xxCount)
   }))

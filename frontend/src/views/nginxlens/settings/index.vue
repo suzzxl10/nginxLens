@@ -29,6 +29,7 @@
       :closable="false"
       show-icon
     />
+    <AnalyticsMetricGrid :items="metrics" />
     <el-form
       ref="formRef"
       v-loading="loading"
@@ -52,20 +53,6 @@
           >
           <div class="setting-row"
             ><div
-              ><strong>{{ t('analytics.settings.retention') }}</strong
-              ><p>{{ t('analytics.settings.retentionHint') }}</p></div
-            ><el-form-item prop="aggregateRetentionDays"
-              ><el-input-number
-                v-model="form.aggregateRetentionDays"
-                :min="1"
-                :max="3650"
-                :precision="0"
-                :aria-label="t('analytics.settings.retention')"
-              /><small>{{ t('analytics.days') }}</small></el-form-item
-            ></div
-          >
-          <div class="setting-row"
-            ><div
               ><strong>{{ t('analytics.settings.timezone') }}</strong
               ><p>{{ t('analytics.settings.timezoneHint') }}</p></div
             ><el-form-item prop="timezone"
@@ -78,8 +65,22 @@
         </article>
         <article class="settings-card">
           <header
-            ><h2>{{ t('analytics.settings.details') }}</h2
+            ><h2>{{ t('workbench.retentionHeading') }}</h2
             ><p>{{ t('analytics.settings.detailsHint') }}</p></header
+          >
+          <div class="setting-row"
+            ><div
+              ><strong>{{ t('analytics.settings.retention') }}</strong
+              ><p>{{ t('analytics.settings.retentionHint') }}</p></div
+            ><el-form-item prop="aggregateRetentionDays"
+              ><el-input-number
+                v-model="form.aggregateRetentionDays"
+                :min="1"
+                :max="3650"
+                :precision="0"
+                :aria-label="t('analytics.settings.retention')"
+              /><small>{{ t('analytics.days') }}</small></el-form-item
+            ></div
           >
           <div class="setting-row"
             ><div
@@ -136,6 +137,7 @@
 </template>
 
 <script setup lang="ts">
+import AnalyticsMetricGrid from '../analytics/components/AnalyticsMetricGrid.vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { hasPermission } from '@/directives/permission/hasPermi'
 import { cleanupExpired, getLatestCleanup, type CleanupResult } from '@/api/nginxlens/settings'
@@ -148,6 +150,33 @@ const message = useMessage()
 const canUpdate = hasPermission(['nginxlens:settings:update'])
 const { form, saved, dirty, loading, saving, loadError, saveError, load, save, reset } =
   useAnalyticsSettings(message.confirm, t)
+const metrics = computed(() => [
+  {
+    label: t('analytics.settings.retention'),
+    value: saved.value ? saved.value.aggregateRetentionDays + ' ' + t('analytics.days') : '—',
+    hint: t('workbench.expiry'),
+    icon: 'ep:calendar'
+  },
+  {
+    label: t('analytics.settings.storeDetails'),
+    value: saved.value ? t(saved.value.detailsEnabled ? 'workbench.on' : 'workbench.off') : '—',
+    hint: t('analytics.settings.detailsHint'),
+    icon: 'ep:document'
+  },
+  {
+    label: t('analytics.settings.timezone'),
+    value: saved.value?.timezone ?? '—',
+    text: true,
+    hint: t('analytics.settings.timezoneHint'),
+    icon: 'ep:clock'
+  },
+  {
+    label: t('workbench.rawLogs'),
+    value: t('workbench.untouched'),
+    hint: t('workbench.originalHint'),
+    icon: 'ep:lock'
+  }
+])
 const formRef = ref<FormInstance>()
 const cleaning = ref(false)
 const latestCleanup = ref<CleanupResult | null>()
@@ -231,14 +260,14 @@ onMounted(() => {
 <style scoped lang="scss">
 .settings-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: 16px;
 }
 .settings-card {
   padding: 24px;
   background: var(--workspace-surface);
   border: 1px solid var(--workspace-line);
-  border-radius: 12px;
+  border-radius: 18px;
   box-shadow: var(--workspace-shadow);
 }
 header h2 {

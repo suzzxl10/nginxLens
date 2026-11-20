@@ -2,14 +2,15 @@
   <section class="site-page">
     <header class="site-heading">
       <div
-        ><h1>{{ t('site.title') }}</h1
+        ><h1>{{ t('workbench.sitesHeading') }}</h1
         ><p>{{ t('site.description') }}</p></div
       >
       <el-button type="primary" v-hasPermi="['nginxlens:site:create']" @click="openCreate">
         <Icon icon="ep:plus" class="mr-5px" />{{ t('site.add') }}
       </el-button>
     </header>
-    <ContentWrap>
+    <WorkbenchCollectionMetrics kind="sites" :total="loading || loadError ? undefined : total" />
+    <section class="resource-list">
       <el-form :inline="true" @submit.prevent="search">
         <el-form-item :label="t('site.name')">
           <el-input
@@ -27,22 +28,18 @@
         {{ t('site.loadError') }}
         <el-button link type="primary" @click="loadSites">{{ t('site.retry') }}</el-button>
       </div>
-      <el-table v-else v-loading="loading" :data="sites" row-key="id">
-        <el-table-column prop="name" :label="t('site.name')" min-width="180" />
-        <el-table-column prop="domain" :label="t('site.domain')" min-width="180" />
-        <el-table-column
-          prop="createTime"
-          :label="t('common.createTime')"
-          :formatter="dateFormatter"
-          min-width="180"
-        />
-        <el-table-column :label="t('site.actions')" min-width="330">
-          <template #default="{ row }">
+      <div v-else v-loading="loading" class="wb-resources">
+        <article v-for="row in sites" :key="row.id" class="wb-panel wb-resource">
+          <div class="wb-resource-icon"><Icon icon="ep:office-building" /></div
+          ><h2>{{ row.name }}</h2
+          ><p>{{ row.domain || '—' }}</p>
+          <p>{{ t('common.createTime') }} · {{ formatDate(row.createTime) }}</p
+          ><footer>
             <el-button
               link
               type="primary"
               v-hasPermi="['nginxlens:site:update']"
-              @click="openEdit(row as SiteApi.SiteVO)"
+              @click="openEdit(row)"
             >
               {{ t('site.edit') }}
             </el-button>
@@ -50,7 +47,7 @@
               link
               type="primary"
               v-hasPermi="['nginxlens:source:query']"
-              @click="viewSources(row as SiteApi.SiteVO)"
+              @click="viewSources(row)"
             >
               {{ t('site.viewSources') }}
             </el-button>
@@ -71,19 +68,20 @@
               type="danger"
               v-hasPermi="['nginxlens:site:delete']"
               :disabled="deletingId === row.id"
-              @click="remove(row as SiteApi.SiteVO)"
+              @click="remove(row)"
               >{{ t('action.delete') }}</el-button
             >
-          </template>
-        </el-table-column>
-      </el-table>
+          </footer>
+        </article>
+        <el-empty v-if="!loading && !sites.length" :description="t('analytics.noData')" />
+      </div>
       <Pagination
         v-model:page="query.pageNo"
         v-model:limit="query.pageSize"
         :total="total"
         @pagination="loadSites"
       />
-    </ContentWrap>
+    </section>
     <Dialog
       v-model="dialogVisible"
       :title="t(editId ? 'site.editTitle' : 'site.add')"
@@ -125,9 +123,10 @@
   </section>
 </template>
 <script setup lang="ts">
+import WorkbenchCollectionMetrics from '../analytics/components/WorkbenchCollectionMetrics.vue'
 import type { FormInstance } from 'element-plus'
 import { useRouter } from 'vue-router'
-import { dateFormatter } from '@/utils/formatTime'
+import { formatDate } from '@/utils/formatTime'
 import * as SiteApi from '@/api/nginxlens/site'
 
 defineOptions({ name: 'NginxLensSite' })

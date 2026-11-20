@@ -37,7 +37,7 @@ public interface SourceProgressMapper extends BaseMapperX<SourceProgressDO> {
         <script>
         SELECT s.id AS source_id, s.server_id, s.config_version,
           p.read_offset, p.parse_failures, p.gap_count, p.dropped_details, p.pending_batches,
-          p.last_success_epoch_millis, p.state, p.reported_at_epoch_millis, p.coverage_end_epoch_millis
+          p.last_success_epoch_millis, p.state, p.reported_at_epoch_millis, p.coverage_start_epoch_millis, p.coverage_end_epoch_millis
         """ + CURRENT_SOURCES + """
         ORDER BY s.id LIMIT 1024
         </script>

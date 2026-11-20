@@ -1,9 +1,6 @@
 <template>
   <div class="console-shell" :class="{ 'is-collapsed': appStore.getCollapse }">
     <header class="console-shell__header">
-      <router-link to="/index" class="console-shell__brand"
-        ><BrandMark /><span>{{ appStore.getTitle }}</span></router-link
-      >
       <el-button
         class="console-shell__nav-toggle"
         text
@@ -13,25 +10,38 @@
         @click="appStore.setCollapse(!appStore.getCollapse)"
         ><Icon :icon="appStore.getCollapse ? 'ep:expand' : 'ep:fold'" :size="19"
       /></el-button>
+      <div ref="toolbar" class="console-shell__filters"></div>
       <Breadcrumb class="console-shell__breadcrumb" />
       <div class="console-shell__account">
         <TenantVisit v-if="canVisitTenant" />
         <Message v-if="moduleConfig.features.notify && appStore.getMessage" />
         <ThemeSwitch />
-        <LocaleDropdown v-if="appStore.getLocale" class="console-shell__tool" title="界面语言" />
+        <LocaleDropdown
+          v-if="appStore.getLocale"
+          workbench
+          class="console-shell__tool"
+          title="界面语言"
+        />
         <SizeDropdown v-if="appStore.getSize" class="console-shell__tool" title="组件尺寸" />
         <Screenfull v-if="appStore.getScreenfull" class="console-shell__tool" />
         <el-button text circle title="工作空间设置" aria-label="工作空间设置" @click="openSetting">
           <Icon icon="ep:setting" :size="20" />
         </el-button>
-        <UserInfo />
+        <UserInfo workbench />
       </div>
     </header>
 
     <aside class="console-shell__directory" aria-label="主导航">
+      <router-link to="/index" class="console-shell__brand">
+        <span class="console-shell__mark"><Icon icon="ep:trend-charts" :size="24" /></span>
+        <span class="console-shell__wordmark"
+          ><b>{{ appStore.getTitle }}</b
+          ><small>nginxLens</small></span
+        >
+      </router-link>
       <Menu
         :key="String(appStore.getCollapse)"
-        mode="vertical"
+        :mode="compact ? 'horizontal' : 'vertical'"
         workspace-first
         class="console-shell__menu"
       />
@@ -63,10 +73,13 @@ import { Message } from './Message'
 import { useSetting } from './Setting'
 import TenantVisit from './TenantVisit/index.vue'
 import AppView from './AppView.vue'
-import BrandMark from '@/components/Workspace/BrandMark.vue'
+import { useMediaQuery } from '@vueuse/core'
 
 defineOptions({ name: 'ConsoleShell' })
 const appStore = useAppStore()
+const compact = useMediaQuery('(max-width: 860px)')
+const toolbar = ref<HTMLElement | null>(null)
+provide('workbenchToolbar', toolbar)
 const { openSetting } = useSetting()
 const canVisitTenant = computed(
   () => import.meta.env.VITE_APP_TENANT_ENABLE === 'true' && checkPermi(['system:tenant:visit'])
@@ -74,248 +87,213 @@ const canVisitTenant = computed(
 </script>
 <style scoped lang="scss">
 .console-shell {
-  --tags-view-height: 40px;
   --app-content-padding: 28px;
-  --top-tool-height: 64px;
-
+  --top-tool-height: 68px;
   display: grid;
   height: 100%;
-  grid-template: 64px minmax(0, 1fr) / 236px minmax(0, 1fr);
+  grid-template: 68px minmax(0, 1fr) / 236px minmax(0, 1fr);
   background: var(--workspace-subtle);
-
+  &.is-collapsed {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
   &__header {
-    z-index: 30;
+    grid-area: 1/2;
     display: flex;
-    padding: 0 20px 0 0;
-    color: var(--workspace-ink);
+    align-items: center;
+    gap: 10px;
+    padding: 0 28px;
+    min-width: 0;
     background: var(--workspace-surface);
     border-bottom: 1px solid var(--workspace-line);
-    grid-column: 1 / -1;
-    align-items: center;
-    gap: 16px;
   }
-
-  &__brand {
+  &__filters {
     display: flex;
-    width: 236px;
-    height: 100%;
-    min-width: 236px;
-    padding: 0 22px;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--logo-title-text-color);
-    text-decoration: none;
-    background: var(--left-menu-bg-color);
-    gap: 12px;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
   }
-
-  &__brand .console-brand-mark {
-    width: 30px;
-    height: 30px;
+  &__filters:empty {
+    display: none;
   }
-
+  &__header:has(&__filters:not(:empty)) &__breadcrumb {
+    display: none;
+  }
   &__account {
     display: flex;
+    align-items: center;
+    gap: 5px;
     margin-left: auto;
-    gap: 4px;
-    align-items: center;
   }
-
   &__tool {
-    display: inline-flex;
-    width: 32px;
-    height: 32px;
+    display: inline-grid;
+    place-items: center;
+    min-width: 32px;
+    height: 36px;
     color: var(--workspace-muted);
-    cursor: pointer;
-    border-radius: 6px;
-    align-items: center;
-    justify-content: center;
   }
-
-  &__tool:hover {
-    background: var(--workspace-subtle);
-  }
-
-  &__account :deep(.v-user-info) {
-    padding: 8px;
-    margin-left: 12px;
-    border-left: 1px solid var(--workspace-line);
-  }
-
-  &__account :deep(.el-avatar) {
-    width: 30px;
-    height: 30px;
-  }
-
   &__directory {
+    grid-area: 1/1/3/2;
     display: flex;
-    min-width: 0;
-    min-height: 0;
-    padding-top: 16px;
     flex-direction: column;
-    background: var(--left-menu-bg-color);
-    border-right: 1px solid var(--left-menu-border-color);
+    min-height: 0;
+    background: linear-gradient(
+      180deg,
+      var(--left-menu-bg-color),
+      color-mix(in srgb, var(--left-menu-bg-color) 70%, black)
+    );
+    color: var(--left-menu-text-color);
   }
-
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 22px 22px 12px;
+    color: var(--logo-title-text-color);
+    text-decoration: none;
+  }
+  &__mark {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 42px;
+    height: 42px;
+    color: white;
+    background: linear-gradient(135deg, #3d7bff, #8a3ff2);
+    border-radius: 13px;
+    box-shadow: 0 10px 20px -8px rgb(90 80 255 / 90%);
+  }
+  &__wordmark {
+    display: grid;
+    line-height: 1.3;
+  }
+  &__wordmark b {
+    font-size: 19px;
+    font-weight: 800;
+  }
+  &__wordmark small {
+    font-size: 12px;
+    color: var(--left-menu-text-color);
+  }
+  &.is-collapsed &__wordmark {
+    display: none;
+  }
+  &.is-collapsed &__brand {
+    padding-inline: 14px;
+  }
   &__menu {
     width: 100% !important;
-    height: auto !important;
     min-height: 0;
     flex: 1;
+    background: transparent !important;
   }
-
+  &__menu :deep(.el-menu) {
+    background: transparent;
+    border: 0;
+  }
+  &__menu :deep(.menu-group) {
+    margin: 14px 26px 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--left-menu-text-color);
+  }
   & &__menu :deep(.el-menu-item),
   & &__menu :deep(.el-sub-menu__title) {
     height: 44px;
-    margin: 2px 16px;
-    font-size: 14px;
+    margin: 3px 14px;
     line-height: 44px;
+    font-weight: 600;
     background: transparent !important;
-    border-radius: 8px;
+    border-radius: 12px;
   }
-
   & &__menu :deep(.el-menu-item.is-active) {
-    font-weight: 600;
-    color: #fff !important;
-    background: var(--left-menu-bg-active-color) !important;
-    box-shadow: inset 3px 0 #4e79ff;
+    color: var(--left-menu-text-active-color) !important;
+    background: linear-gradient(
+      90deg,
+      var(--left-menu-bg-active-color),
+      color-mix(in srgb, var(--left-menu-bg-active-color) 65%, #853aed)
+    ) !important;
   }
-
-  & &__menu :deep(.el-menu-item.is-active::before) {
-    display: none;
-  }
-
-  & &__menu :deep(.el-menu-item:not(.is-active):hover),
-  & &__menu :deep(.el-sub-menu__title:hover) {
-    color: #fff !important;
-    background: var(--left-menu-bg-active-color) !important;
-  }
-
-  & &__menu :deep(.el-sub-menu.is-active > .el-sub-menu__title:not(:hover)) {
-    font-weight: 600;
-    color: var(--left-menu-text-color) !important;
-  }
-
   &__main {
-    display: flex;
+    grid-area: 2/2;
     min-width: 0;
     min-height: 0;
+    display: flex;
     flex-direction: column;
-    background: var(--app-content-bg-color);
   }
-
-  &__nav-toggle {
-    margin: 0;
-    color: var(--workspace-muted);
-  }
-
-  &__tabs {
-    background: var(--workspace-surface);
-    border-bottom: 1px solid var(--workspace-line);
-  }
-
-  & &__tabs :deep(.v-tags-view__item) {
-    top: 0;
-    height: 100%;
-    margin-left: 0;
-    color: var(--workspace-muted);
-    background: transparent;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-  }
-
-  & &__tabs :deep(.v-tags-view__item.is-active) {
-    color: var(--workspace-ink);
-    background: transparent;
-    border: 0;
-    border-bottom: 2px solid var(--workspace-accent);
-  }
-
-  & &__tabs :deep(.v-tags-view__item--label > .el-icon:not(.v-tags-view__item--close)) {
-    display: none;
-  }
-
-  & &__tabs :deep(.v-tags-view__tool::before) {
-    display: none;
-  }
-
   &__scroll {
     min-height: 0;
     flex: 1;
   }
-
-  &.is-collapsed {
-    grid-template-columns: 72px minmax(0, 1fr);
-  }
 }
-
-@media (width <= 767px) {
+@media (width <= 860px) {
+  .console-shell,
+  .console-shell.is-collapsed {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+    --app-content-padding: 14px;
+  }
   .console-shell {
-    --app-content-padding: 16px;
-
-    grid-template: 64px minmax(0, 1fr) / minmax(0, 1fr);
-
+    &__directory {
+      grid-area: 1/1;
+      padding: 10px 0 6px;
+    }
+    &__brand,
+    &.is-collapsed &__brand {
+      padding: 0 14px 7px;
+    }
+    &.is-collapsed &__wordmark {
+      display: grid;
+    }
+    &__mark {
+      width: 38px;
+      height: 38px;
+    }
+    &__menu {
+      overflow-x: auto !important;
+      scrollbar-width: none;
+      height: auto !important;
+    }
+    &__menu :deep(.el-menu) {
+      width: max-content;
+      min-width: 100%;
+      height: auto !important;
+      padding: 0 10px;
+    }
+    & &__menu :deep(.el-menu-item),
+    & &__menu :deep(.el-sub-menu__title) {
+      height: 40px;
+      margin: 0 3px;
+      line-height: 40px;
+      background: rgb(255 255 255 / 9%) !important;
+      border-radius: 999px;
+    }
+    & &__menu :deep(.el-menu-item.is-active) {
+      background: var(--left-menu-bg-active-color) !important;
+    }
+    &__header {
+      grid-area: 2/1;
+      min-height: 60px;
+      flex-wrap: wrap;
+      padding: 8px 14px;
+      gap: 6px;
+    }
+    &__main {
+      grid-area: 3/1;
+    }
+    &__filters {
+      width: 100%;
+    }
+    &__filters :deep(.site-filter),
+    &__filters :deep(.server-filter) {
+      flex: 1 1 120px;
+      width: auto;
+    }
+    &__nav-toggle,
     &__breadcrumb {
       display: none;
     }
-
-    &.is-collapsed {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    &__header {
-      padding: 0 16px;
-      gap: 8px;
-    }
-
-    &__brand {
-      width: 44px;
-      height: 42px;
-      min-width: 44px;
-      padding: 0 7px;
-      margin-right: auto;
-      font-size: 13px;
-      border-radius: 8px;
-      gap: 8px;
-    }
-
-    &__brand > span {
-      display: none;
-    }
-
-    &__brand .console-brand-mark {
-      width: 30px;
-      height: 30px;
-    }
-
     &__account {
       gap: 0;
-    }
-
-    &__account :deep(.v-user-info) {
-      padding: 0 0 0 6px;
-      margin-left: 0;
-      border: 0;
-    }
-
-    &__account :deep(.el-button) {
-      width: 32px;
-      min-width: 32px;
-    }
-
-    &__directory {
-      position: fixed;
-      top: 64px;
-      bottom: 0;
-      left: 0;
-      z-index: 120;
-      width: 236px;
-    }
-
-    &.is-collapsed &__directory {
-      display: none;
     }
   }
 }

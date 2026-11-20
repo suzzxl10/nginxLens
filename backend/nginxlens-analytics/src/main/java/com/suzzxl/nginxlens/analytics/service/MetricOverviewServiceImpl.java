@@ -1,5 +1,6 @@
 package com.suzzxl.nginxlens.analytics.service;
 
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.ServerMetricRespVO;
 import com.suzzxl.framework.common.exception.ErrorCode;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.OverviewReqVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.OverviewRespVO;
@@ -168,6 +169,14 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
         if (request.getSort() == null || !List.of("requests", "errors", "4xx", "5xx").contains(request.getSort())) throw exception(INVALID_RANGE);
         return paths.selectTopPaths(request.getSiteId(), request.getServerId(), request.getRuleVersion(),
                 utc(request.getStartEpochMillis()), utc(request.getEndEpochMillis()), request.getSort());
+    }
+
+    @Override
+    @TenantIgnore
+    public List<ServerMetricRespVO> getServers(OverviewReqVO request, boolean errors) {
+        validateRange(request);
+        return mapper.selectServers(SettingsServiceImpl.currentTenantId(), request.getSiteId(), request.getServerId(),
+                request.getRuleVersion(), utc(request.getStartEpochMillis()), utc(request.getEndEpochMillis()), errors);
     }
 
     private static LocalDateTime utc(long millis) {

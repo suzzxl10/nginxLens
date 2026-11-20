@@ -1,5 +1,6 @@
 package com.suzzxl.nginxlens.analytics.controller.admin;
 
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.ServerMetricRespVO;
 import com.suzzxl.framework.common.pojo.CommonResult;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.OverviewReqVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.OverviewRespVO;
@@ -15,6 +16,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import static com.suzzxl.framework.common.pojo.CommonResult.success;
 
@@ -44,6 +46,13 @@ public class MetricOverviewController {
     @PreAuthorize("@ss.hasPermission('nginxlens:analytics:query')")
     public CommonResult<List<PathMetricRespVO>> paths(@Valid PathsReqVO request) {
         return success(service.getPaths(request));
+    }
+
+    @GetMapping("/servers")
+    @PreAuthorize("@ss.hasPermission('nginxlens:analytics:query')")
+    public CommonResult<List<ServerMetricRespVO>> servers(@Valid OverviewReqVO request,
+            @RequestParam(defaultValue = "false") boolean errors) {
+        return success(service.getServers(request, errors));
     }
 
     @GetMapping("/timezone")

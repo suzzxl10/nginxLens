@@ -3,9 +3,10 @@
     <article v-for="item in items" :key="item.label" class="metric-card">
       <Icon v-if="item.icon" :icon="item.icon" class="metric-icon" aria-hidden="true" />
       <span>{{ item.label }}</span
-      ><strong>{{ item.value }}</strong
+      ><strong :class="{ 'metric-text': item.text }">{{ item.value }}</strong
       ><small>{{ item.hint }}</small>
       <svg v-if="item.spark" class="metric-spark" viewBox="0 0 100 32" aria-hidden="true">
+        <polygon :points="'0,32 ' + item.spark + ' 100,32'" />
         <polyline :points="item.spark" />
       </svg>
     </article>
@@ -14,7 +15,14 @@
 
 <script setup lang="ts">
 defineProps<{
-  items: { label: string; value: string; hint: string; icon?: string; spark?: string }[]
+  items: {
+    label: string
+    value: string
+    hint: string
+    icon?: string
+    spark?: string
+    text?: boolean
+  }[]
 }>()
 </script>
 
@@ -23,109 +31,152 @@ defineProps<{
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
-  margin: 18px 0;
+  margin: 0 0 18px;
 }
 .metric-card {
-  --start: #2a5cf0;
-  --end: #653cec;
   position: relative;
   isolation: isolate;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(38px, 1fr);
+  align-content: start;
+  align-items: center;
+  gap: 2px 12px;
   min-width: 0;
   padding: 20px 22px;
   overflow: hidden;
-  color: white;
-  background: linear-gradient(130deg, var(--start), var(--end));
   border-radius: 20px;
-  box-shadow: 0 12px 24px -18px var(--end);
-  flex-direction: column;
+  color: white;
+  background: var(--gradient);
+  box-shadow: 0 16px 26px -18px var(--shadow);
+  --gradient: linear-gradient(135deg, #2a5cf0, #5a3bea 70%, #7a4bff);
+  --shadow: #2a5cf0;
 }
 .metric-card:nth-child(4n + 2) {
-  --start: #792ce3;
-  --end: #ba268b;
+  --gradient: linear-gradient(135deg, #7b2ff2, #c0279b 70%, #e23a8e);
+  --shadow: #9628c8;
 }
 .metric-card:nth-child(4n + 3) {
-  --start: #ba2049;
-  --end: #ba4b0a;
+  --gradient: linear-gradient(135deg, #c81e4a, #d4420b 65%, #f07d12);
+  --shadow: #d4420b;
 }
 .metric-card:nth-child(4n) {
-  --start: #0b7974;
-  --end: #087b4e;
+  --gradient: linear-gradient(135deg, #0b7f7a, #0a7d4f 70%, #17a35c);
+  --shadow: #0b7f64;
+}
+.metric-grid:has(.metric-card:nth-child(5)) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.metric-card:nth-child(5) {
+  --gradient: linear-gradient(135deg, #272d69, #454da1);
+  --shadow: #343e81;
+}
+@media (width <= 1359px) {
+  .metric-grid:has(.metric-card:nth-child(5)) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .metric-grid:has(.metric-card:nth-child(5)) > * {
+    grid-column: span 2;
+  }
+  .metric-grid:has(.metric-card:nth-child(5)) > :nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+@media (width <= 1080px) {
+  .metric-grid:has(.metric-card:nth-child(5)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .metric-grid:has(.metric-card:nth-child(5)) > :nth-child(n) {
+    grid-column: auto;
+  }
+  .metric-grid:has(.metric-card:nth-child(5)) > :first-child {
+    grid-column: 1/-1;
+  }
 }
 .metric-card::after {
   position: absolute;
-  right: -46px;
-  bottom: -94px;
+  right: -50px;
+  bottom: -84px;
   z-index: -1;
-  width: 185px;
-  height: 185px;
-  background: rgb(8 10 50 / 12%);
+  width: 190px;
+  height: 190px;
   border-radius: 50%;
+  background: rgb(8 10 50 / 10%);
   content: '';
 }
-.metric-spark {
-  position: absolute;
-  right: 18px;
-  bottom: 15px;
-  width: 28%;
-  max-width: 100px;
-  fill: none;
-  stroke: rgb(255 255 255 / 82%);
-  stroke-width: 2.5;
-  stroke-linejoin: round;
-}
-.metric-card:has(.metric-spark) small {
-  padding-right: 30%;
-}
-.metric-icon {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  padding: 6px;
-  background: rgb(255 255 255 / 16%);
-  border-radius: 10px;
-  box-sizing: content-box;
-}
 .metric-card span {
+  grid-area: 1/1;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
 }
-.metric-icon + span {
-  padding-right: 32px;
+.metric-card .metric-icon {
+  grid-area: 1/2;
+  justify-self: end;
+  padding: 9px;
+  box-sizing: content-box;
+  background: rgb(255 255 255 / 20%);
+  border-radius: 12px;
 }
 .metric-card strong {
-  margin: 14px 0 10px;
-  font-family: var(--workspace-display-font);
-  font-size: clamp(28px, 2.6vw, 40px);
-  font-variant-numeric: tabular-nums;
-  font-weight: 750;
-  line-height: 1.05;
+  grid-area: 2/1/3/-1;
+  font: 800 clamp(26px, 2.5vw, 34px)/1.3 var(--workspace-display-font);
   overflow-wrap: anywhere;
 }
-.metric-card small {
-  font-size: 12px;
-  line-height: 1.5;
+.metric-card .metric-text {
+  font-size: clamp(18px, 1.6vw, 24px);
 }
-@media (width <= 1100px) {
+.metric-card:has(.metric-spark) strong {
+  grid-column: 1;
+}
+.metric-spark {
+  grid-area: 2/2;
+  justify-self: end;
+  width: min(100%, 92px);
+  height: 36px;
+  fill: none;
+  stroke: white;
+  stroke-width: 2;
+}
+.metric-spark polygon {
+  fill: rgb(255 255 255 / 22%);
+  stroke: none;
+}
+.metric-card small {
+  grid-area: 3/1/4/-1;
+  justify-self: start;
+  margin-top: 6px;
+  padding: 2px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: rgb(8 10 50 / 28%);
+  border-radius: 10px;
+}
+@media (width <= 1080px) {
   .metric-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (width <= 520px) {
+@media (width <= 860px) {
   .metric-grid {
-    gap: 10px;
+    gap: 12px;
   }
   .metric-card {
-    padding: 14px;
-    border-radius: 14px;
+    padding: 16px;
+    border-radius: 18px;
   }
-  .metric-icon,
+}
+@media (width <= 520px) {
+  .metric-card {
+    padding: 14px;
+  }
+  .metric-card strong {
+    font-size: 22px;
+  }
+  .metric-card .metric-icon,
   .metric-spark {
     display: none;
   }
-  .metric-icon + span,
-  .metric-card:has(.metric-spark) small {
-    padding-right: 0;
+  .metric-card:has(.metric-spark) strong {
+    grid-column: 1/-1;
   }
 }
 </style>

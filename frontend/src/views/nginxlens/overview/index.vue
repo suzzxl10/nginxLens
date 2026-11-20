@@ -1,64 +1,141 @@
 <template>
-  <AnalyticsPageShell
-    eyebrow="TRAFFIC OVERVIEW"
-    :title="t('analytics.overview.title')"
-    :description="t('analytics.overview.description')"
-  >
+  <AnalyticsPageShell eyebrow="" :title="t('analytics.overview.title')" :description="summary">
     <template #filters>
       <AnalyticsReportFilters
         v-bind="filterProps"
         v-model:site-id="siteId"
         v-model:server-id="serverId"
+      />
+      <span v-if="data?.updatedAtEpochMillis" class="wb-fresh">{{
+        t('analytics.updatedAt', { time: updatedAt })
+      }}</span>
+      <router-link
+        v-if="offline.length && router.hasRoute('NginxLensServer')"
+        class="wb-offline"
+        to="/nginxlens/server"
       >
-        <el-segmented v-model="period" :options="periodOptions" />
-      </AnalyticsReportFilters>
+        <Icon icon="ep:warning" />{{ t('workbench.offlineCount', { count: offline.length }) }}
+      </router-link>
     </template>
     <template #actions>
-      <el-button :loading="loading" @click="load">{{ t('analytics.refresh') }}</el-button>
-    </template>
-    <AnalyticsReportState v-bind="stateProps" @retry="load">
-      <AnalyticsMetricGrid :items="metrics" />
-      <div class="overview-grid">
-        <AnalyticsTrend
-          open
-          :title="t('analytics.overview.trend')"
-          :description="t('analytics.overview.trendHint')"
-          :points="series"
-          :timezone="timezone"
-        />
-        <AnalyticsDataPanel
-          open
-          class="status-panel"
-          :title="t('analytics.overview.status')"
-          :description="t('analytics.overview.statusHint')"
-          :empty-description="t('analytics.noData')"
-          :rows="statusRows"
-        />
-        <AnalyticsDataPanel
-          open
-          class="path-panel"
-          :title="t('analytics.overview.paths')"
-          :description="t('analytics.pathRankingHint')"
-          :empty-description="t('analytics.noData')"
-          :rows="pathRows"
-        />
-        <AnalyticsDataPanel
-          open
-          class="referrer-panel"
-          :title="t('analytics.visitors.dimensions.referrer')"
-          :description="t('analytics.overview.visitorScope')"
-          :empty-description="visitorEmpty"
-          :rows="referrers"
+      <el-select v-model="period" class="wb-period" :aria-label="t('workbench.period')">
+        <template #prefix><Icon icon="ep:calendar" /></template>
+        <template #label="{ label }"
+          >{{ label
+          }}{{
+            period === 'today' && range
+              ? ' ' +
+                hourLabel(range.startEpochMillis) +
+                ' — ' +
+                hourLabel(Math.min(Date.now(), range.endEpochMillis))
+              : ''
+          }}</template
         >
-          <template #chart><Echart :options="referrerChart" height="130px" /></template>
-        </AnalyticsDataPanel>
-        <AnalyticsDataPanel
-          open
-          class="region-panel"
-          :title="t('analytics.visitors.dimensions.region')"
-          :description="t('analytics.visitors.ranking')"
-          :empty-description="visitorEmpty"
-          :rows="regions"
+        <el-option
+          v-for="option in periodOptions"
+          :key="option.value"
+          :value="option.value"
+          :label="option.label"
+        />
+      </el-select>
+      <el-button
+        circle
+        :loading="loading"
+        :aria-label="t('analytics.refresh')"
+        :title="t('analytics.refresh')"
+        @click="load"
+        ><Icon icon="ep:refresh"
+      /></el-button>
+    </template>
+    <AnalyticsReportState compact v-bind="stateProps" @retry="load">
+      <AnalyticsMetricGrid :items="metrics" />
+      <div class="wb-grid overview-grid">
+        <section class="wb-panel wb-wide wb-trend">
+          <header
+            ><div
+              ><h2>{{ t('workbench.pvTrend') }}</h2
+              ><p>{{
+                t(period === 'today' ? 'workbench.trendCompare' : 'analytics.overview.trendHint')
+              }}</p></div
+            ></header
+          >
+          <Echart
+            v-if="series.length || previousSeries.length"
+            :options="trendChart"
+            height="370px"
+            not-merge
+          />
+          <el-empty v-else :description="t('analytics.noData')" :image-size="72" />
+        </section>
+        <section class="wb-panel">
+          <header
+            ><div
+              ><h2>{{ t('workbench.todo') }}</h2
+              ><p>{{ t('workbench.todoHint') }}</p></div
+            ><span v-if="data" class="wb-tag">{{ issues.length }}</span></header
+          >
+          <ul v-if="issues.length" class="wb-todos">
+            <li v-for="item in issues" :key="item.title" :class="item.tone"
+              ><span class="wb-todo-icon"><Icon icon="ep:warning" :size="19" /></span
+              ><div
+                ><b>{{ item.title }}</b
+                ><p>{{ item.detail }}</p
+                ><router-link v-if="item.to" :to="item.to" class="wb-link"
+                  >{{ item.action }} →</router-link
+                ></div
+              ></li
+            >
+          </ul>
+          <p v-else class="wb-neutral">{{
+            t(data ? 'workbench.noIssues' : 'analytics.waitingData')
+          }}</p>
+        </section>
+        <WorkbenchLive :site-id="siteId" :server-id="serverId" :timezone="timezone" />
+        <section class="wb-panel path-panel">
+          <header
+            ><div
+              ><h2>{{ t('workbench.hotPaths') }}</h2
+              ><p>{{ t('workbench.pathsHint') }}</p></div
+            ></header
+          >
+          <WorkbenchRanking
+            v-if="pathRows.length"
+            :rows="pathRows"
+            :total="data?.requestCount || 0"
+            ordered
+          />
+          <el-empty v-else :description="t('analytics.noData')" :image-size="64" />
+        </section>
+        <section class="wb-panel referrer-panel">
+          <header
+            ><div
+              ><h2>{{ t('analytics.visitors.dimensions.referrer') }}</h2
+              ><p>{{ t('analytics.overview.visitorScope') }}</p></div
+            ></header
+          >
+          <WorkbenchDonut :rows="referrers" :unit="t('workbench.requests')" :empty="visitorEmpty" />
+        </section>
+        <section class="wb-panel region-panel"
+          ><header
+            ><div
+              ><h2>{{ t('workbench.regions') }}</h2
+              ><p>{{ t('workbench.regionsHint') }}</p></div
+            ></header
+          >
+          <WorkbenchRanking v-if="regions.length" :rows="regions" :total="refTotal.toString()" />
+          <el-empty v-else :description="visitorEmpty" :image-size="64" />
+          <router-link class="wb-link" to="/nginxlens/visitors"
+            >{{ t('workbench.seeVisitors') }} →</router-link
+          >
+        </section>
+        <WorkbenchCoverage
+          v-if="range"
+          :site-id="siteId"
+          :server-id="serverId"
+          :range="range"
+          :timezone="timezone"
+          :servers="servers"
+          :coverage="data?.coverage"
         />
       </div>
       <p class="updated-at">{{ t('analytics.updatedAt', { time: updatedAt }) }}</p>
@@ -67,12 +144,23 @@
 </template>
 
 <script setup lang="ts">
+import type { RouteLocationRaw } from 'vue-router'
 import type { EChartsOption } from 'echarts'
 import { Echart } from '@/components/Echart'
 import AnalyticsMetricGrid from '../analytics/components/AnalyticsMetricGrid.vue'
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
-import AnalyticsDataPanel from '../analytics/components/AnalyticsDataPanel.vue'
-import AnalyticsTrend from '../analytics/components/AnalyticsTrend.vue'
+import WorkbenchDonut from '../analytics/components/WorkbenchDonut.vue'
+import WorkbenchRanking from '../analytics/components/WorkbenchRanking.vue'
+import WorkbenchLive from '../analytics/components/WorkbenchLive.vue'
+import {
+  getSeries,
+  getOverview,
+  type AnalyticsOverviewVO,
+  type AnalyticsSeriesPoint
+} from '@/api/nginxlens/analytics'
+import WorkbenchCoverage from '../analytics/components/WorkbenchCoverage.vue'
+import { hasPermission } from '@/directives/permission/hasPermi'
+import { dailyRange, dateInTimezone, shiftDate } from '../analytics/timeRange'
 import AnalyticsReportFilters from '../analytics/components/AnalyticsReportFilters.vue'
 import AnalyticsReportState from '../analytics/components/AnalyticsReportState.vue'
 import { useAnalyticsReport } from '../analytics/useAnalyticsReport'
@@ -80,6 +168,7 @@ import { formatCount as number } from '../analytics/formatCount'
 
 defineOptions({ name: 'NginxLensOverview' })
 const { t } = useI18n()
+const router = useRouter()
 const {
   filterProps,
   stateProps,
@@ -89,6 +178,8 @@ const {
   data,
   metricData,
   visitorRows,
+  servers,
+  range,
   series,
   paths,
   timezone,
@@ -101,27 +192,217 @@ const periodOptions = computed(() => [
   { label: t('analytics.period.month'), value: 'month' }
 ])
 const pathRows = computed(() =>
-  paths.value.map((item) => ({
+  paths.value.slice(0, 5).map((item) => ({
     label: item.path === '[other]' ? t('analytics.otherPaths') : item.path,
-    value: number(item.requestCount)
+    count: item.requestCount
   }))
 )
-const colors = ['#2a5cf0', '#7b2ff2', '#0a8f84', '#c81f3c', '#d07a00']
-const statusRows = computed(() => {
-  const report = metricData.value
-  return report
-    ? [
-        report.status2xxCount,
-        report.status3xxCount,
-        report.status4xxCount,
-        report.status5xxCount,
-        report.otherStatusCount
-      ].map((count, index) => ({
-        label: ['2xx', '3xx', '4xx', '5xx', t('analytics.visitors.labels._other')][index]!,
-        color: ['#0a8f84', '#2a5cf0', '#d07a00', '#c81f3c', '#7d85a6'][index],
-        value: number(count)
-      }))
-    : []
+
+const previous = ref<AnalyticsOverviewVO>()
+const previousSeries = ref<AnalyticsSeriesPoint[]>([])
+const hourMs = 3600000
+const offline = computed(() =>
+  servers.value.filter(
+    (server) =>
+      server.agentStatus?.status === 'offline' && (!serverId.value || server.id === serverId.value)
+  )
+)
+const canProgress = hasPermission(['nginxlens:source:query', 'nginxlens:server:query'])
+
+watch(range, async (window, _, cleanup) => {
+  let valid = true
+  cleanup(() => {
+    valid = false
+  })
+  previous.value = undefined
+  previousSeries.value = []
+
+  if (!window) return
+  const params = { siteId: siteId.value, serverId: serverId.value || undefined, ruleVersion: 1 }
+
+  if (period.value !== 'today') return
+  const day = dateInTimezone(window.startEpochMillis, timezone.value)
+  const prev = dailyRange(shiftDate(day, -1), timezone.value)
+  // 时钟跳变的自然日没有一一对应的小时，避免比较不同长度的时段。
+  if (
+    prev.endEpochMillis - prev.startEpochMillis !== 24 * hourMs ||
+    dailyRange(day, timezone.value).endEpochMillis - window.startEpochMillis !== 24 * hourMs
+  )
+    return
+  const [report, points] = await Promise.all([
+    getOverview({
+      ...params,
+      startEpochMillis: prev.startEpochMillis,
+      endEpochMillis: Math.min(
+        prev.endEpochMillis,
+        prev.startEpochMillis + window.endEpochMillis - window.startEpochMillis
+      )
+    }).catch(() => undefined),
+    getSeries({ ...params, ...prev, timezone: timezone.value, granularity: 'hour' }).catch(() => [])
+  ])
+  if (valid) {
+    previous.value = report
+    previousSeries.value = points
+  }
+})
+const hourLabel = (time: number) =>
+  new Intl.DateTimeFormat(undefined, {
+    timeZone: timezone.value,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).format(time)
+const hours = computed(() => {
+  if (!range.value) return []
+  const day = dailyRange(
+    dateInTimezone(range.value.endEpochMillis - 1, timezone.value),
+    timezone.value
+  )
+  return Array.from(
+    { length: Math.ceil((day.endEpochMillis - day.startEpochMillis) / hourMs) },
+    (_, i) => day.startEpochMillis + i * hourMs
+  )
+})
+const issues = computed(() => {
+  const report = data.value
+  const result: {
+    tone: string
+    title: string
+    detail: string
+    to?: RouteLocationRaw
+    action: string
+  }[] = []
+  if (!report) return []
+  if (BigInt(report.status5xxCount) > 0n)
+    result.push({
+      tone: 'bad',
+      title: t('workbench.serverErrors'),
+      detail: t('workbench.count', { count: number(report.status5xxCount) }),
+      to: '/nginxlens/errors',
+      action: t('analytics.errors.title')
+    })
+  if (offline.value.length)
+    result.push({
+      tone: 'warn',
+      title: t('workbench.offlineCount', { count: offline.value.length }),
+      detail: offline.value.map((server) => server.name).join(' · '),
+      to: router.hasRoute('NginxLensServer') ? '/nginxlens/server' : undefined,
+      action: t('server.title')
+    })
+  if (report.coverage && ['partial', 'missing'].includes(report.coverage.state))
+    result.push({
+      tone: 'warn',
+      title: t('workbench.coverage'),
+      detail: t('analytics.coverage.states.' + report.coverage.state),
+      to: canProgress
+        ? { path: '/nginxlens/collection', query: { tab: 'progress', siteId: siteId.value } }
+        : undefined,
+      action: t('analytics.collection.progress')
+    })
+  if (!report.distinctComplete)
+    result.push({
+      tone: 'info',
+      title: t('workbench.noSketch'),
+      detail: t('analytics.distinctIncomplete'),
+      to: undefined,
+      action: ''
+    })
+  return result
+})
+const delta = (key: 'pageViewCount' | 'requestCount' | 'uniqueIpCount' | 'visitorCount') => {
+  const report = data.value,
+    prev = previous.value
+  if (
+    !report ||
+    !prev ||
+    ![report, prev].every(
+      (r) => r.coverage && ['complete', 'no_traffic'].includes(r.coverage.state)
+    )
+  )
+    return undefined
+  if (
+    (key === 'visitorCount' || key === 'uniqueIpCount') &&
+    (!report.distinctComplete || !prev.distinctComplete)
+  )
+    return undefined
+  const now = report[key],
+    old = prev[key]
+  if (now == null || old == null || BigInt(old) === 0n) return undefined
+  const rate = Number(((BigInt(now) - BigInt(old)) * 1000n) / BigInt(old)) / 10
+  return t('workbench.change', { value: (rate > 0 ? '+' : '') + rate.toFixed(1) + '%' })
+}
+const summary = computed(() =>
+  metricData.value
+    ? t('workbench.summary', {
+        count: number(metricData.value.pageViewCount),
+        items: issues.value.length
+      })
+    : t('analytics.overview.description')
+)
+const trendChart = computed<EChartsOption>(() => {
+  const today = period.value === 'today'
+  const ticks = today ? hours.value : series.value.map((row) => row.bucketStartEpochMillis)
+  const current = new Map(
+    series.value.map((row) => [row.bucketStartEpochMillis, row.pageViewCount])
+  )
+  const old = new Map(
+    previousSeries.value.map((row) => [hourLabel(row.bucketStartEpochMillis), row.pageViewCount])
+  )
+  const axis = ticks.map((time) =>
+    today
+      ? hourLabel(time)
+      : new Intl.DateTimeFormat(undefined, {
+          timeZone: timezone.value,
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit'
+        }).format(time)
+  )
+  return {
+    aria: { enabled: true },
+    animation: false,
+    color: ['#2a5cf0', '#7d85a6'],
+    legend: { top: 0, right: 4, icon: 'roundRect', itemWidth: 15, itemHeight: 3 },
+    grid: { left: 50, right: 14, top: 38, bottom: 28 },
+    tooltip: { trigger: 'axis', renderMode: 'richText' },
+    xAxis: { type: 'category', data: axis, boundaryGap: false },
+    yAxis: { type: 'value', minInterval: 1 },
+    series: [
+      {
+        type: 'line',
+        name: t(today ? 'analytics.period.today' : 'analytics.metrics.pv'),
+        smooth: true,
+        showSymbol: false,
+        areaStyle: { opacity: 0.14 },
+        lineStyle: { width: 3 },
+        markPoint: current.size
+          ? {
+              symbol: 'roundRect',
+              symbolSize: [74, 22],
+              symbolOffset: [0, -18],
+              itemStyle: { color: '#181e55' },
+              label: { color: '#fff', formatter: (p) => number(String(p.value)) },
+              data: [{ name: t('workbench.peak'), type: 'max' }]
+            }
+          : undefined,
+        data: ticks.map((time) => (current.has(time) ? String(current.get(time)) : null))
+      },
+      ...(today && old.size
+        ? [
+            {
+              type: 'line' as const,
+              name: t('workbench.yesterday'),
+              smooth: true,
+              showSymbol: false,
+              lineStyle: { type: 'dashed' as const },
+              data: ticks.map((time) =>
+                old.has(hourLabel(time)) ? String(old.get(hourLabel(time))) : null
+              )
+            }
+          ]
+        : [])
+    ]
+  }
 })
 const visitorEmpty = computed(() =>
   t(visitorRows.value || loading.value ? 'analytics.visitors.empty' : 'analytics.loadError')
@@ -129,34 +410,23 @@ const visitorEmpty = computed(() =>
 const referrers = computed(() =>
   (visitorRows.value ?? [])
     .filter((row) => row.dimension === 'referrer')
-    .map((row, index) => ({
+    .map((row) => ({
       label: t(`analytics.visitors.labels.${row.label}`),
-      value: number(row.requestCount),
-      count: Number(row.requestCount),
-      color: colors[index % colors.length]
+      count: row.requestCount
     }))
+)
+const refTotal = computed(() =>
+  referrers.value.reduce((total, row) => total + BigInt(row.count), 0n)
 )
 const regions = computed(() =>
   (visitorRows.value ?? [])
     .filter((row) => row.dimension === 'region')
+    .slice(0, 4)
     .map((row) => ({
       label: row.label.startsWith('_') ? t(`analytics.visitors.labels.${row.label}`) : row.label,
-      value: number(row.requestCount)
+      count: row.requestCount
     }))
 )
-const referrerChart = computed<EChartsOption>(() => ({
-  aria: { enabled: true },
-  animation: false,
-  color: colors,
-  series: [
-    {
-      type: 'pie',
-      radius: ['58%', '85%'],
-      label: { show: false },
-      data: referrers.value.map((row) => ({ name: row.label, value: row.count }))
-    }
-  ]
-}))
 const spark = (key: 'pageViewCount' | 'requestCount') => {
   const values = series.value.map((point) => Number(point[key]))
   if (values.length < 2) return undefined
@@ -171,30 +441,32 @@ const metrics = computed(() => [
     spark: spark('pageViewCount'),
     label: t('analytics.metrics.pv'),
     value: number(metricData.value?.pageViewCount),
-    hint: t('analytics.metrics.pvHint')
+    hint: delta('pageViewCount') ?? t('analytics.metrics.pvHint')
   },
   {
     icon: 'ep:user',
     label: t('analytics.metrics.uv'),
     value: metricData.value?.distinctComplete ? number(metricData.value.visitorCount) : '—',
-    hint: t(
-      data.value && !data.value.distinctComplete
-        ? 'analytics.distinctIncomplete'
-        : 'analytics.overview.uvHint'
-    )
+    hint:
+      delta('visitorCount') ??
+      t(
+        data.value && !data.value.distinctComplete
+          ? 'analytics.distinctIncomplete'
+          : 'analytics.overview.uvHint'
+      )
   },
   {
     icon: 'ep:location',
     label: t('analytics.metrics.uniqueIp'),
     value: metricData.value?.distinctComplete ? number(metricData.value.uniqueIpCount) : '—',
-    hint: t('analytics.overview.ipHint')
+    hint: delta('uniqueIpCount') ?? t('analytics.overview.ipHint')
   },
   {
     icon: 'ep:data-line',
     spark: spark('requestCount'),
     label: t('analytics.metrics.requests'),
     value: number(metricData.value?.requestCount),
-    hint: t('analytics.metrics.requestsHint')
+    hint: delta('requestCount') ?? t('analytics.metrics.requestsHint')
   }
 ])
 const updatedAt = computed(() =>
@@ -209,46 +481,3 @@ const updatedAt = computed(() =>
     : t('analytics.waitingData')
 )
 </script>
-
-<style scoped lang="scss">
-.overview-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-.overview-grid > :first-child {
-  grid-column: span 2;
-}
-.status-panel {
-  --panel-accent: #d07a00;
-}
-.referrer-panel {
-  --panel-accent: #2a5cf0;
-}
-.region-panel {
-  --panel-accent: #0a8f84;
-}
-.path-panel :deep(.data-rows),
-.region-panel :deep(.data-rows) {
-  max-height: 320px;
-  overflow-y: auto;
-}
-.updated-at {
-  margin: 14px 0;
-  font-size: 12px;
-  color: var(--workspace-muted);
-}
-@media (width <= 1000px) {
-  .overview-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (width <= 660px) {
-  .overview-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .overview-grid > :first-child {
-    grid-column: auto;
-  }
-}
-</style>

@@ -80,3 +80,12 @@ export const getVisitorStats = (params: AnalyticsOverviewParams) =>
     url: '/nginxlens/analytics/visitors',
     params
   })
+
+export interface ServerMetric {
+  serverId: string
+  requestCount: AnalyticsCount
+  status5xxCount: AnalyticsCount
+}
+
+export const getServerMetrics = (params: AnalyticsOverviewParams & { errors: boolean }) =>
+  request.get<ServerMetric[]>({ url: '/nginxlens/analytics/servers', params })

@@ -7,7 +7,10 @@
         <p>{{ description }}</p>
       </div>
       <div v-if="$slots.actions || $slots.filters" class="analytics-page__actions">
-        <slot name="filters"></slot><slot name="actions"></slot>
+        <Teleport v-if="active && $slots.filters" :to="toolbar || 'body'" :disabled="!toolbar"
+          ><slot name="filters"></slot
+        ></Teleport>
+        <slot name="actions"></slot>
       </div>
     </header>
     <div v-if="demo" class="demo-notice" role="status">{{ t('analytics.demoNotice') }}</div>
@@ -18,6 +21,14 @@
 </template>
 
 <script setup lang="ts">
+const toolbar = inject<Ref<HTMLElement | null> | null>('workbenchToolbar', null)
+const active = ref(true)
+onActivated(() => {
+  active.value = true
+})
+onDeactivated(() => {
+  active.value = false
+})
 const props = withDefaults(
   defineProps<{
     titleId?: string
@@ -41,7 +52,7 @@ const privacyText = computed(() => props.privacy ?? t('analytics.privacy'))
 .analytics-page {
   max-width: 1440px;
   min-height: calc(100vh - 150px);
-  padding: 8px 0 32px;
+  padding: 0 0 32px;
   margin: 0 auto;
   color: var(--workspace-ink);
   background: transparent;
@@ -51,13 +62,13 @@ const privacyText = computed(() => props.privacy ?? t('analytics.privacy'))
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  margin: 12px 0 28px;
+  margin: 0 0 20px;
 }
 .analytics-page__eyebrow {
   display: none;
 }
 h1 {
-  margin: 8px 0 6px;
+  margin: 0 0 2px;
   font-size: clamp(24px, 2.2vw, 28px);
   font-weight: 800;
   line-height: 1.15;

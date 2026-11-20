@@ -1,6 +1,6 @@
 <template>
   <div v-loading="loading && !hasData" :aria-busy="loading">
-    <div class="report-status">
+    <div v-if="!compact" class="report-status">
       <div v-if="coverage" class="report-status__summary" role="status">
         <span
           class="report-status__dot"
@@ -50,6 +50,7 @@
 import type { AnalyticsCoverage } from '@/api/nginxlens/analytics'
 
 const props = defineProps<{
+  compact?: boolean
   siteId: string
   sitesLoaded: boolean
   siteError: boolean
