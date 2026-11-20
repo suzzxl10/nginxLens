@@ -2,39 +2,21 @@
   <main class="login-layout">
     <section class="brand-side" :aria-label="t('login.productName')">
       <div class="brand">
-        <BrandMark />
-        <span>{{ t('login.productName') }}</span>
+        <span class="brand-mark"><Icon icon="ep:trend-charts" :size="22" /></span>
+        <span class="brand-name"
+          ><b>{{ t('login.productName') }}</b
+          ><small>nginxLens</small></span
+        >
       </div>
       <div class="brand-copy">
-        <div class="eyebrow">{{ t('login.productLabel') }}</div>
+        <span class="eyebrow">{{ t('login.productLabel') }}</span>
         <h1>{{ t('login.headlineFirst') }}<br />{{ t('login.headlineSecond') }}</h1>
         <p>{{ t('login.intro') }}</p>
-        <div class="scene" aria-hidden="true">
-          <div class="scene-art">
-            <svg viewBox="0 0 1536 1024" fill="none">
-              <path class="flow" d="M215 786 C250 750 400 748 540 742 C720 734 820 734 867 704" />
-              <path
-                class="flow flow--two"
-                d="M430 816 C466 780 650 764 748 747 C817 734 860 727 867 704"
-              />
-              <path
-                class="flow flow--three"
-                d="M647 844 C682 807 800 790 840 754 C862 736 869 715 867 704"
-              />
-              <path
-                class="tracer"
-                d="M647 528 C670 517 684 495 697 505 S710 514 722 493 S738 500 751 484 S776 450 790 460 S816 476 831 454 S861 424 880 449 S906 446 925 427 S948 396 972 400 S1007 421 1025 415 S1054 401 1074 369 S1120 312 1146 300"
-              />
-              <circle class="pulse" cx="1348" cy="332" r="15" />
-              <circle class="pulse pulse--two" cx="1348" cy="455" r="15" />
-              <circle class="pulse pulse--three" cx="1348" cy="517" r="15" />
-            </svg>
-          </div>
-        </div>
       </div>
+      <LoginMap />
     </section>
     <section class="form-side">
-      <header class="top-tools"><ThemeSwitch /><LocaleDropdown /></header>
+      <header class="top-tools"><ThemeSwitch /><LocaleDropdown workbench /></header>
       <div class="login-stage">
         <div class="form-wrap">
           <LoginForm />
@@ -49,9 +31,9 @@
     </section>
   </main>
 </template>
+
 <script lang="ts" setup>
 import { moduleConfig } from '@/config/modules'
-import BrandMark from '@/components/Workspace/BrandMark.vue'
 import { ThemeSwitch } from '@/layout/components/ThemeSwitch'
 import { LocaleDropdown } from '@/layout/components/LocaleDropdown'
 import {
@@ -62,192 +44,252 @@ import {
   SSOLoginVue,
   ForgetPasswordForm
 } from './components'
+import LoginMap from './components/LoginMap.vue'
 
 defineOptions({ name: 'Login' })
 const { t } = useI18n()
 const currentYear = new Date().getFullYear()
 </script>
+
 <style scoped lang="scss">
 .login-layout {
+  --login-field: #868eb0;
+  --login-brand: #2a5cf0;
+
+  position: relative;
   display: grid;
-  min-height: 100%;
-  grid-template-columns: minmax(400px, 0.95fr) minmax(480px, 1.05fr);
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  font-size: 15px;
+  line-height: 1.6;
+  grid-template-columns: minmax(0, 1.08fr) minmax(460px, 0.92fr);
+}
+:global(html.dark) .login-layout {
+  --login-field: var(--el-border-color);
 }
 .brand-side {
   display: flex;
-  padding: 44px 56px 32px;
+  min-width: 0;
+  padding: 32px 48px 22px;
   overflow: hidden;
-  color: #f0f8f4;
-  background: radial-gradient(ellipse at 65% 45%, #18345a, #081225 72%);
+  color: #c9cff0;
+  background:
+    radial-gradient(640px 460px at 100% 0, rgb(90 59 234 / 34%), transparent 70%),
+    radial-gradient(560px 420px at 0 100%, rgb(42 92 240 / 26%), transparent 70%),
+    linear-gradient(180deg, #181e55, #10143a);
   flex-direction: column;
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 21px;
-  font-weight: 600;
 }
-.brand .console-brand-mark {
-  width: 40px;
-  height: 40px;
-  flex: none;
+.brand-mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  color: white;
+  background: linear-gradient(135deg, #3d7bff, #8a3ff2);
+  border-radius: 13px;
+  box-shadow: 0 10px 20px -8px rgb(90 80 255 / 90%);
+  place-items: center;
+}
+.brand-name {
+  display: grid;
+}
+.brand-name b {
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  color: white;
+}
+.brand-name small {
+  font-size: 12px;
+  color: #aab2e0;
 }
 .brand-copy {
-  margin: auto 0;
-  padding: 24px 0 8px;
+  padding-top: 35px;
 }
 .eyebrow {
-  margin-bottom: 22px;
-  font-size: 11px;
-  letter-spacing: 2px;
-  color: #9cbdda;
+  display: inline-flex;
+  min-height: 26px;
+  padding: 0 12px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #141a3d;
+  background: #ffd84d;
+  border-radius: 999px;
 }
 .brand-copy h1 {
-  margin: 0 0 20px;
-  font-size: clamp(32px, 2.8vw, 42px);
-  font-weight: 400;
-  line-height: 1.45;
+  margin: 14px 0 0;
+  font-size: clamp(30px, 3vw, 44px);
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: white;
 }
 .brand-copy p {
-  max-width: 360px;
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.8;
-  color: #b4cadf;
-}
-.scene {
-  width: 100%;
-  max-width: 540px;
-  aspect-ratio: 3 / 2;
-  margin: 10px auto 0;
-}
-.scene-art {
-  width: 100%;
-  height: 100%;
-  background:
-    linear-gradient(120deg, #5987d9 48%, #ddb771),
-    url('@/assets/login-observatory.png') center / contain no-repeat;
-  background-blend-mode: color;
-  mask-image: radial-gradient(ellipse at center, black 55%, transparent 82%);
-  animation: float 9s ease-in-out infinite;
-}
-.scene svg {
-  width: 100%;
-  height: 100%;
-}
-.flow,
-.tracer {
-  fill: none;
-  stroke: #94c6ff;
-  stroke-width: 4.5;
-  stroke-linecap: round;
-  stroke-dasharray: 24 850;
-  animation: trace 4.8s linear infinite;
-}
-.flow--two {
-  animation-delay: -1.6s;
-}
-.flow--three {
-  animation-delay: -3.2s;
-}
-.tracer {
-  stroke: #bdd8ff;
-  stroke-dasharray: 38 750;
-  animation-duration: 6s;
-}
-.pulse {
-  fill: none;
-  stroke: #70a7ff;
-  stroke-width: 2;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: pulse 3.6s ease-in-out infinite;
-}
-.pulse--two {
-  animation-delay: -1.2s;
-}
-.pulse--three {
-  stroke: #ddb771;
-  animation-delay: -2.4s;
+  max-width: 36em;
+  margin-top: 10px;
 }
 .form-side {
   display: flex;
   min-width: 0;
-  padding: 36px 56px 24px;
+  padding: 24px 48px 20px;
   color: var(--workspace-ink);
-  background: var(--workspace-surface);
+  background: var(--workspace-subtle);
   flex-direction: column;
 }
 .top-tools {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 20px;
+  gap: 10px;
+}
+.top-tools :deep(.el-button),
+.top-tools :deep(.wb-language) {
+  width: auto;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 12px;
+  color: var(--workspace-ink);
+  background: var(--workspace-surface);
+  border: 1px solid var(--login-field);
+  border-radius: 999px;
+}
+.top-tools :deep(button:hover) {
+  color: var(--workspace-accent);
+  border-color: var(--workspace-accent);
 }
 .login-stage {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 65px 0;
+  display: grid;
+  padding: 28px 0;
   flex: 1;
+  grid-template-columns: minmax(0, 440px);
+  align-content: center;
+  justify-content: center;
 }
 .form-wrap {
-  width: 100%;
-  max-width: 370px;
+  min-width: 0;
+  padding: 36px 36px 38px;
+  background: var(--workspace-surface);
+  border-radius: 20px;
+  box-shadow:
+    0 1px 2px rgb(20 26 61 / 5%),
+    0 24px 48px -24px rgb(20 26 61 / 30%);
 }
 .form-wrap :deep(.login-intro) {
-  margin-bottom: 32px;
+  margin-bottom: 22px;
 }
 .form-wrap :deep(h2) {
-  padding: 0;
   margin: 0;
-  font-size: 32px !important;
-  font-weight: 600;
+  font-size: 30px !important;
+  font-weight: 800;
   line-height: 1.3;
-  letter-spacing: -0.02em;
-  text-align: left !important;
+  text-align: start !important;
+}
+.form-wrap :deep(.login-intro p) {
+  margin-top: 2px;
+  color: var(--workspace-muted);
 }
 .form-wrap :deep(.el-form-item) {
   margin-bottom: 22px;
 }
 .form-wrap :deep(.el-form-item__label) {
-  padding-bottom: 8px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--workspace-ink);
 }
 .form-wrap :deep(.el-input__wrapper) {
-  min-height: 48px;
-  border-radius: 8px;
+  min-height: 50px;
+  padding: 0 14px;
+  background: var(--workspace-surface);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--login-field) inset;
 }
-.form-wrap :deep(.el-button--primary) {
-  min-height: 48px;
+.form-wrap :deep(.el-input__wrapper.is-focus) {
+  box-shadow:
+    0 0 0 1px var(--login-brand) inset,
+    0 0 0 4px rgb(42 92 240 / 20%);
+}
+.form-wrap :deep(.el-form-item.is-error .el-input__wrapper) {
+  box-shadow: 0 0 0 1px var(--el-color-danger) inset;
+}
+.form-wrap :deep(.el-input__inner) {
+  font-size: 15px;
+}
+.form-wrap :deep(.el-input__inner::placeholder),
+.form-wrap :deep(.el-input__prefix),
+.form-wrap :deep(.el-input__suffix) {
+  color: var(--workspace-muted);
+}
+.form-wrap :deep(.el-input__inner:-webkit-autofill) {
+  -webkit-text-fill-color: var(--workspace-ink);
+  box-shadow: 0 0 0 100px var(--workspace-surface) inset;
+}
+.form-wrap :deep(.login-remember .el-form-item) {
+  margin-bottom: 18px;
+}
+.form-wrap :deep(.el-checkbox__inner) {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+}
+.form-wrap :deep(.el-checkbox__inner::after) {
+  top: 3px;
+  left: 6px;
+}
+.form-wrap :deep(.el-checkbox) {
+  height: 24px;
+}
+.form-wrap :deep(.el-checkbox__label) {
   font-weight: 600;
-  border-radius: 8px;
+  color: var(--workspace-ink);
+}
+.form-wrap :deep(.login-password-toggle) {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  margin-inline-end: -6px;
+  color: var(--workspace-muted);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  place-items: center;
+}
+.form-wrap :deep(.login-password-toggle:hover) {
+  color: var(--workspace-ink);
+  background: var(--workspace-subtle);
+}
+.form-wrap :deep(.login-submit .el-form-item) {
+  margin-bottom: 0;
+}
+.form-wrap :deep(.login-submit .el-button) {
+  min-height: 52px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  background: linear-gradient(90deg, #2a5cf0, #5a3bea);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 14px 22px -12px rgb(42 92 240 / 95%);
+}
+.form-wrap :deep(.login-submit .el-button:hover) {
+  background: linear-gradient(90deg, #1f4fd8, #4a2fd6);
 }
 footer {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--workspace-muted);
   text-align: center;
 }
-@keyframes trace {
-  to {
-    stroke-dashoffset: -874;
-  }
-}
-@keyframes pulse {
-  50% {
-    opacity: 0.3;
-    transform: scale(1.7);
-  }
-}
-@keyframes float {
-  50% {
-    transform: translateY(-8px);
-  }
-}
-@media (width <= 1050px) {
+@media (width <= 1100px) {
   .login-layout {
-    grid-template-columns: minmax(300px, 0.85fr) minmax(400px, 1.15fr);
+    grid-template-columns: minmax(0, 1fr) minmax(400px, 1fr);
   }
   .brand-side,
   .form-side {
@@ -255,40 +297,62 @@ footer {
     padding-left: 32px;
   }
 }
-@media (width <= 760px) {
+@media (width <= 860px) {
   .login-layout {
     display: flex;
     flex-direction: column;
   }
   .brand-side {
-    padding: 24px;
-  }
-  .brand .console-brand-mark {
-    width: 33px;
-    height: 33px;
+    padding: 18px 20px 22px;
+    flex: none;
   }
   .brand-copy {
-    display: none;
+    padding-top: 20px;
+  }
+  .brand-copy h1 {
+    margin-top: 12px;
+    font-size: 28px;
+  }
+  .top-tools {
+    position: absolute;
+    top: 19px;
+    right: 20px;
   }
   .form-side {
-    min-height: calc(100dvh - 81px);
-    padding: 24px 26px;
+    padding: 0 20px 18px;
     flex: 1;
   }
   .login-stage {
-    align-items: flex-start;
-    padding: 48px 0 42px;
+    padding: 20px 0 22px;
+    align-content: start;
+  }
+  .form-wrap {
+    padding: 26px 22px 28px;
   }
   .form-wrap :deep(h2) {
-    font-size: 29px !important;
+    font-size: 27px !important;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .scene-art,
-  .flow,
-  .tracer,
-  .pulse {
-    animation: none;
+@media (width <= 520px) {
+  .brand-copy p {
+    display: none;
+  }
+}
+@media (width > 860px) and (height <= 679px) {
+  .brand-side {
+    padding-top: 22px;
+    padding-bottom: 16px;
+  }
+  .form-side {
+    padding-top: 16px;
+    padding-bottom: 12px;
+  }
+  .login-stage {
+    padding: 12px 0;
+  }
+  .form-wrap {
+    padding-top: 26px;
+    padding-bottom: 28px;
   }
 }
 </style>

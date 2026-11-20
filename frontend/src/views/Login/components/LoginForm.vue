@@ -8,11 +8,13 @@
     label-position="top"
     label-width="120px"
     size="large"
+    @submit.prevent="getCode"
   >
     <el-row class="mx-[-10px]">
       <el-col :span="24" class="px-10px">
         <div class="login-intro">
           <LoginFormTitle class="w-full" />
+          <p>{{ t('login.signInHint') }}</p>
         </div>
       </el-col>
       <el-col :span="24" class="px-10px">
@@ -33,7 +35,6 @@
             autocomplete="username"
             :placeholder="t('login.usernamePlaceholder')"
             :prefix-icon="iconAvatar"
-            @keyup.enter="getCode()"
           />
         </el-form-item>
       </el-col>
@@ -44,13 +45,23 @@
             autocomplete="current-password"
             :placeholder="t('login.passwordPlaceholder')"
             :prefix-icon="iconLock"
-            show-password
-            type="password"
-            @keyup.enter="getCode()"
-          />
+            :type="passwordVisible ? 'text' : 'password'"
+          >
+            <template #suffix>
+              <button
+                class="login-password-toggle"
+                type="button"
+                :aria-label="t(passwordVisible ? 'login.hidePassword' : 'login.showPassword')"
+                :aria-pressed="passwordVisible"
+                @click="passwordVisible = !passwordVisible"
+              >
+                <Icon :icon="passwordVisible ? 'ep:hide' : 'ep:view'" :size="18" />
+              </button>
+            </template>
+          </el-input>
         </el-form-item>
       </el-col>
-      <el-col :span="24" class="px-10px">
+      <el-col :span="24" class="login-remember px-10px">
         <el-form-item>
           <el-row justify="space-between" style="width: 100%">
             <el-col :span="12">
@@ -70,9 +81,9 @@
           </el-row>
         </el-form-item>
       </el-col>
-      <el-col :span="24" class="px-10px">
+      <el-col :span="24" class="login-submit px-10px">
         <el-form-item>
-          <el-button :loading="loginLoading" class="w-full" type="primary" @click="getCode()">
+          <el-button :loading="loginLoading" class="w-full" type="primary" native-type="submit">
             {{ t('login.login') }}
           </el-button>
         </el-form-item>
@@ -161,6 +172,7 @@ const { currentRoute, push } = useRouter()
 const permissionStore = usePermissionStore()
 const redirect = ref<string>('')
 const loginLoading = ref(false)
+const passwordVisible = ref(false)
 const verify = ref()
 const captchaType = ref('blockPuzzle') // blockPuzzle 滑块 clickWord 点击文字 pictureWord 文字验证码
 
@@ -172,7 +184,6 @@ const LoginRules = {
   password: [required]
 }
 const loginData = reactive({
-  isShowPassword: false,
   captchaEnable: import.meta.env.VITE_APP_CAPTCHA_ENABLE,
   tenantEnable: import.meta.env.VITE_APP_TENANT_ENABLE,
   loginForm: {
@@ -245,7 +256,7 @@ const handleLogin = async (params: any) => {
     }
     const loginDataLoginForm = { ...loginData.loginForm }
     loginDataLoginForm.captchaVerification = params.captchaVerification
-    const res = await LoginApi.login(loginDataLoginForm)
+    const res = await LoginApi.login(loginDataLoginForm).catch(() => undefined)
     if (!res) {
       return
     }
