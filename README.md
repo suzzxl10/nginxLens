@@ -18,10 +18,10 @@
 | --- | --- |
 | 了解文档结构与当前边界 | [文档导航](doc/README.md) |
 | 查看产品范围与隐私要求 | [产品设计](doc/product-design.md) |
-| 查看已确定的页面与交互 | [工作台 UX](doc/pulse-prototype/index.html) · [登录 UX](doc/pulse-prototype/login.html) |
+| 查看历史交互原型 | [工作台 UX](doc/pulse-prototype/index.html) · [登录 UX](doc/pulse-prototype/login.html) |
 | 配置并启动现有项目 | [本地开发指南](doc/local-development.md) |
 | 开始开发业务 | [开发计划](doc/development-plan.md) · [框架复用](doc/product-design.md#framework-boundaries) |
-| 核对交互完成标准 | [UX 验收](doc/development-plan.md#ux-acceptance) |
+| 查看原型演示的验收记录 | [UX 验收](doc/development-plan.md#ux-acceptance) |
 
 ## 项目目录
 
