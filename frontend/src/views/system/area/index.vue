@@ -1,11 +1,9 @@
 <template>
-  <WorkspaceRouteHeading />
-  <!-- 操作栏 -->
-  <ContentWrap>
-    <el-button type="primary" plain @click="openForm()">
+  <WorkspaceRouteHeading>
+    <el-button type="primary" @click="openForm()">
       <Icon icon="ep:plus" class="mr-5px" /> IP 查询
     </el-button>
-  </ContentWrap>
+  </WorkspaceRouteHeading>
 
   <!-- 列表 -->
   <ContentWrap>

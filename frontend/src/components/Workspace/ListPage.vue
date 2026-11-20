@@ -2,8 +2,8 @@
   <div class="workspace-list" :class="{ 'workspace-list--compact': compact }">
     <header class="workspace-page-heading">
       <div class="workspace-list__title"
-        ><h1>{{ title }}</h1
-        ><p>{{ description }}</p></div
+        ><h1>{{ pageTitle }}</h1
+        ><p v-if="description">{{ description }}</p></div
       >
       <div class="workspace-list__actions"><slot name="actions"></slot></div>
     </header>
@@ -21,7 +21,7 @@
         ><div class="workspace-list__aside-title"><Icon icon="ep:office-building" />组织部门</div
         ><slot name="aside"></slot
       ></aside>
-      <section class="workspace-list__panel" :aria-busy="loading" :aria-label="title + '列表'">
+      <section class="workspace-list__panel" :aria-busy="loading" :aria-label="pageTitle + '列表'">
         <div class="workspace-list__toolbar">
           <div class="workspace-list__summary" aria-live="polite"
             ><template v-if="selectedCount"
@@ -30,7 +30,7 @@
               ><slot name="bulk"></slot></template
             ><template v-else
               ><span class="workspace-list__active-tab"
-                >全部记录 <b>{{ total }}</b></span
+                >全部记录 <b v-if="total !== undefined">{{ total }}</b></span
               ></template
             ></div
           >
@@ -91,10 +91,10 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 defineOptions({ name: 'WorkspaceListPage' })
-withDefaults(
+const props = withDefaults(
   defineProps<{
-    title: string
-    description: string
+    title?: string
+    description?: string
     total?: number
     loading?: boolean
     selectedCount?: number
@@ -102,8 +102,11 @@ withDefaults(
     advancedCount?: number
     error?: string
   }>(),
-  { total: 0, loading: false, selectedCount: 0, advanced: false, advancedCount: 0, error: '' }
+  { loading: false, selectedCount: 0, advanced: false, advancedCount: 0, error: '' }
 )
+const route = useRoute()
+const { t } = useI18n()
+const pageTitle = computed(() => props.title ?? t(route.meta.title ?? ''))
 defineEmits<{ refresh: []; 'clear-selection': [] }>()
 const compact = ref(false)
 const asideOpen = ref(false)
@@ -116,7 +119,7 @@ const filtersId = useId()
   &__actions {
     display: flex;
     gap: 8px;
-    flex-shrink: 0;
+    min-width: 0;
     flex-wrap: wrap;
   }
 

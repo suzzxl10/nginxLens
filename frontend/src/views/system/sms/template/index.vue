@@ -1,127 +1,132 @@
 <template>
-  <WorkspaceRouteHeading />
-  <ContentWrap>
-    <!-- 搜索工作栏 -->
-    <el-form
-      class="-mb-15px"
-      :model="queryParams"
-      ref="queryFormRef"
-      :inline="true"
-      label-width="150px"
-    >
-      <el-form-item label="短信类型" prop="type">
-        <el-select
-          v-model="queryParams.type"
-          placeholder="请选择短信类型"
-          clearable
-          class="!w-240px"
-        >
-          <el-option
-            v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_SMS_TEMPLATE_TYPE)"
-            :key="dict.value"
-            :label="dict.label"
-            :value="dict.value"
+  <WorkspaceList
+    :loading="loading"
+    @refresh="getList"
+    :total="total"
+    :selected-count="checkedIds.length"
+    @clear-selection="listTableRef?.clearSelection()"
+  >
+    <template #actions>
+      <el-button
+        type="primary"
+        @click="openForm('create')"
+        v-hasPermi="['system:sms-template:create']"
+      >
+        <Icon icon="ep:plus" class="mr-5px" />新增
+      </el-button>
+      <el-button
+        type="success"
+        plain
+        @click="handleExport"
+        :loading="exportLoading"
+        v-hasPermi="['system:sms-template:export']"
+      >
+        <Icon icon="ep:download" class="mr-5px" /> 导出
+      </el-button>
+    </template>
+    <template #bulk>
+      <el-button
+        type="danger"
+        plain
+        :disabled="checkedIds.length === 0"
+        @click="handleDeleteBatch"
+        v-hasPermi="['system:sms-template:delete']"
+      >
+        <Icon icon="ep:delete" class="mr-5px" />批量删除
+      </el-button>
+    </template>
+    <template #filters>
+      <el-form :model="queryParams" ref="queryFormRef" :inline="true" label-width="150px">
+        <el-form-item label="短信类型" prop="type">
+          <el-select
+            v-model="queryParams.type"
+            placeholder="请选择短信类型"
+            clearable
+            class="!w-240px"
+          >
+            <el-option
+              v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_SMS_TEMPLATE_TYPE)"
+              :key="dict.value"
+              :label="dict.label"
+              :value="dict.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="开启状态" prop="status">
+          <el-select
+            v-model="queryParams.status"
+            placeholder="请选择开启状态"
+            clearable
+            class="!w-240px"
+          >
+            <el-option
+              v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
+              :key="dict.value"
+              :label="dict.label"
+              :value="dict.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="模板编码" prop="code">
+          <el-input
+            v-model="queryParams.code"
+            placeholder="请输入模板编码"
+            clearable
+            @keyup.enter="handleQuery"
+            class="!w-240px"
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="开启状态" prop="status">
-        <el-select
-          v-model="queryParams.status"
-          placeholder="请选择开启状态"
-          clearable
-          class="!w-240px"
-        >
-          <el-option
-            v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
-            :key="dict.value"
-            :label="dict.label"
-            :value="dict.value"
+        </el-form-item>
+        <el-form-item label="短信 API 的模板编号" prop="apiTemplateId">
+          <el-input
+            v-model="queryParams.apiTemplateId"
+            placeholder="请输入短信 API 的模板编号"
+            clearable
+            @keyup.enter="handleQuery"
+            class="!w-240px"
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="模板编码" prop="code">
-        <el-input
-          v-model="queryParams.code"
-          placeholder="请输入模板编码"
-          clearable
-          @keyup.enter="handleQuery"
-          class="!w-240px"
-        />
-      </el-form-item>
-      <el-form-item label="短信 API 的模板编号" prop="apiTemplateId">
-        <el-input
-          v-model="queryParams.apiTemplateId"
-          placeholder="请输入短信 API 的模板编号"
-          clearable
-          @keyup.enter="handleQuery"
-          class="!w-240px"
-        />
-      </el-form-item>
-      <el-form-item label="短信渠道" prop="channelId">
-        <el-select
-          v-model="queryParams.channelId"
-          placeholder="请选择短信渠道"
-          clearable
-          class="!w-240px"
-        >
-          <el-option
-            v-for="channel in channelList"
-            :key="channel.id"
-            :value="channel.id"
-            :label="
-              channel.signature +
-              `【 ${getDictLabel(DICT_TYPE.SYSTEM_SMS_CHANNEL_CODE, channel.code)}】`
-            "
+        </el-form-item>
+        <el-form-item label="短信渠道" prop="channelId">
+          <el-select
+            v-model="queryParams.channelId"
+            placeholder="请选择短信渠道"
+            clearable
+            class="!w-240px"
+          >
+            <el-option
+              v-for="channel in channelList"
+              :key="channel.id"
+              :value="channel.id"
+              :label="
+                channel.signature +
+                `【 ${getDictLabel(DICT_TYPE.SYSTEM_SMS_CHANNEL_CODE, channel.code)}】`
+              "
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="创建时间" prop="createTime">
+          <el-date-picker
+            v-model="queryParams.createTime"
+            style="width: 240px"
+            type="daterange"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            start-placeholder="开始日期"
+            end-placeholder="结束日期"
+            class="!w-240px"
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
-        <el-date-picker
-          v-model="queryParams.createTime"
-          style="width: 240px"
-          type="daterange"
-          value-format="YYYY-MM-DD HH:mm:ss"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
-          class="!w-240px"
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
-        <el-button
-          type="primary"
-          plain
-          @click="openForm('create')"
-          v-hasPermi="['system:sms-template:create']"
-        >
-          <Icon icon="ep:plus" class="mr-5px" />新增
-        </el-button>
-        <el-button
-          type="danger"
-          plain
-          :disabled="checkedIds.length === 0"
-          @click="handleDeleteBatch"
-          v-hasPermi="['system:sms-template:delete']"
-        >
-          <Icon icon="ep:delete" class="mr-5px" />批量删除
-        </el-button>
-        <el-button
-          type="success"
-          plain
-          @click="handleExport"
-          :loading="exportLoading"
-          v-hasPermi="['system:sms-template:export']"
-        >
-          <Icon icon="ep:download" class="mr-5px" /> 导出
-        </el-button>
-      </el-form-item>
-    </el-form>
-  </ContentWrap>
+        </el-form-item>
+        <el-form-item class="workspace-query-actions">
+          <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
+          <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        </el-form-item>
+      </el-form>
+    </template>
 
-  <!-- 列表 -->
-  <ContentWrap>
-    <el-table v-loading="loading" :data="list" @selection-change="handleRowCheckboxChange">
+    <el-table
+      ref="listTableRef"
+      v-loading="loading"
+      :data="list"
+      @selection-change="handleRowCheckboxChange"
+    >
       <el-table-column type="selection" width="55" />
       <el-table-column
         label="模板编码"
@@ -205,6 +210,7 @@
           </el-button>
         </template>
       </el-table-column>
+      <template #empty><WorkspaceEmpty v-if="!loading" @reset="resetQuery" /></template>
     </el-table>
     <!-- 分页 -->
     <Pagination
@@ -213,7 +219,7 @@
       v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
-  </ContentWrap>
+  </WorkspaceList>
 
   <!-- 表单弹窗：添加/修改 -->
   <SmsTemplateForm ref="formRef" @success="getList" />
@@ -221,6 +227,8 @@
   <SmsTemplateSendForm ref="sendFormRef" />
 </template>
 <script lang="ts" setup>
+import WorkspaceList from '@/components/Workspace/ListPage.vue'
+import WorkspaceEmpty from '@/components/Workspace/EmptyState.vue'
 import { DICT_TYPE, getIntDictOptions, getDictLabel } from '@/utils/dict'
 import { dateFormatter } from '@/utils/formatTime'
 import * as SmsTemplateApi from '@/api/system/sms/smsTemplate'
@@ -302,6 +310,7 @@ const handleDelete = async (id: number) => {
 }
 
 /** 批量删除按钮操作 */
+const listTableRef = ref<import('element-plus').TableInstance>()
 const checkedIds = ref<number[]>([])
 const handleRowCheckboxChange = (rows: SmsTemplateApi.SmsTemplateVO[]) => {
   checkedIds.value = rows.map((row) => row.id!)

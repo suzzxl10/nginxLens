@@ -1,78 +1,84 @@
 <template>
-  <WorkspaceRouteHeading />
-  <ContentWrap>
-    <!-- 搜索工作栏 -->
-    <el-form
-      class="-mb-15px"
-      :model="queryParams"
-      ref="queryFormRef"
-      :inline="true"
-      label-width="68px"
-    >
-      <el-form-item label="岗位名称" prop="name">
-        <el-input
-          v-model="queryParams.name"
-          placeholder="请输入岗位名称"
-          clearable
-          class="!w-240px"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="岗位编码" prop="code">
-        <el-input
-          v-model="queryParams.code"
-          placeholder="请输入岗位编码"
-          clearable
-          class="!w-240px"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="状态" prop="status">
-        <el-select v-model="queryParams.status" placeholder="请选择状态" clearable class="!w-240px">
-          <el-option
-            v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
-            :key="dict.value"
-            :label="dict.label"
-            :value="dict.value"
+  <WorkspaceList
+    :loading="loading"
+    @refresh="getList"
+    :total="total"
+    :selected-count="checkedIds.length"
+    @clear-selection="listTableRef?.clearSelection()"
+  >
+    <template #actions>
+      <el-button type="primary" @click="openForm('create')" v-hasPermi="['system:post:create']">
+        <Icon icon="ep:plus" class="mr-5px" /> 新增
+      </el-button>
+      <el-button
+        type="success"
+        plain
+        @click="handleExport"
+        :loading="exportLoading"
+        v-hasPermi="['system:post:export']"
+      >
+        <Icon icon="ep:download" class="mr-5px" /> 导出
+      </el-button>
+    </template>
+    <template #bulk>
+      <el-button
+        type="danger"
+        plain
+        :disabled="checkedIds.length === 0"
+        @click="handleDeleteBatch"
+        v-hasPermi="['system:post:delete']"
+      >
+        <Icon icon="ep:delete" class="mr-5px" /> 批量删除
+      </el-button>
+    </template>
+    <template #filters>
+      <el-form :model="queryParams" ref="queryFormRef" :inline="true" label-width="68px">
+        <el-form-item label="岗位名称" prop="name">
+          <el-input
+            v-model="queryParams.name"
+            placeholder="请输入岗位名称"
+            clearable
+            class="!w-240px"
+            @keyup.enter="handleQuery"
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
-        <el-button
-          type="primary"
-          plain
-          @click="openForm('create')"
-          v-hasPermi="['system:post:create']"
-        >
-          <Icon icon="ep:plus" class="mr-5px" /> 新增
-        </el-button>
-        <el-button
-          type="success"
-          plain
-          @click="handleExport"
-          :loading="exportLoading"
-          v-hasPermi="['system:post:export']"
-        >
-          <Icon icon="ep:download" class="mr-5px" /> 导出
-        </el-button>
-        <el-button
-          type="danger"
-          plain
-          :disabled="checkedIds.length === 0"
-          @click="handleDeleteBatch"
-          v-hasPermi="['system:post:delete']"
-        >
-          <Icon icon="ep:delete" class="mr-5px" /> 批量删除
-        </el-button>
-      </el-form-item>
-    </el-form>
-  </ContentWrap>
+        </el-form-item>
+        <el-form-item label="岗位编码" prop="code">
+          <el-input
+            v-model="queryParams.code"
+            placeholder="请输入岗位编码"
+            clearable
+            class="!w-240px"
+            @keyup.enter="handleQuery"
+          />
+        </el-form-item>
+        <el-form-item label="状态" prop="status">
+          <el-select
+            v-model="queryParams.status"
+            placeholder="请选择状态"
+            clearable
+            class="!w-240px"
+          >
+            <el-option
+              v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
+              :key="dict.value"
+              :label="dict.label"
+              :value="dict.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item class="workspace-query-actions">
+          <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
+          <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        </el-form-item>
+      </el-form>
+    </template>
 
-  <!-- 列表 -->
-  <ContentWrap>
-    <el-table v-loading="loading" :data="list" @selection-change="handleRowCheckboxChange">
+    <el-table
+      ref="listTableRef"
+      v-loading="loading"
+      :data="list"
+      @selection-change="handleRowCheckboxChange"
+    >
       <el-table-column type="selection" width="55" />
       <el-table-column label="岗位编号" align="center" prop="id" />
       <el-table-column label="岗位名称" align="center" prop="name" />
@@ -111,6 +117,7 @@
           </el-button>
         </template>
       </el-table-column>
+      <template #empty><WorkspaceEmpty v-if="!loading" @reset="resetQuery" /></template>
     </el-table>
     <!-- 分页 -->
     <Pagination
@@ -119,12 +126,14 @@
       v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
-  </ContentWrap>
+  </WorkspaceList>
 
   <!-- 表单弹窗：添加/修改 -->
   <PostForm ref="formRef" @success="getList" />
 </template>
 <script lang="ts" setup>
+import WorkspaceList from '@/components/Workspace/ListPage.vue'
+import WorkspaceEmpty from '@/components/Workspace/EmptyState.vue'
 import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
 import { dateFormatter } from '@/utils/formatTime'
 import download from '@/utils/download'
@@ -193,6 +202,7 @@ const handleDelete = async (id: number) => {
 }
 
 /** 批量删除按钮操作 */
+const listTableRef = ref<import('element-plus').TableInstance>()
 const checkedIds = ref<number[]>([])
 const handleRowCheckboxChange = (rows: PostApi.PostVO[]) => {
   checkedIds.value = rows.map((row) => row.id!)

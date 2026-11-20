@@ -1,114 +1,107 @@
 <template>
-  <WorkspaceRouteHeading />
-  <ContentWrap>
-    <!-- 搜索工作栏 -->
-    <el-form
-      class="-mb-15px"
-      :model="queryParams"
-      ref="queryFormRef"
-      :inline="true"
-      label-width="100px"
-    >
-      <el-form-item label="接收邮箱" prop="toMail">
-        <el-input
-          v-model="queryParams.toMail"
-          placeholder="请输入接收邮箱"
-          clearable
-          @keyup.enter="handleQuery"
-          class="!w-240px"
-        />
-      </el-form-item>
-      <el-form-item label="邮箱账号" prop="accountId">
-        <el-select
-          v-model="queryParams.accountId"
-          placeholder="请选择邮箱账号"
-          clearable
-          class="!w-240px"
-        >
-          <el-option
-            v-for="account in accountList"
-            :key="account.id"
-            :value="account.id!"
-            :label="account.mail"
+  <WorkspaceList :loading="loading" @refresh="getList" :total="total">
+    <template #actions>
+      <el-button
+        type="success"
+        plain
+        @click="handleExport"
+        :loading="exportLoading"
+        v-hasPermi="['system:mail-log:export']"
+      >
+        <Icon icon="ep:download" class="mr-5px" /> 导出
+      </el-button>
+    </template>
+    <template #filters>
+      <el-form :model="queryParams" ref="queryFormRef" :inline="true" label-width="100px">
+        <el-form-item label="接收邮箱" prop="toMail">
+          <el-input
+            v-model="queryParams.toMail"
+            placeholder="请输入接收邮箱"
+            clearable
+            @keyup.enter="handleQuery"
+            class="!w-240px"
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="模板编号" prop="templateId">
-        <el-input
-          v-model="queryParams.templateId"
-          placeholder="请输入模板编号"
-          clearable
-          @keyup.enter="handleQuery"
-          class="!w-240px"
-        />
-      </el-form-item>
-      <el-form-item label="发送状态" prop="sendStatus">
-        <el-select
-          v-model="queryParams.sendStatus"
-          placeholder="请选择发送状态"
-          clearable
-          class="!w-240px"
-        >
-          <el-option
-            v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_MAIL_SEND_STATUS)"
-            :key="dict.value"
-            :label="dict.label"
-            :value="dict.value"
+        </el-form-item>
+        <el-form-item label="邮箱账号" prop="accountId">
+          <el-select
+            v-model="queryParams.accountId"
+            placeholder="请选择邮箱账号"
+            clearable
+            class="!w-240px"
+          >
+            <el-option
+              v-for="account in accountList"
+              :key="account.id"
+              :value="account.id!"
+              :label="account.mail"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="模板编号" prop="templateId">
+          <el-input
+            v-model="queryParams.templateId"
+            placeholder="请输入模板编号"
+            clearable
+            @keyup.enter="handleQuery"
+            class="!w-240px"
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="用户编号" prop="userId">
-        <el-input
-          v-model="queryParams.userId"
-          placeholder="请输入用户编号"
-          clearable
-          @keyup.enter="handleQuery"
-          class="!w-240px"
-        />
-      </el-form-item>
-      <el-form-item label="用户类型" prop="userType">
-        <el-select
-          v-model="queryParams.userType"
-          placeholder="请选择用户类型"
-          clearable
-          class="!w-240px"
-        >
-          <el-option
-            v-for="dict in getIntDictOptions(DICT_TYPE.USER_TYPE)"
-            :key="dict.value"
-            :label="dict.label"
-            :value="dict.value"
+        </el-form-item>
+        <el-form-item label="发送状态" prop="sendStatus">
+          <el-select
+            v-model="queryParams.sendStatus"
+            placeholder="请选择发送状态"
+            clearable
+            class="!w-240px"
+          >
+            <el-option
+              v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_MAIL_SEND_STATUS)"
+              :key="dict.value"
+              :label="dict.label"
+              :value="dict.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="用户编号" prop="userId">
+          <el-input
+            v-model="queryParams.userId"
+            placeholder="请输入用户编号"
+            clearable
+            @keyup.enter="handleQuery"
+            class="!w-240px"
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="发送时间" prop="sendTime">
-        <el-date-picker
-          v-model="queryParams.sendTime"
-          value-format="YYYY-MM-DD HH:mm:ss"
-          type="daterange"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
-          class="!w-240px"
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
-        <el-button
-          type="success"
-          plain
-          @click="handleExport"
-          :loading="exportLoading"
-          v-hasPermi="['system:mail-log:export']"
-        >
-          <Icon icon="ep:download" class="mr-5px" /> 导出
-        </el-button>
-      </el-form-item>
-    </el-form>
-  </ContentWrap>
+        </el-form-item>
+        <el-form-item label="用户类型" prop="userType">
+          <el-select
+            v-model="queryParams.userType"
+            placeholder="请选择用户类型"
+            clearable
+            class="!w-240px"
+          >
+            <el-option
+              v-for="dict in getIntDictOptions(DICT_TYPE.USER_TYPE)"
+              :key="dict.value"
+              :label="dict.label"
+              :value="dict.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="发送时间" prop="sendTime">
+          <el-date-picker
+            v-model="queryParams.sendTime"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            type="daterange"
+            start-placeholder="开始日期"
+            end-placeholder="结束日期"
+            class="!w-240px"
+          />
+        </el-form-item>
+        <el-form-item class="workspace-query-actions">
+          <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
+          <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        </el-form-item>
+      </el-form>
+    </template>
 
-  <!-- 列表 -->
-  <ContentWrap>
     <el-table v-loading="loading" :data="list">
       <el-table-column label="编号" align="center" prop="id" />
       <el-table-column
@@ -176,6 +169,7 @@
           </el-button>
         </template>
       </el-table-column>
+      <template #empty><WorkspaceEmpty v-if="!loading" @reset="resetQuery" /></template>
     </el-table>
     <!-- 分页 -->
     <Pagination
@@ -184,12 +178,14 @@
       v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
-  </ContentWrap>
+  </WorkspaceList>
 
   <!-- 表单弹窗：详情 -->
   <MailLogDetail ref="detailRef" />
 </template>
 <script lang="ts" setup>
+import WorkspaceList from '@/components/Workspace/ListPage.vue'
+import WorkspaceEmpty from '@/components/Workspace/EmptyState.vue'
 import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
 import { dateFormatter } from '@/utils/formatTime'
 import download from '@/utils/download'

@@ -1,73 +1,64 @@
 <template>
-  <WorkspaceRouteHeading />
-  <ContentWrap>
-    <!-- 搜索工作栏 -->
-    <el-form
-      ref="queryFormRef"
-      :inline="true"
-      :model="queryParams"
-      class="-mb-15px"
-      label-width="120px"
-    >
-      <el-form-item label="社交平台" prop="type">
-        <el-select
-          v-model="queryParams.type"
-          class="!w-240px"
-          clearable
-          placeholder="请选择社交平台"
-        >
-          <el-option
-            v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_SOCIAL_TYPE)"
-            :key="dict.value"
-            :label="dict.label"
-            :value="dict.value"
+  <WorkspaceList :loading="loading" @refresh="getList" :total="total">
+    <template #filters>
+      <el-form ref="queryFormRef" :inline="true" :model="queryParams" label-width="120px">
+        <el-form-item label="社交平台" prop="type">
+          <el-select
+            v-model="queryParams.type"
+            class="!w-240px"
+            clearable
+            placeholder="请选择社交平台"
+          >
+            <el-option
+              v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_SOCIAL_TYPE)"
+              :key="dict.value"
+              :label="dict.label"
+              :value="dict.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="用户昵称" prop="nickname">
+          <el-input
+            v-model="queryParams.nickname"
+            class="!w-240px"
+            clearable
+            placeholder="请输入用户昵称"
+            @keyup.enter="handleQuery"
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="用户昵称" prop="nickname">
-        <el-input
-          v-model="queryParams.nickname"
-          class="!w-240px"
-          clearable
-          placeholder="请输入用户昵称"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="社交 openid" prop="openid">
-        <el-input
-          v-model="queryParams.openid"
-          class="!w-240px"
-          clearable
-          placeholder="请输入社交 openid"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
-        <el-date-picker
-          v-model="queryParams.createTime"
-          :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
-          class="!w-240px"
-          end-placeholder="结束日期"
-          start-placeholder="开始日期"
-          type="daterange"
-          value-format="YYYY-MM-DD HH:mm:ss"
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button @click="handleQuery">
-          <Icon class="mr-5px" icon="ep:search" />
-          搜索
-        </el-button>
-        <el-button @click="resetQuery">
-          <Icon class="mr-5px" icon="ep:refresh" />
-          重置
-        </el-button>
-      </el-form-item>
-    </el-form>
-  </ContentWrap>
+        </el-form-item>
+        <el-form-item label="社交 openid" prop="openid">
+          <el-input
+            v-model="queryParams.openid"
+            class="!w-240px"
+            clearable
+            placeholder="请输入社交 openid"
+            @keyup.enter="handleQuery"
+          />
+        </el-form-item>
+        <el-form-item label="创建时间" prop="createTime">
+          <el-date-picker
+            v-model="queryParams.createTime"
+            :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
+            class="!w-240px"
+            end-placeholder="结束日期"
+            start-placeholder="开始日期"
+            type="daterange"
+            value-format="YYYY-MM-DD HH:mm:ss"
+          />
+        </el-form-item>
+        <el-form-item class="workspace-query-actions">
+          <el-button @click="handleQuery">
+            <Icon class="mr-5px" icon="ep:search" />
+            搜索
+          </el-button>
+          <el-button @click="resetQuery">
+            <Icon class="mr-5px" icon="ep:refresh" />
+            重置
+          </el-button>
+        </el-form-item>
+      </el-form>
+    </template>
 
-  <!-- 列表 -->
-  <ContentWrap>
     <el-table v-loading="loading" :data="list" :show-overflow-tooltip="true" :stripe="true">
       <el-table-column align="center" label="社交平台" prop="type">
         <template #default="scope">
@@ -107,6 +98,7 @@
           </el-button>
         </template>
       </el-table-column>
+      <template #empty><WorkspaceEmpty v-if="!loading" @reset="resetQuery" /></template>
     </el-table>
     <!-- 分页 -->
     <Pagination
@@ -115,13 +107,15 @@
       :total="total"
       @pagination="getList"
     />
-  </ContentWrap>
+  </WorkspaceList>
 
   <!-- 表单弹窗：详情 -->
   <SocialUserDetail ref="detailRef" />
 </template>
 
 <script lang="ts" setup>
+import WorkspaceList from '@/components/Workspace/ListPage.vue'
+import WorkspaceEmpty from '@/components/Workspace/EmptyState.vue'
 import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
 import { dateFormatter } from '@/utils/formatTime'
 import * as SocialUserApi from '@/api/system/social/user'

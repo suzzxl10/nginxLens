@@ -206,13 +206,11 @@ const canVisitTenant = computed(
     background: transparent !important;
     border-radius: 12px;
   }
-  & &__menu :deep(.el-sub-menu__title) {
-    background: color-mix(in srgb, var(--left-menu-text-color) 8%, transparent) !important;
-  }
+  & &__menu :deep(.el-menu-item:hover),
   & &__menu :deep(.el-sub-menu__title:hover),
   & &__menu :deep(.el-sub-menu.is-opened > .el-sub-menu__title) {
     color: var(--left-menu-text-color) !important;
-    background: color-mix(in srgb, var(--left-menu-text-color) 16%, transparent) !important;
+    background: color-mix(in srgb, var(--left-menu-text-color) 12%, transparent) !important;
   }
   & &__menu :deep(.el-sub-menu.is-active > .el-sub-menu__title),
   & &__menu :deep(.el-menu-item.is-active) {

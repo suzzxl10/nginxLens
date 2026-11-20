@@ -1,33 +1,37 @@
 <template>
-  <WorkspaceRouteHeading />
-  <ContentWrap>
-    <!-- 搜索工作栏 -->
-    <el-form class="-mb-15px" :inline="true">
-      <el-form-item>
-        <el-button
-          type="primary"
-          plain
-          @click="openForm('create')"
-          v-hasPermi="['infra:data-source-config:create']"
-        >
-          <Icon icon="ep:plus" class="mr-5px" /> 新增
-        </el-button>
-        <el-button
-          type="danger"
-          plain
-          :disabled="checkedIds.length === 0"
-          @click="handleDeleteBatch"
-          v-hasPermi="['infra:data-source-config:delete']"
-        >
-          <Icon icon="ep:delete" class="mr-5px" /> 批量删除
-        </el-button>
-      </el-form-item>
-    </el-form>
-  </ContentWrap>
+  <WorkspaceList
+    :loading="loading"
+    @refresh="getList"
+    :selected-count="checkedIds.length"
+    @clear-selection="listTableRef?.clearSelection()"
+  >
+    <template #actions>
+      <el-button
+        type="primary"
+        @click="openForm('create')"
+        v-hasPermi="['infra:data-source-config:create']"
+      >
+        <Icon icon="ep:plus" class="mr-5px" /> 新增
+      </el-button>
+    </template>
+    <template #bulk>
+      <el-button
+        type="danger"
+        plain
+        :disabled="checkedIds.length === 0"
+        @click="handleDeleteBatch"
+        v-hasPermi="['infra:data-source-config:delete']"
+      >
+        <Icon icon="ep:delete" class="mr-5px" /> 批量删除
+      </el-button>
+    </template>
 
-  <!-- 列表 -->
-  <ContentWrap>
-    <el-table v-loading="loading" :data="list" @selection-change="handleRowCheckboxChange">
+    <el-table
+      ref="listTableRef"
+      v-loading="loading"
+      :data="list"
+      @selection-change="handleRowCheckboxChange"
+    >
       <el-table-column type="selection" width="55" />
       <el-table-column label="主键编号" align="center" prop="id" />
       <el-table-column label="数据源名称" align="center" prop="name" />
@@ -63,12 +67,13 @@
         </template>
       </el-table-column>
     </el-table>
-  </ContentWrap>
+  </WorkspaceList>
 
   <!-- 表单弹窗：添加/修改 -->
   <DataSourceConfigForm ref="formRef" @success="getList" />
 </template>
 <script lang="ts" setup>
+import WorkspaceList from '@/components/Workspace/ListPage.vue'
 import { dateFormatter } from '@/utils/formatTime'
 import * as DataSourceConfigApi from '@/api/infra/dataSourceConfig'
 import DataSourceConfigForm from './DataSourceConfigForm.vue'
@@ -111,6 +116,7 @@ const handleDelete = async (id: number) => {
 }
 
 /** 批量删除按钮操作 */
+const listTableRef = ref<import('element-plus').TableInstance>()
 const checkedIds = ref<number[]>([])
 const handleRowCheckboxChange = (rows: DataSourceConfigApi.DataSourceConfigVO[]) => {
   // 过滤掉id为 0 的主数据源
