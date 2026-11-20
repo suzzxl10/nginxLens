@@ -132,7 +132,7 @@ func (r *runner) sync(ctx context.Context) error {
 	}
 	seen := map[string]bool{}
 	for _, src := range sources {
-		if src.ID == "" || seen[src.ID] || src.ConfigVersion < 1 || !filepath.IsAbs(src.Path) {
+		if src.ID == "" || seen[src.ID] || src.ConfigVersion < 1 {
 			return errors.New("来源配置无效")
 		}
 		seen[src.ID] = true
@@ -253,6 +253,9 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 		next.PrefixBytes = 0
 		next.Skipping = false
 		next.Initialized = false
+	}
+	if !filepath.IsAbs(src.Path) {
+		return nil, errors.New("source_unreadable")
 	}
 	next.Config = src
 	p, err := compileParser(src.FormatContent)

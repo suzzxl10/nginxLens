@@ -64,18 +64,18 @@ func openJournal(dir string, maxBytes int64, id, baseURL string) (*journal, *jou
 		return nil, nil, errors.New("状态目录已被使用或不可写")
 	}
 	j := &journal{filepath.Join(dir, "state.json"), maxBytes, unlock}
-	state := &journalState{Version: 1, AgentID: id, URL: baseURL, Checkpoints: map[string]*sourceCheckpoint{}}
 	f, err := os.Open(j.path)
 	if errors.Is(err, os.ErrNotExist) {
-		return j, state, nil
+		return j, &journalState{Version: 1, AgentID: id, URL: baseURL, Checkpoints: map[string]*sourceCheckpoint{}}, nil
 	}
 	if err != nil {
 		unlock()
 		return nil, nil, errors.New("读取采集状态失败")
 	}
 	defer f.Close()
+	var state journalState
 	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
-	if err != nil || int64(len(data)) > maxBytes || json.Unmarshal(data, state) != nil || state.Version != 1 || state.AgentID != id || state.URL != baseURL || state.Checkpoints == nil {
+	if err != nil || int64(len(data)) > maxBytes || json.Unmarshal(data, &state) != nil || state.Version != 1 || state.AgentID != id || state.URL != baseURL || state.Checkpoints == nil {
 		unlock()
 		return nil, nil, errors.New("采集状态无效或不属于当前服务与 Agent，已停止以防重复采集")
 	}
@@ -90,7 +90,7 @@ func openJournal(dir string, maxBytes int64, id, baseURL string) (*journal, *jou
 		unlock()
 		return nil, nil, errors.New("清理未提交状态失败")
 	}
-	return j, state, nil
+	return j, &state, nil
 }
 func (j *journal) save(state *journalState) error {
 	data, err := json.Marshal(state)
