@@ -206,6 +206,15 @@ const canVisitTenant = computed(
     background: transparent !important;
     border-radius: 12px;
   }
+  & &__menu :deep(.el-sub-menu__title) {
+    background: color-mix(in srgb, var(--left-menu-text-color) 8%, transparent) !important;
+  }
+  & &__menu :deep(.el-sub-menu__title:hover),
+  & &__menu :deep(.el-sub-menu.is-opened > .el-sub-menu__title) {
+    color: var(--left-menu-text-color) !important;
+    background: color-mix(in srgb, var(--left-menu-text-color) 16%, transparent) !important;
+  }
+  & &__menu :deep(.el-sub-menu.is-active > .el-sub-menu__title),
   & &__menu :deep(.el-menu-item.is-active) {
     color: var(--left-menu-text-active-color) !important;
     background: linear-gradient(
@@ -267,6 +276,7 @@ const canVisitTenant = computed(
       background: rgb(255 255 255 / 9%) !important;
       border-radius: 999px;
     }
+    & &__menu :deep(.el-sub-menu.is-active > .el-sub-menu__title),
     & &__menu :deep(.el-menu-item.is-active) {
       background: var(--left-menu-bg-active-color) !important;
     }

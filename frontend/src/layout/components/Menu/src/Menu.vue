@@ -502,7 +502,7 @@ export default defineComponent({
                 group.length
                   ? [
                       <li role="presentation" class="menu-group">
-                        {t(['workbench.read', 'workbench.manage', 'workbench.other'][i]!)}
+                        {t(['workbench.read', 'workbench.manage', 'workbench.administration'][i]!)}
                       </li>,
                       ...renderMenuItem(group)
                     ]

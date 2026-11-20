@@ -57,7 +57,7 @@ export default {
     previewFields: 'Request table when enabled',
     read: 'Analytics',
     manage: 'Collection',
-    other: 'Other',
+    administration: 'Administration',
     period: 'Period',
     pvTrend: 'Page views',
     trendCompare: 'Hourly page views compared with yesterday',

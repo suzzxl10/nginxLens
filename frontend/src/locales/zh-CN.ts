@@ -57,7 +57,7 @@ export default {
     previewFields: '开启后的明细表结构',
     read: '看数据',
     manage: '管采集',
-    other: '其它',
+    administration: '平台管理',
     period: '时间范围',
     pvTrend: '浏览量趋势',
     trendCompare: '每小时的浏览量，与昨天对比',
