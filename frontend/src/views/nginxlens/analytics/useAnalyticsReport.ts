@@ -139,7 +139,7 @@ export const useAnalyticsReport = (
         range.value = selectedRange
         return
       }
-      const [points, ranking] = await Promise.all([
+      const [points, ranking, visitors] = await Promise.all([
         AnalyticsApi.getSeries({
           ...params,
           granularity: mode === 'realtime' ? 'minute' : 'hour',
@@ -147,11 +147,15 @@ export const useAnalyticsReport = (
         }),
         mode === 'realtime' || mode === 'errors'
           ? []
-          : AnalyticsApi.getPaths({ ...params, sort: 'requests' })
+          : AnalyticsApi.getPaths({ ...params, sort: 'requests' }),
+        mode === 'overview'
+          ? AnalyticsApi.getVisitorStats(params).catch(() => undefined)
+          : undefined
       ])
       if (version !== requestVersion || disposed) return
       data.value = report
       series.value = points
+      visitorRows.value = visitors?.rows
       paths.value = ranking
       range.value = selectedRange
     } catch {

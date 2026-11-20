@@ -2,20 +2,20 @@ import type { ThemeTypes } from '@/types/theme'
 
 /** 工作台默认配色；浏览器内已保存的自定义主题优先。 */
 export const defaultTheme: ThemeTypes = {
-  elColorPrimary: '#3965dc',
-  leftMenuBorderColor: '#233a58',
-  leftMenuBgColor: '#081225',
-  leftMenuBgLightColor: '#0c1a31',
-  leftMenuBgActiveColor: '#203d72',
-  leftMenuCollapseBgActiveColor: '#203d72',
-  leftMenuTextColor: '#bccde4',
-  leftMenuTextActiveColor: '#eaf1ff',
-  logoTitleTextColor: '#fff3d6',
-  logoBorderColor: '#233a58',
+  elColorPrimary: '#2a5cf0',
+  leftMenuBorderColor: '#292e65',
+  leftMenuBgColor: '#181e55',
+  leftMenuBgLightColor: '#242a66',
+  leftMenuBgActiveColor: '#374ce9',
+  leftMenuCollapseBgActiveColor: '#374ce9',
+  leftMenuTextColor: '#c9cff0',
+  leftMenuTextActiveColor: '#ffffff',
+  logoTitleTextColor: '#ffffff',
+  logoBorderColor: '#292e65',
   topHeaderBgColor: '#ffffff',
-  topHeaderTextColor: '#465268',
-  topHeaderHoverColor: '#f2f3f5',
-  topToolBorderColor: '#e2e3e5'
+  topHeaderTextColor: '#3d4466',
+  topHeaderHoverColor: '#f1f4fb',
+  topToolBorderColor: '#e2e6f2'
 }
 
 type Rgb = [number, number, number]

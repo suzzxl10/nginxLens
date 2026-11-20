@@ -1,22 +1,22 @@
 :root {
   --workspace-surface: #fff;
   --workspace-gold: #946922;
-  --workspace-subtle: #f1f5f8;
-  --app-content-bg-color: #f1f5f8;
-  --workspace-shadow: 0 4px 24px rgb(24 48 68 / 4%);
-  --workspace-line: #e1e8ee;
-  --workspace-ink: #243747;
-  --workspace-muted: #677b8a;
+  --workspace-subtle: #f1f4fb;
+  --app-content-bg-color: #f1f4fb;
+  --workspace-shadow: 0 1px 2px rgb(20 26 61 / 5%), 0 12px 28px -16px rgb(20 26 61 / 20%);
+  --workspace-line: #e2e6f2;
+  --workspace-ink: #141a3d;
+  --workspace-muted: #626a8c;
   --workspace-accent: var(--el-color-primary);
   --workspace-accent-bg: var(--el-color-primary-light-9);
   --workspace-accent-border: var(--el-color-primary-light-8);
-  --workspace-display-font: 'Bahnschrift', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --el-font-family: 'Aptos', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --el-border-radius-base: 8px;
+  --workspace-display-font: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --el-font-family: 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --el-border-radius-base: 10px;
   --el-border-radius-small: 6px;
-  --el-text-color-primary: #263143;
-  --el-text-color-regular: #586171;
-  --el-text-color-secondary: #7c838e;
+  --el-text-color-primary: #141a3d;
+  --el-text-color-regular: #3d4466;
+  --el-text-color-secondary: #626a8c;
   --el-text-color-placeholder: #9298a2;
   --el-border-color: #d9dce1;
   --el-border-color-light: #e2e3e5;
@@ -111,7 +111,7 @@ a:focus-visible,
     color: var(--workspace-ink);
     background: var(--workspace-surface);
     border-color: var(--workspace-line);
-    border-radius: 12px;
+    border-radius: 18px;
     box-shadow: var(--workspace-shadow);
   }
 

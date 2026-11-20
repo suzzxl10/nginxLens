@@ -52,11 +52,11 @@ const options = computed<EChartsOption>(() => {
     minute: '2-digit'
   })
   const labelColor = appStore.getIsDark ? '#adbed6' : '#485971'
-  const gridColor = appStore.getIsDark ? '#2a4061' : '#e1e8ee'
+  const gridColor = appStore.getIsDark ? '#2a4061' : '#e2e6f2'
   return {
     aria: { enabled: true },
     animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    color: props.errors ? ['#dba854', '#ef797d'] : ['#4e79ff', '#58bba9'],
+    color: props.errors ? ['#dba854', '#ef797d'] : ['#2a5cf0', '#0a8f84'],
     textStyle: { color: labelColor },
     grid: { left: 55, right: 20, top: 45, bottom: 55 },
     legend: { type: 'scroll' as const, textStyle: { color: labelColor } },
@@ -91,6 +91,8 @@ const options = computed<EChartsOption>(() => {
       name,
       type: 'line' as const,
       showSymbol: props.errors,
+      smooth: !props.errors,
+      lineStyle: { width: 3 },
       areaStyle: !props.errors && index === 0 ? { opacity: 0.12 } : undefined,
       // 坐标用于趋势形状；tooltip 从原始响应读取完整计数，不使用图表内部的浮点数。
       data: props.points.map((point) => String(point[key]))
@@ -105,17 +107,17 @@ const options = computed<EChartsOption>(() => {
   padding: 24px;
   background: var(--workspace-surface);
   border: 1px solid var(--workspace-line);
-  border-radius: 12px;
+  border-radius: 18px;
   box-shadow: var(--workspace-shadow);
 }
 
 .is-open {
-  background: linear-gradient(160deg, var(--workspace-surface) 45%, var(--workspace-accent-bg));
+  border-top: 3px solid var(--workspace-accent);
 }
 
 h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: 17px;
 }
 
 header p {

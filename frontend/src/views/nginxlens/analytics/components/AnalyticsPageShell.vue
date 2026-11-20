@@ -39,7 +39,7 @@ const privacyText = computed(() => props.privacy ?? t('analytics.privacy'))
 
 <style scoped lang="scss">
 .analytics-page {
-  max-width: 1600px;
+  max-width: 1440px;
   min-height: calc(100vh - 150px);
   padding: 8px 0 32px;
   margin: 0 auto;
@@ -58,8 +58,8 @@ const privacyText = computed(() => props.privacy ?? t('analytics.privacy'))
 }
 h1 {
   margin: 8px 0 6px;
-  font-size: clamp(27px, 2.4vw, 36px);
-  font-weight: 650;
+  font-size: clamp(24px, 2.2vw, 28px);
+  font-weight: 800;
   line-height: 1.15;
   letter-spacing: -1px;
 }

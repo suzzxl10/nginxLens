@@ -54,10 +54,13 @@ export default {
       serverErrors: 'Server errors'
     },
     overview: {
+      uvHint: 'Estimated from IP and client data · ~3.25% error',
+      ipHint: 'Estimated across nodes · ~3.25% error',
+      visitorScope: 'Requests with reported referrer categories',
       title: 'Traffic overview',
       description: 'See the core site metrics within one consistent time range.',
       trend: 'Traffic trend',
-      trendHint: 'Observe changes by minute or day',
+      trendHint: 'Hourly requests and page views',
       trendPending: 'Trend data will appear here when its API uses the same filters.',
       status: 'Status composition',
       statusHint: 'Understand request outcomes',

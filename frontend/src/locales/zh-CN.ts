@@ -51,10 +51,13 @@ export default {
       serverErrors: '服务端错误'
     },
     overview: {
+      uvHint: '按 IP 与客户端估算，误差约 3.25%',
+      ipHint: '跨节点去重估算，误差约 3.25%',
+      visitorScope: '按已上报来源分类的请求数',
       title: '访问概览',
       description: '在同一时间范围内查看站点的核心访问指标。',
       trend: '访问趋势',
-      trendHint: '按分钟或日期观察访问变化',
+      trendHint: '按小时汇总请求数和浏览量',
       trendPending: '趋势接口接入后，将在这里展示与指标相同筛选范围的数据。',
       status: '状态码结构',
       statusHint: '理解请求结果的组成',

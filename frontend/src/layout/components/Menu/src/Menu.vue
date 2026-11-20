@@ -682,21 +682,19 @@ $prefix-cls: #{$namespace}-menu;
 
     :deep(.#{$elNamespace}-menu-item),
     :deep(.#{$elNamespace}-sub-menu__title) {
-      height: 42px;
-      margin: 4px 10px;
-      line-height: 42px;
-      border-radius: 8px;
+      height: 44px;
+      margin: 3px 12px;
+      font-weight: 600;
+      line-height: 44px;
+      border-radius: 12px;
     }
 
-    :deep(.#{$elNamespace}-menu-item.is-active::before) {
-      position: absolute;
-      top: 13px;
-      left: 0;
-      width: 3px;
-      height: 16px;
-      background: currentcolor;
-      border-radius: 2px;
-      content: '';
+    :deep(.#{$elNamespace}-menu-item.is-active) {
+      background-image: linear-gradient(
+        105deg,
+        var(--left-menu-bg-active-color),
+        color-mix(in srgb, var(--left-menu-bg-active-color) 80%, #8745ed)
+      );
     }
 
     :deep(.#{$elNamespace}-menu--collapse) {
