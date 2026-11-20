@@ -1,5 +1,6 @@
 <template>
   <WorkspaceList
+    :error="loadError"
     :loading="loading"
     @refresh="getList"
     :selected-count="checkedIds.length"
@@ -114,6 +115,7 @@
   <DeptForm ref="formRef" @success="getList" />
 </template>
 <script lang="ts" setup>
+import { useListRequest } from '@/components/Workspace/useListRequest'
 import WorkspaceList from '@/components/Workspace/ListPage.vue'
 import WorkspaceEmpty from '@/components/Workspace/EmptyState.vue'
 import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
@@ -128,7 +130,6 @@ defineOptions({ name: 'SystemDept' })
 const message = useMessage() // 消息弹窗
 const { t } = useI18n() // 国际化
 
-const loading = ref(true) // 列表的加载中
 const list = ref() // 列表的数据
 const queryParams = reactive({
   pageNo: 1,
@@ -142,15 +143,12 @@ const refreshTable = ref(true) // 重新渲染表格状态
 const userList = ref<UserApi.UserVO[]>([]) // 用户列表
 
 /** 查询部门列表 */
-const getList = async () => {
-  loading.value = true
-  try {
-    const data = await DeptApi.getDeptList(queryParams)
+const { getList, loading, loadError } = useListRequest(
+  () => DeptApi.getDeptList(queryParams),
+  (data) => {
     list.value = handleTree(data)
-  } finally {
-    loading.value = false
   }
-}
+)
 
 /** 展开/折叠操作 */
 const toggleExpandAll = () => {

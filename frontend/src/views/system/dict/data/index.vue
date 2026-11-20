@@ -1,5 +1,6 @@
 <template>
   <WorkspaceList
+    :error="loadError"
     :loading="loading"
     @refresh="getList"
     :total="total"
@@ -130,6 +131,7 @@
   <DictDataForm ref="formRef" @success="getList" />
 </template>
 <script lang="ts" setup>
+import { useListRequest } from '@/components/Workspace/useListRequest'
 import WorkspaceList from '@/components/Workspace/ListPage.vue'
 import WorkspaceEmpty from '@/components/Workspace/EmptyState.vue'
 import { getIntDictOptions, DICT_TYPE } from '@/utils/dict'
@@ -145,7 +147,6 @@ const message = useMessage() // 消息弹窗
 const { t } = useI18n() // 国际化
 const route = useRoute() // 路由
 
-const loading = ref(true) // 列表的加载中
 const total = ref(0) // 列表的总页数
 const list = ref([]) // 列表的数据
 const queryParams = reactive({
@@ -160,16 +161,13 @@ const exportLoading = ref(false) // 导出的加载中
 const dictTypeList = ref<DictTypeApi.DictTypeVO[]>() // 字典类型的列表
 
 /** 查询列表 */
-const getList = async () => {
-  loading.value = true
-  try {
-    const data = await DictDataApi.getDictDataPage(queryParams)
+const { getList, loading, loadError } = useListRequest(
+  () => DictDataApi.getDictDataPage(queryParams),
+  (data) => {
     list.value = data.list
     total.value = data.total
-  } finally {
-    loading.value = false
   }
-}
+)
 
 /** 搜索按钮操作 */
 const handleQuery = () => {

@@ -1,5 +1,5 @@
 <template>
-  <WorkspaceList :loading="loading" @refresh="getList" :total="total">
+  <WorkspaceList :error="loadError" :loading="loading" @refresh="getList" :total="total">
     <template #filters>
       <el-form :model="queryParams" ref="queryFormRef" :inline="true" label-width="68px">
         <el-form-item label="用户编号" prop="userId">
@@ -146,6 +146,7 @@
   <NotifyMessageDetail ref="detailRef" />
 </template>
 <script lang="ts" setup>
+import { useListRequest } from '@/components/Workspace/useListRequest'
 import WorkspaceList from '@/components/Workspace/ListPage.vue'
 import WorkspaceEmpty from '@/components/Workspace/EmptyState.vue'
 import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
@@ -155,7 +156,6 @@ import NotifyMessageDetail from './NotifyMessageDetail.vue'
 
 defineOptions({ name: 'SystemNotifyMessage' })
 
-const loading = ref(true) // 列表的加载中
 const total = ref(0) // 列表的总页数
 const list = ref([]) // 列表的数据
 const queryParams = reactive({
@@ -170,16 +170,13 @@ const queryParams = reactive({
 const queryFormRef = ref() // 搜索的表单
 
 /** 查询列表 */
-const getList = async () => {
-  loading.value = true
-  try {
-    const data = await NotifyMessageApi.getNotifyMessagePage(queryParams)
+const { getList, loading, loadError } = useListRequest(
+  () => NotifyMessageApi.getNotifyMessagePage(queryParams),
+  (data) => {
     list.value = data.list
     total.value = data.total
-  } finally {
-    loading.value = false
   }
-}
+)
 
 /** 搜索按钮操作 */
 const handleQuery = () => {

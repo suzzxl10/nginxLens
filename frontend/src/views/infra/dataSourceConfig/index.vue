@@ -1,5 +1,6 @@
 <template>
   <WorkspaceList
+    :error="loadError"
     :loading="loading"
     @refresh="getList"
     :selected-count="checkedIds.length"
@@ -73,6 +74,7 @@
   <DataSourceConfigForm ref="formRef" @success="getList" />
 </template>
 <script lang="ts" setup>
+import { useListRequest } from '@/components/Workspace/useListRequest'
 import WorkspaceList from '@/components/Workspace/ListPage.vue'
 import { dateFormatter } from '@/utils/formatTime'
 import * as DataSourceConfigApi from '@/api/infra/dataSourceConfig'
@@ -83,18 +85,15 @@ defineOptions({ name: 'InfraDataSourceConfig' })
 const message = useMessage() // 消息弹窗
 const { t } = useI18n() // 国际化
 
-const loading = ref(true) // 列表的加载中
 const list = ref([]) // 列表的数据
 
 /** 查询列表 */
-const getList = async () => {
-  loading.value = true
-  try {
-    list.value = await DataSourceConfigApi.getDataSourceConfigList()
-  } finally {
-    loading.value = false
+const { getList, loading, loadError } = useListRequest(
+  () => DataSourceConfigApi.getDataSourceConfigList(),
+  (data) => {
+    list.value = data
   }
-}
+)
 
 /** 添加/修改操作 */
 const formRef = ref()

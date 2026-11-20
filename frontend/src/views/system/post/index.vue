@@ -1,5 +1,6 @@
 <template>
   <WorkspaceList
+    :error="loadError"
     :loading="loading"
     @refresh="getList"
     :total="total"
@@ -132,6 +133,7 @@
   <PostForm ref="formRef" @success="getList" />
 </template>
 <script lang="ts" setup>
+import { useListRequest } from '@/components/Workspace/useListRequest'
 import WorkspaceList from '@/components/Workspace/ListPage.vue'
 import WorkspaceEmpty from '@/components/Workspace/EmptyState.vue'
 import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
@@ -145,7 +147,6 @@ defineOptions({ name: 'SystemPost' })
 const message = useMessage() // 消息弹窗
 const { t } = useI18n() // 国际化
 
-const loading = ref(true) // 列表的加载中
 const total = ref(0) // 列表的总页数
 const list = ref([]) // 列表的数据
 const queryParams = reactive({
@@ -159,16 +160,13 @@ const queryFormRef = ref() // 搜索的表单
 const exportLoading = ref(false) // 导出的加载中
 
 /** 查询岗位列表 */
-const getList = async () => {
-  loading.value = true
-  try {
-    const data = await PostApi.getPostPage(queryParams)
+const { getList, loading, loadError } = useListRequest(
+  () => PostApi.getPostPage(queryParams),
+  (data) => {
     list.value = data.list
     total.value = data.total
-  } finally {
-    loading.value = false
   }
-}
+)
 
 /** 搜索按钮操作 */
 const handleQuery = () => {

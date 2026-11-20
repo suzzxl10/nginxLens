@@ -1,5 +1,5 @@
 <template>
-  <WorkspaceList :loading="loading" @refresh="getList" :total="total">
+  <WorkspaceList :error="loadError" :loading="loading" @refresh="getList" :total="total">
     <template #filters>
       <el-form :model="queryParams" ref="queryFormRef" :inline="true" label-width="90px">
         <el-form-item label="用户编号" prop="userId">
@@ -90,6 +90,7 @@
 </template>
 
 <script lang="ts" setup>
+import { useListRequest } from '@/components/Workspace/useListRequest'
 import WorkspaceList from '@/components/Workspace/ListPage.vue'
 import WorkspaceEmpty from '@/components/Workspace/EmptyState.vue'
 import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
@@ -101,7 +102,6 @@ defineOptions({ name: 'SystemTokenClient' })
 const message = useMessage() // 消息弹窗
 const { t } = useI18n() // 国际化
 
-const loading = ref(true) // 列表的加载中
 const total = ref(0) // 列表的总页数
 const list = ref<OAuth2AccessTokenApi.OAuth2TokenVO[]>([]) // 列表的数据
 const queryParams = reactive({
@@ -114,16 +114,13 @@ const queryParams = reactive({
 const queryFormRef = ref() // 搜索的表单
 
 /** 查询列表 */
-const getList = async () => {
-  loading.value = true
-  try {
-    const data = await OAuth2AccessTokenApi.getAccessTokenPage(queryParams)
+const { getList, loading, loadError } = useListRequest(
+  () => OAuth2AccessTokenApi.getAccessTokenPage(queryParams),
+  (data) => {
     list.value = data.list
     total.value = data.total
-  } finally {
-    loading.value = false
   }
-}
+)
 
 /** 搜索按钮操作 */
 const handleQuery = () => {
