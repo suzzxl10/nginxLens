@@ -2,13 +2,12 @@
 ARG JAVA_RUNTIME_IMAGE=suzzxl.com:8443/library/eclipse-temurin:21-jre
 FROM ${JAVA_RUNTIME_IMAGE}
 ARG JAR_FILE=nginxlens-server/target/nginxlens-server-0.1.0-SNAPSHOT.jar
-RUN addgroup -S -g 10001 nginxlens \
-    && adduser -S -D -H -u 10001 -G nginxlens nginxlens \
-    && mkdir -p /app /var/log/nginxlens /var/lib/nginxlens/files \
-    && chown -R 10001:10001 /app /var/log/nginxlens /var/lib/nginxlens/files
+RUN mkdir -p /var/log/nginxlens /var/lib/nginxlens/files \
+    && chown 10001:10001 /var/log/nginxlens /var/lib/nginxlens/files
 WORKDIR /app
-COPY --chown=10001:10001 ${JAR_FILE} /app/server.jar
+COPY --chmod=0444 ${JAR_FILE} /app/server.jar
 USER 10001:10001
+# Spring 在启动时解析 application-prod.yaml 中的环境变量占位符。
 ENV SPRING_PROFILES_ACTIVE=prod
 EXPOSE 18080
 ENTRYPOINT ["java", "-jar", "/app/server.jar"]

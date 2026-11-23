@@ -66,19 +66,24 @@ services:
         JAR_FILE: ${SERVER_JAR:-nginxlens-server/target/nginxlens-server-0.1.0-SNAPSHOT.jar}
     restart: unless-stopped
     environment:
-      SPRING_PROFILES_ACTIVE: prod
       NGINXLENS_IP_GEO_BATCH_URL: ${NGINXLENS_IP_GEO_BATCH_URL:-}
       SERVER_PORT: 18080
       DB_URL: ${DB_URL:?请配置与MYSQL_DATABASE一致的完整JDBC连接}
       DB_USERNAME: ${DB_USERNAME:-nginxlens}
       DB_PASSWORD: ${DB_PASSWORD:?请配置业务数据库密码}
+      DB_POOL_INITIAL_SIZE:
+      DB_POOL_MIN_IDLE:
       DB_POOL_MAX_ACTIVE: ${DB_POOL_MAX_ACTIVE:-20}
-      REDIS_HOST: redis
+      DB_POOL_MAX_WAIT_MS:
+      REDIS_HOST:
+      REDIS_PORT:
       REDIS_DATABASE: ${REDIS_DATABASE:-0}
+      REDIS_TIMEOUT:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?请配置Redis密码}
       MYBATIS_ENCRYPTOR_PASSWORD: ${MYBATIS_ENCRYPTOR_PASSWORD:?请配置持久化加密密钥}
       PUBLIC_URL: ${PUBLIC_URL:?请配置外部HTTPS地址}
-      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError"
+      WEBSOCKET_ENABLED:
+      JAVA_TOOL_OPTIONS: "${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError}"
       TZ: UTC
     read_only: true
     tmpfs: ["/tmp:rw,noexec,nosuid,size=128m"]
