@@ -61,7 +61,7 @@ npm run dev
 
 已有 .env 时保留原文件。模板中的默认登录密码与 API 加密密钥留空；.env 不进入 Git。VITE_* 会进入客户端，不可保存服务端秘密。
 
-当前 .env.local 目标为 http://localhost:18080，API 前缀 /nginxlens/admin-api。前端模板默认端口是 80；如被占用，可使用：
+当前 .env.local 目标为 http://localhost:18080，API 前缀 /admin-api。前端模板默认端口是 80；如被占用，可使用：
 
 ```powershell
 npm run dev -- --port 3000

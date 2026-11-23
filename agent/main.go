@@ -30,13 +30,14 @@ type source struct {
 }
 
 type client struct {
-	baseURL string
-	id      string
-	token   string
-	http    *http.Client
+	baseURL     string
+	contextPath string
+	id          string
+	token       string
+	http        *http.Client
 }
 
-func newClient(baseURL, id, token string) (*client, error) {
+func newClient(baseURL, id, token, contextPath string) (*client, error) {
 	u, err := url.Parse(baseURL)
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return nil, errors.New("服务地址无效")
@@ -48,7 +49,10 @@ func newClient(baseURL, id, token string) (*client, error) {
 	if id == "" || token == "" {
 		return nil, errors.New("必须设置 Agent ID 和凭据")
 	}
-	return &client{strings.TrimRight(baseURL, "/"), id, token, &http.Client{
+	if contextPath != "" && contextPath != "/nginxlens" {
+		return nil, errors.New("contextPath 应为空或 /nginxlens")
+	}
+	return &client{strings.TrimRight(baseURL, "/"), contextPath, id, token, &http.Client{
 		Timeout:       10 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}, nil
@@ -77,7 +81,7 @@ func (c *client) send(ctx context.Context, method, path string, payload, target 
 		}
 		bodyReader = bytes.NewReader(data)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+"/nginxlens"+path, bodyReader)
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+c.contextPath+path, bodyReader)
 	if err != nil {
 		return err
 	}
@@ -121,7 +125,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	c, err := newClient(cfg.URL, cfg.AgentID, cfg.AgentToken)
+	c, err := newClient(cfg.URL, cfg.AgentID, cfg.AgentToken, cfg.ContextPath)
 	if err != nil {
 		log.Fatal(err)
 	}

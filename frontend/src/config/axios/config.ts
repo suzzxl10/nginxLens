@@ -25,4 +25,6 @@ const config: {
   default_headers: 'application/json'
 }
 
-export { config }
+const backendBaseUrl = config.base_url.replace(/\/admin-api\/?$/, '')
+
+export { config, backendBaseUrl }

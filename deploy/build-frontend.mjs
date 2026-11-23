@@ -1,4 +1,5 @@
 // 显式运行此脚本才会构建。local 为默认；prod/test 只能由调用者显式选择。
+// Compose 的 server 默认启用 prod；各前端构建模式均请求同一生产后端。
 // 同源部署所需环境只传给子进程，不覆盖用户已有 .env 文件。
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'

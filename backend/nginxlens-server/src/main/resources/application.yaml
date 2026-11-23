@@ -28,7 +28,6 @@ spring:
 
 server:
   servlet:
-    context-path: /nginxlens
     encoding:
       enabled: true
       charset: UTF-8

@@ -9,6 +9,7 @@ import (
 
 type config struct {
 	URL             string `json:"url"`
+	ContextPath     string `json:"contextPath"`
 	AgentID         string `json:"agentId"`
 	AgentToken      string `json:"agentToken"`
 	DataDir         string `json:"dataDir"`
@@ -17,7 +18,7 @@ type config struct {
 }
 
 func loadConfig(path string, lookup func(string) (string, bool)) (config, error) {
-	var cfg config
+	cfg := config{ContextPath: "/nginxlens"}
 	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return cfg, fmt.Errorf("读取配置文件失败: %w", err)

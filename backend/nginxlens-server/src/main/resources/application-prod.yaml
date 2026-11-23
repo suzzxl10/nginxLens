@@ -1,5 +1,7 @@
 # 所有凭据由部署环境注入；不继承本机 local 配置。
 server:
+  servlet:
+    context-path: /nginxlens
   port: ${SERVER_PORT:18080}
   forward-headers-strategy: framework
 

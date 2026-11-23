@@ -5,12 +5,13 @@
   </ContentWrap>
 </template>
 <script lang="ts" setup>
+import { backendBaseUrl } from '@/config/axios/config'
 import * as ConfigApi from '@/api/infra/config'
 
 defineOptions({ name: 'InfraDruid' })
 
 const loading = ref(true) // 是否加载中
-const url = ref(import.meta.env.VITE_BASE_URL + '/nginxlens/druid/index.html')
+const url = ref(backendBaseUrl + '/druid/index.html')
 
 /** 初始化 */
 onMounted(async () => {

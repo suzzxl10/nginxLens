@@ -1,5 +1,6 @@
 {
   "url": "https://analytics.example.com",
+  "contextPath": "/nginxlens",
   "agentId": "",
   "agentToken": "",
   "dataDir": "/var/lib/nginxlens-agent",
