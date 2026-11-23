@@ -1,38 +1,19 @@
-# 在日志服务器运行。挂载路径及日志文件属组由 .env.agent 指定。
 name: nginxlens-agent
 services:
   agent:
     image: ${AGENT_IMAGE:-suzzxl.com:8443/project/nginxlens-agent:1.0.0}
     restart: unless-stopped
-    user: "65532:65532"
     group_add: ["${AGENT_LOG_GID:?请填写日志文件所属数字 GID}"]
     read_only: true
-    environment:
-      NGINXLENS_DATA_DIR: /app/data
+    # 首次启动前准备好 config.json、可写状态目录和可读日志目录。
     volumes:
-      - type: bind
-        source: ${AGENT_CONFIG_FILE:-/etc/nginxlens-agent/config.json}
-        target: /app/config.json
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${AGENT_STATE_DIR:-/var/lib/nginxlens-agent}
-        target: /app/data
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${AGENT_LOG_DIR:-/var/log/nginx}
-        target: /var/log/nginx
-        read_only: true
-        bind:
-          create_host_path: false
+      - "${AGENT_CONFIG_FILE:-/etc/nginxlens-agent/config.json}:/app/config.json:ro"
+      - "${AGENT_STATE_DIR:-/var/lib/nginxlens-agent}:/app/data"
+      - "${AGENT_LOG_DIR:-/var/log/nginx}:/var/log/nginx:ro"
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 256m
     pids_limit: 64
     logging:
       driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+      options: { max-size: "10m", max-file: "3" }
