@@ -1,13 +1,26 @@
 import * as AnalyticsApi from '@/api/nginxlens/analytics'
+import type { LocationQuery } from 'vue-router'
 import * as SiteApi from '@/api/nginxlens/site'
 import * as ServerApi from '@/api/nginxlens/server'
 import { hasPermission } from '@/directives/permission/hasPermi'
 import { dailyRange, dateInTimezone, periodRange } from './timeRange'
 
+type ReportScope = { siteId: string; serverId: string; period: 'today' | 'week' | 'month' }
+
+export const readReportScope = (query: LocationQuery): ReportScope | undefined => {
+  const { siteId, serverId, period } = query
+  if (typeof siteId !== 'string' || !/^[1-9]\d*$/.test(siteId)) return
+  if (serverId !== undefined && (typeof serverId !== 'string' || !/^[1-9]\d*$/.test(serverId)))
+    return
+  if (period !== undefined && period !== 'today' && period !== 'week' && period !== 'month') return
+  return { siteId, serverId: serverId ?? '', period: period ?? 'today' }
+}
+
 export const useAnalyticsReport = (
   mode: 'overview' | 'daily' | 'realtime' | 'errors' | 'visitors' = 'overview',
-  initial?: { siteId: string; serverId: string; period: 'today' | 'week' | 'month' }
+  entryScope?: () => ReportScope | undefined
 ) => {
+  const initial = entryScope?.()
   const sites = ref<SiteApi.SiteVO[]>([])
   const siteId = ref(initial?.siteId ?? '')
   const servers = ref<ServerApi.ServerVO[]>([])
@@ -221,6 +234,18 @@ export const useAnalyticsReport = (
     startTimer()
     if (!wasDeactivated) return
     wasDeactivated = false
+    const entry = entryScope?.()
+    if (
+      entry &&
+      (entry.siteId !== siteId.value ||
+        entry.serverId !== serverId.value ||
+        entry.period !== period.value)
+    ) {
+      siteId.value = entry.siteId
+      serverId.value = entry.serverId
+      period.value = entry.period
+      return
+    }
     if (siteId.value) return load()
     return loadTimezone()
   })

@@ -21,7 +21,9 @@
       ></i
     ></div>
     <p v-if="failed" role="status">{{ t('analytics.coverage.refreshError') }}</p>
-    <router-link to="/nginxlens/realtime" class="wb-link"
+    <router-link
+      :to="{ path: '/nginxlens/realtime', query: { siteId, serverId: serverId || undefined } }"
+      class="wb-link"
       >{{ t('workbench.seeLive') }} →</router-link
     >
   </section>

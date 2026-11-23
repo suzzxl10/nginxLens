@@ -482,6 +482,8 @@ export default {
     save: '保存',
     cancel: '取消',
     close: '关闭',
+    fullscreen: '全屏',
+    exitFullscreen: '退出全屏',
     reload: '重新加载',
     success: '成功',
     closeTab: '关闭标签页',

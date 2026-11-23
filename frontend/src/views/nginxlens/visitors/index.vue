@@ -53,12 +53,13 @@ import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
 import AnalyticsReportFilters from '../analytics/components/AnalyticsReportFilters.vue'
 import AnalyticsReportState from '../analytics/components/AnalyticsReportState.vue'
 
-import { useAnalyticsReport } from '../analytics/useAnalyticsReport'
+import { readReportScope, useAnalyticsReport } from '../analytics/useAnalyticsReport'
 
 defineOptions({ name: 'NginxLensVisitors' })
 const { t } = useI18n()
+const route = useRoute()
 const { filterProps, stateProps, siteId, serverId, period, visitorRows, loading, load } =
-  useAnalyticsReport('visitors')
+  useAnalyticsReport('visitors', () => readReportScope(route.query))
 const periodOptions = computed(() =>
   (['today', 'week', 'month'] as const).map((value) => ({
     label: t(`analytics.period.${value}`),

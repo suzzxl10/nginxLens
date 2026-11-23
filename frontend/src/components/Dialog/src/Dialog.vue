@@ -5,6 +5,7 @@ import { isNumber } from '@/utils/is'
 defineOptions({ name: 'Dialog' })
 
 const slots = useSlots()
+const { t } = useI18n()
 const emits = defineEmits(['update:modelValue'])
 
 const props = defineProps({
@@ -112,22 +113,30 @@ function closedHandler() {
         <div
           class="absolute right-15px top-[50%] h-54px flex translate-y-[-50%] items-center justify-between"
         >
-          <Icon
+          <el-button
             v-if="fullscreen"
-            class="is-hover mr-10px cursor-pointer"
-            :icon="isFullscreen ? 'radix-icons:exit-full-screen' : 'radix-icons:enter-full-screen'"
-            color="var(--el-color-info)"
-            hover-color="var(--el-color-primary)"
+            text
+            circle
+            :aria-label="t(isFullscreen ? 'common.exitFullscreen' : 'common.fullscreen')"
+            :title="t(isFullscreen ? 'common.exitFullscreen' : 'common.fullscreen')"
             @click="toggleFull"
-          />
-          <Icon
+          >
+            <Icon
+              :icon="
+                isFullscreen ? 'radix-icons:exit-full-screen' : 'radix-icons:enter-full-screen'
+              "
+            />
+          </el-button>
+          <el-button
             v-if="showClose"
-            class="is-hover cursor-pointer"
-            icon="ep:close"
-            hover-color="var(--el-color-primary)"
-            color="var(--el-color-info)"
+            text
+            circle
+            :aria-label="t('common.close')"
+            :title="t('common.close')"
             @click.stop="close"
-          />
+          >
+            <Icon icon="ep:close" />
+          </el-button>
         </div>
       </div>
     </template>

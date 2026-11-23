@@ -187,7 +187,7 @@
         type="warning"
         :closable="false"
       />
-      <div v-if="error" class="request-state" role="alert"
+      <div v-else-if="error" class="request-state" role="alert"
         >{{ t('analytics.loadError') }}
         <el-button link @click="load">{{ t('analytics.retry') }}</el-button></div
       >
@@ -198,11 +198,13 @@
         row-key="id"
         :empty-text="t('analytics.request.noRecords')"
       >
-        <el-table-column :label="t('analytics.request.time')" min-width="180"
-          ><template #default="{ row }">{{
-            formatTimestamp(row.timestampEpochMillis)
-          }}</template></el-table-column
-        >
+        <el-table-column :label="t('analytics.request.time')" min-width="180">
+          <template #default="{ row }">
+            <el-button link type="primary" :title="t('action.detail')" @click="showDetail(row.id)">
+              {{ formatTimestamp(row.timestampEpochMillis) }}
+            </el-button>
+          </template>
+        </el-table-column>
         <el-table-column prop="serverId" :label="t('analytics.request.server')" min-width="130" />
         <el-table-column prop="clientIp" label="IP" min-width="150" />
         <el-table-column
@@ -235,13 +237,14 @@
         >
         <el-table-column :label="t('source.actions')" width="100"
           ><template #default="{ row }"
-            ><el-button link type="primary" @click="showDetail(row as RequestApi.RequestRecord)">{{
+            ><el-button link type="primary" @click="showDetail(row.id)">{{
               t('action.detail')
             }}</el-button></template
           ></el-table-column
         >
       </el-table>
       <Pagination
+        v-if="!rangeError"
         v-model:page="page.pageNo"
         v-model:limit="page.pageSize"
         :total="total"
@@ -260,7 +263,11 @@
           :title="t('analytics.loadError')"
           type="error"
           :closable="false"
-        />
+        >
+          <el-button link type="primary" @click="showDetail(detailId)">
+            {{ t('analytics.retry') }}
+          </el-button>
+        </el-alert>
         <el-descriptions v-else-if="detail" :column="1" border>
           <el-descriptions-item :label="t('analytics.request.time')">{{
             formatTimestamp(detail.timestampEpochMillis)
@@ -336,6 +343,7 @@ const error = ref(false)
 const rangeError = ref(false)
 const clearing = ref(false)
 const detail = ref<RequestApi.RequestRecord>()
+const detailId = ref('')
 const detailVisible = ref(false)
 const detailLoading = ref(false)
 const detailError = ref(false)
@@ -449,9 +457,13 @@ const search = () => {
     start < 0 ||
     end <= start ||
     end - start > 31 * 24 * 60 * 60 * 1000
-  if (rangeError.value) return
   page.pageNo = 1
   total.value = 0
+  if (rangeError.value) {
+    applied.value = undefined
+    void load()
+    return
+  }
   applied.value = {
     siteId: siteId.value,
     ...page,
@@ -491,14 +503,15 @@ const clearSite = async () => {
     clearing.value = false
   }
 }
-const showDetail = async (record: RequestApi.RequestRecord) => {
+const showDetail = async (id: string) => {
   const current = ++detailVersion
+  detailId.value = id
   detail.value = undefined
   detailVisible.value = true
   detailLoading.value = true
   detailError.value = false
   try {
-    const result = await RequestApi.getRequest(record.id)
+    const result = await RequestApi.getRequest(id)
     if (current === detailVersion && detailVisible.value && !disposed) detail.value = result
   } catch {
     if (current === detailVersion && detailVisible.value && !disposed) detailError.value = true

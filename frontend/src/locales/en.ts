@@ -504,6 +504,8 @@ export default {
     save: 'Save',
     cancel: 'Cancel',
     close: 'Close',
+    fullscreen: 'Full screen',
+    exitFullscreen: 'Exit full screen',
     reload: 'Reload current',
     success: 'Success',
     closeTab: 'Close current',

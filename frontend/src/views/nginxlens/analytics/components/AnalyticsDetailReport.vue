@@ -162,12 +162,15 @@ import WorkbenchDonut from './WorkbenchDonut.vue'
 import AnalyticsTrend from './AnalyticsTrend.vue'
 import AnalyticsReportFilters from './AnalyticsReportFilters.vue'
 import AnalyticsReportState from './AnalyticsReportState.vue'
-import { useAnalyticsReport } from '../useAnalyticsReport'
+import { readReportScope, useAnalyticsReport } from '../useAnalyticsReport'
 import { formatCount as number } from '../formatCount'
 import { dateInTimezone, shiftDate } from '../timeRange'
 
 const props = defineProps<{ kind: 'daily' | 'realtime' | 'errors' }>()
-const restored = props.kind === 'errors' ? window.history.state?.errorReport : undefined
+const route = useRoute()
+const restoredReport = () =>
+  props.kind === 'errors' ? window.history.state?.errorReport : undefined
+const restored = restoredReport()
 const bucket = ref<number | undefined>(restored?.bucket)
 const family = ref<'4xx' | '5xx'>(restored?.family === '4xx' ? '4xx' : '5xx')
 const { t } = useI18n()
@@ -189,7 +192,7 @@ const {
   paused,
   range,
   load
-} = useAnalyticsReport(props.kind, restored)
+} = useAnalyticsReport(props.kind, () => restoredReport() ?? readReportScope(route.query))
 watch([siteId, serverId, period], () => {
   bucket.value = undefined
 })

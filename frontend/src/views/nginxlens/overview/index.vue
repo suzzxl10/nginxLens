@@ -124,7 +124,7 @@
           >
           <WorkbenchRanking v-if="regions.length" :rows="regions" :total="refTotal.toString()" />
           <el-empty v-else :description="visitorEmpty" :image-size="64" />
-          <router-link class="wb-link" to="/nginxlens/visitors"
+          <router-link class="wb-link" :to="{ path: '/nginxlens/visitors', query: reportQuery }"
             >{{ t('workbench.seeVisitors') }} →</router-link
           >
         </section>
@@ -187,6 +187,11 @@ const {
   loading,
   load
 } = useAnalyticsReport()
+const reportQuery = computed(() => ({
+  siteId: siteId.value,
+  serverId: serverId.value || undefined,
+  period: period.value
+}))
 const periodOptions = computed(() => [
   { label: t('analytics.period.today'), value: 'today' },
   { label: t('analytics.period.week'), value: 'week' },
@@ -279,7 +284,7 @@ const issues = computed(() => {
       tone: 'bad',
       title: t('workbench.serverErrors'),
       detail: t('workbench.count', { count: number(report.status5xxCount) }),
-      to: '/nginxlens/errors',
+      to: { path: '/nginxlens/errors', query: reportQuery.value },
       action: t('analytics.errors.title')
     })
   if (offline.value.length)
