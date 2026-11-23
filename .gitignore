@@ -3,3 +3,4 @@
 # Agent 默认状态只含汇总与必要元数据，仍需保护密钥和本机采集进度。
 /agent/data/
 /agent/nginxlens-agent*
+/backend/nginxlens-server/.env

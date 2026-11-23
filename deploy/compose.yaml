@@ -66,6 +66,7 @@ services:
         JAR_FILE: ${SERVER_JAR:-nginxlens-server/target/nginxlens-server-0.1.0-SNAPSHOT.jar}
     restart: unless-stopped
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       NGINXLENS_IP_GEO_BATCH_URL: ${NGINXLENS_IP_GEO_BATCH_URL:-}
       SERVER_PORT: 18080
       DB_URL: ${DB_URL:?请配置与MYSQL_DATABASE一致的完整JDBC连接}
