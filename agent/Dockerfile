@@ -2,8 +2,9 @@ FROM golang:1.27.3 AS build
 
 WORKDIR /src
 COPY go.mod go.sum ./
+COPY vendor/ ./vendor/
 COPY *.go ./
-RUN CGO_ENABLED=0 go build -trimpath -o /out/nginxlens-agent .
+RUN CGO_ENABLED=0 go build -mod=vendor -trimpath -o /out/nginxlens-agent .
 
 FROM scratch
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt

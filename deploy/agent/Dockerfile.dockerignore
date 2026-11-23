@@ -2,6 +2,8 @@
 !agent/
 !agent/go.mod
 !agent/go.sum
+!agent/vendor/
+!agent/vendor/**
 !agent/*.go
 !deploy/
 !deploy/agent/
