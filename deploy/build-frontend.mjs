@@ -21,7 +21,7 @@ const result = spawnSync(
   ],
   {
     cwd: frontend,
-    env: { ...process.env, VITE_BASE_URL: '', VITE_API_URL: '/nginxlens/admin-api', VITE_BASE_PATH: '/', VITE_OPEN: 'false' },
+    env: { ...process.env, VITE_BASE_URL: '', VITE_API_URL: '/nginxlens/admin-api', VITE_BASE_PATH: mode === 'prod' ? '/nginxlens/' : '/', VITE_OPEN: 'false' },
     stdio: 'inherit'
   }
 )

@@ -20,7 +20,7 @@ export const setupRouteLoadRecovery = (router: Router) => {
       // 无法保存重试标记时，不自动刷新，避免无限循环。
       return
     }
-    window.location.assign(to.fullPath)
+    window.location.assign(router.resolve(to.fullPath).href)
   })
 
   router.afterEach((to, _from, failure) => {

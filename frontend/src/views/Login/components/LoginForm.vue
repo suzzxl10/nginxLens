@@ -168,7 +168,7 @@ const iconLock = useIcon({ icon: 'ep:lock' })
 const formLogin = ref()
 const { validForm } = useFormValid(formLogin)
 const { setLoginState, getLoginState } = useLoginState()
-const { currentRoute, push } = useRouter()
+const { currentRoute, push, resolve } = useRouter()
 const permissionStore = usePermissionStore()
 const redirect = ref<string>('')
 const loginLoading = ref(false)
@@ -308,7 +308,8 @@ const doSocialLogin = async (type: number) => {
     // 配合 social-login.vue#getUrlValue() 使用
     const redirectUri =
       location.origin +
-      '/social-login?' +
+      resolve('/social-login').href +
+      '?' +
       encodeURIComponent(`type=${type}&redirect=${redirect.value || '/'}`)
 
     // 进行跳转
