@@ -100,7 +100,7 @@ npm run lint
 
 在独立验收环境准备匹配版本的 ZXL SQL、中央服务和前端产物、MySQL / Redis 及两台 Linux Agent。Compose 参数见 `deploy/.env.example`，Agent 可按 [Agent 说明](../agent/README.md) 使用容器或 `deploy/agent/nginxlens-agent.service`。
 
-1. **新库与升级。** 空数据卷先执行 ZXL SQL，再由 Compose 执行业务初始化。在单独的旧库恢复副本核对已应用的脚本，执行缺失增量。从 020 升级执行 `sh deploy/apply-sql.sh 021-add-source-coverage.sql 022-add-aggregate-coverage-floor.sql`，确认列已建立，旧数据和角色授权可用，再启动新服务。按 [SQL 说明](../backend/doc/sql/README.md) 记录迁移。
+1. **数据库初始化。** Compose 在空数据卷中先导入 ZXL 框架 SQL，再执行一次 [业务总脚本](../backend/doc/sql/nginxlens-init.sql)。已有库按实际版本核对差异，参见 [SQL 说明](../backend/doc/sql/README.md)。
 2. **双 Agent 与数据口径。** 同一站点绑定两台 Agent 的合成日志，每台使用独立 ID、凭据和状态目录。分别写入两个已知数量的请求，核对站点总数、服务器筛选及时间边界。追平后观察一个完整的空闲分钟，确认显示无流量。切到首次追平前的范围，确认覆盖不足有提示。
 3. **故障与恢复。** 在第一台登记一个暂不可读的日志路径，确认工作台显示原因且健康来源继续入库。断开第一台与中央服务的连接后写入合成日志，确认第二台继续上报。恢复连接后核对补传、重启与重放后的精确计数。
 4. **权限与恢复演练。** 使用有权限和受限角色分别核对报表、来源进度和明细策略。开启后写入少量合成明细，再关闭并确认新增汇总继续、明细停止新增。使用 `deploy/backup.sh` 生成备份，在隔离目标数据库上执行 `deploy/restore.sh` 并核对角色、统计数据及策略。
