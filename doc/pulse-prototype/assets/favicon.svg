@@ -1,0 +1,10 @@
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- 背景 -->
+  <rect width="32" height="32" rx="6" fill="#087f80"/>
+
+  <!-- 趋势线 -->
+  <path d="M6 23h20M7 18l5-5 4 3 9-9" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- 高光圆点 -->
+  <circle cx="25" cy="7" r="2.5" fill="#b5eddb"/>
+</svg>

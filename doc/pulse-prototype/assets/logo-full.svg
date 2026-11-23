@@ -1,0 +1,16 @@
+<svg width="240" height="60" viewBox="0 0 240 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- 图标背景 -->
+  <rect x="6" y="11" width="38" height="38" rx="11" fill="#b5eddb"/>
+
+  <!-- 趋势线 -->
+  <path d="M16 35h18M17 31l5-5 4 3 7-7" stroke="#173c40" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- 高光圆点 -->
+  <circle cx="33" cy="22" r="2.5" fill="#173c40"/>
+
+  <!-- 中文 "流镜" -->
+  <text x="58" y="38" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="28" font-weight="650" fill="#1d3541" letter-spacing="-0.5">流镜</text>
+
+  <!-- 英文副标 "ACCESS ANALYTICS" -->
+  <text x="58" y="48" font-family="Aptos, sans-serif" font-size="7" font-weight="500" fill="#738892" letter-spacing="1.8">ACCESS ANALYTICS</text>
+</svg>

@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang='zh-CN'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>访问概览 · 流镜概念稿「看板」</title>
+<style>
+/* 概念稿「看板」：一眼能看懂的实用看板。左侧是带文字的菜单，每页先是一排彩色指标卡，下面是带坐标轴和刻度的图表、环形图和表格。只有这一套浅色配色，不做深色模式。 */
+:root{--bg:#f1f4fb;--ink:#141a3d;--text:#3d4466;--muted:#626a8c;--line:#e2e6f2;--soft:#f1f4fb;--track:#e9edf7;--field:#868eb0;--brand:#2a5cf0;--brand-ink:#1f4fd8;--violet:#7b2ff2;--pink:#d6247a;--teal:#0a8f84;--ok:#12a06c;--green:#0a7449;--red:#c81f3c;--amber:#d07a00;--amber-ink:#8f5000;--grey:#7d85a6;--shadow:0 1px 2px rgba(20,26,61,.05),0 12px 28px -16px rgba(20,26,61,.2);--font:'HarmonyOS Sans SC','PingFang SC','Microsoft YaHei UI','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif;--num:'Segoe UI','Helvetica Neue',Arial,var(--font);--mono:'Cascadia Mono',Consolas,'SF Mono',Menlo,monospace}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);font:14px/1.6 var(--font);color:var(--text)}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0}
+ul,ol{padding:0;list-style:none}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+i{font-style:normal}
+[hidden]{display:none!important}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.side :focus-visible{outline-color:#fff}
+.skip{position:fixed;left:16px;top:-80px;z-index:90;padding:10px 16px;border-radius:10px;background:var(--ink);font-weight:700;color:#fff}
+.skip:focus{top:16px}
+.shell{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;display:flex;flex-direction:column;height:100vh;padding:20px 14px 16px;background:linear-gradient(180deg,#181e55,#10143a);color:#c9cff0;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:12px;padding:2px 8px 12px}
+.logo{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#3d7bff,#8a3ff2);box-shadow:0 10px 20px -8px rgba(90,80,255,.9);color:#fff}
+.name b{display:block;font-size:19px;font-weight:800;line-height:1.2;letter-spacing:.04em;color:#fff;white-space:nowrap}
+.name small{display:block;font-size:12px;color:#aab2e0}
+#nav{position:relative;display:flex;flex-direction:column;gap:3px}
+#nav p{margin:14px 12px 4px;font-size:12px;font-weight:700;letter-spacing:.08em;color:#9aa3d6}
+#nav button{display:flex;align-items:center;gap:12px;flex:none;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:none;font-size:14.5px;font-weight:600;color:#c9cff0;text-align:left;white-space:nowrap}
+#nav button:hover{background:rgba(255,255,255,.08);color:#fff}
+#nav [aria-current='page']{background:linear-gradient(90deg,#2a5cf0,#5a3bea);box-shadow:0 10px 18px -10px rgba(42,92,240,.95);color:#fff}
+#nav span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#nav em{min-width:20px;padding:0 6px;border-radius:999px;background:#ffd84d;font-style:normal;font-size:12px;font-weight:800;line-height:20px;text-align:center;color:var(--ink)}
+.side-foot{margin-top:auto;padding:16px 12px 0;font-size:12px;color:#aab2e0}
+.content{min-width:0}
+.top{display:flex;align-items:center;gap:10px;min-height:68px;padding:0 28px;border-bottom:1px solid var(--line);background:#fff}
+.pick{height:40px;min-width:0;padding:0 10px;border:1px solid var(--field);border-radius:10px;background:#fff;font-size:14px;font-weight:600;color:var(--ink)}
+.top .pick{max-width:260px}
+.gap{flex:1}
+.fresh{font-size:13px;color:var(--muted);white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:6px;flex:none;height:36px;padding:0 12px;border:1px solid var(--field);border-radius:999px;background:#fff;font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap}
+.chip:hover{border-color:var(--brand);color:var(--brand-ink)}
+.chip .ic{width:16px;height:16px}
+.chip.warn{border-color:#c98a1a;background:#fff4dc;color:var(--amber-ink)}
+.chip.warn:hover{background:#ffe9b8;color:var(--amber-ink)}
+.avatar{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#2a5cf0,#7b2ff2);font-weight:700;color:#fff}
+.who{font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap}
+main{max-width:1440px;margin:0 auto;padding:24px 28px 56px;outline:0}
+.page{display:none}
+.page.active{display:block}
+.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 20px;margin-bottom:20px}
+.page-head>div:first-child{flex:1 1 320px;min-width:0}
+h1{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:26px;font-weight:800;line-height:1.3;color:var(--ink)}
+.lead{max-width:76ch;margin-top:2px;font-size:14px;color:var(--muted)}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.period{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:10px;background:#fff;box-shadow:var(--shadow);font-size:13.5px;font-weight:700;color:var(--ink);white-space:nowrap}
+.period .ic{width:16px;height:16px;color:var(--brand)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.kpis.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.kpi{position:relative;display:grid;grid-template-columns:auto minmax(38px,1fr);align-content:start;gap:2px 12px;min-width:0;padding:20px 22px;border-radius:20px;background:var(--g);box-shadow:0 16px 26px -18px var(--gs);color:#fff;overflow:hidden}
+.kpi::after{content:'';position:absolute;right:-50px;bottom:-84px;width:190px;height:190px;border-radius:50%;background:rgba(8,10,50,.1);pointer-events:none}
+.kpi>*{position:relative;z-index:1}
+.g-blue{--g:linear-gradient(135deg,#2a5cf0 0,#5a3bea 70%,#7a4bff 100%);--gs:rgba(42,92,240,.95)}
+.g-violet{--g:linear-gradient(135deg,#7b2ff2 0,#c0279b 70%,#e23a8e 100%);--gs:rgba(150,40,200,.95)}
+.g-sun{--g:linear-gradient(135deg,#c81e4a 0,#d4420b 65%,#f07d12 100%);--gs:rgba(212,66,11,.95)}
+.g-teal{--g:linear-gradient(135deg,#0b7f7a 0,#0a7d4f 70%,#17a35c 100%);--gs:rgba(11,127,100,.95)}
+.g-ink{--g:linear-gradient(135deg,#232a6b 0,#3a2f8f 70%,#5140b8 100%);--gs:rgba(35,42,107,.95)}
+.kl{grid-column:1;align-self:center;font-size:14px;font-weight:600}
+.kl small{display:block;font-size:12px;font-weight:500}
+.kico{grid-column:2;grid-row:1;justify-self:end;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.2)}
+.kv{grid-column:1/-1;font:800 clamp(26px,2.5vw,34px)/1.3 var(--num);letter-spacing:-.01em;overflow-wrap:anywhere}
+.kv small{margin-left:6px;font:600 14px var(--font);letter-spacing:0}
+.has-spark .kv{grid-column:1}
+.spark{grid-column:2;align-self:end;justify-self:end;width:min(100%,92px);height:36px;margin-bottom:4px}
+.spark path{fill:none;stroke:#fff;stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.spark path:first-child{fill:rgba(255,255,255,.22);stroke:none}
+.kd{grid-column:1/-1;justify-self:start;margin-top:6px;padding:2px 10px;border-radius:10px;background:rgba(8,10,50,.28);font-size:12.5px;font-weight:600}
+.kd b{margin-right:5px;font-weight:800}
+.banner{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;margin-top:18px;padding:14px 18px;border-radius:16px;background:var(--lb)}
+.banner>div{flex:1 1 260px;min-width:0}
+.banner b{display:block;font-size:15px;font-weight:700;color:var(--ink)}
+.banner span{font-size:13.5px}
+.tico{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:11px;background:var(--lv);color:#fff}
+.lv-bad{--lv:var(--red);--lb:#ffeef1}.lv-warn{--lv:#b86200;--lb:#fff4dc}.lv-info{--lv:var(--brand);--lb:#ebf0ff}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;margin-top:18px}
+.panel{position:relative;min-width:0;padding:22px 24px;border-radius:18px;background:#fff;box-shadow:var(--shadow);--bar:var(--brand)}
+.b-violet{--bar:var(--violet)}.b-pink{--bar:var(--pink)}.b-teal{--bar:var(--teal)}.b-red{--bar:var(--red)}
+.panel.is-bad{background:#fff8f9;box-shadow:inset 0 0 0 2px var(--red),var(--shadow)}
+.panel.is-warn{background:#fffaf0;box-shadow:inset 0 0 0 2px #c98a1a,var(--shadow)}
+.panel.ghost{border:2px dashed #9aa2c2;background:none;box-shadow:none}
+.c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
+.panel-head>div{flex:1;min-width:0}
+h2{font-size:16.5px;font-weight:800;line-height:1.4;color:var(--ink)}
+.panel>h2{margin-bottom:10px}
+h3{font-size:15.5px;font-weight:700;line-height:1.4;color:var(--ink);overflow-wrap:anywhere}
+.sub{margin-top:1px;font-size:13px;color:var(--muted)}
+.chartbox{display:flex;flex-direction:column;min-height:372px}
+.chartbox .panel-head{flex-wrap:wrap}
+.chartbox .panel-head>div{flex:1 1 160px}
+.keys{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;font-weight:600;color:var(--text)}
+.keys i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px;background:var(--red)}
+.keys i.e4{background:var(--amber)}
+.keys i.today{width:16px;height:4px;border-radius:2px;background:var(--brand);vertical-align:3px}
+.keys i.dash{width:16px;height:0;border-top:2px dashed var(--grey);border-radius:0;background:none;vertical-align:3px}
+.keys i.ok{background:var(--ok)}
+.keys i.miss,.cells .miss{background:repeating-linear-gradient(135deg,var(--red) 0 4px,#ffd0d8 4px 7px)}
+.keys i.fu,.cells .fu{background:var(--track);box-shadow:inset 0 0 0 1px #c5cade}
+.cov+.keys{margin-top:12px}
+.plot{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) 26px;flex:1;min-height:220px;margin-top:6px}
+.yax{display:flex;flex-direction:column;justify-content:space-between;padding-right:10px;font:500 12px var(--num);color:var(--muted);text-align:right}
+.yax span{display:block;height:0;line-height:0}
+.area{position:relative;border-bottom:1px solid #b9c0d8;background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% calc(100%/var(--k))}
+.area svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fill{fill:url(#g-area)}
+.ln{fill:none;stroke:var(--brand);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.ghost-line{fill:none;stroke:var(--grey);stroke-width:2;stroke-dasharray:5 5;vector-effect:non-scaling-stroke}
+.pin{position:absolute;z-index:1;padding:1px 10px;border-radius:999px;background:var(--ink);font-size:12px;font-weight:700;color:#fff;white-space:nowrap;transform:translate(-50%,-150%);pointer-events:none}
+.hits,.bars{position:absolute;inset:0;display:flex}
+.hits i{position:relative;flex:1}
+.hits i:hover{background:linear-gradient(var(--brand),var(--brand)) 50% 0/1px 100% no-repeat}
+.hits i::after{content:'';position:absolute;left:50%;top:var(--y);width:12px;height:12px;margin:-6px;border:3px solid #fff;border-radius:50%;background:var(--brand);box-shadow:0 0 0 1px var(--brand);opacity:0}
+.hits i:hover::after,.hits .now::after{opacity:1}
+.hits .no::after{display:none}
+.bars{gap:6px;padding:0 3px}
+.bars i{position:relative;flex:1;min-width:0}
+.bars i:hover{background:var(--track)}
+.bars i::after{content:'';position:absolute;inset:auto 0 0;height:var(--h,0);border-radius:5px 5px 0 0;background:var(--bar)}
+.bars .pk::after{background:var(--pink)}
+.bars.duo i::after{border-radius:3px 3px 0 0;background:var(--amber)}
+.bars.duo i::before{content:'';position:absolute;inset:auto 0 calc(var(--h,0%) + 2px);height:var(--h2,0);border-radius:3px 3px 0 0;background:var(--red)}
+.xax{position:relative;grid-column:2;font:500 12px var(--num);color:var(--muted)}
+.xax span{position:absolute;top:8px;white-space:nowrap;transform:translateX(-50%)}
+.xax .s{transform:none}
+.xax .e{transform:translateX(-100%)}
+.donut-row{display:grid;justify-items:center;gap:14px}
+.donut{position:relative;width:156px;height:156px}
+.donut svg{display:block;width:100%;height:100%}
+.donut circle{fill:none;stroke-width:5.4}
+.donut p{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.donut b{font:800 22px/1.2 var(--num);color:var(--ink)}
+.donut span{font-size:12px;color:var(--muted)}
+.legend{width:100%}
+.legend li{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13.5px;font-weight:600;color:var(--ink)}
+.legend li:first-child{border-top:0}
+.legend i{flex:none;width:10px;height:10px;border-radius:3px;background:var(--s)}
+.legend span{margin-left:auto;font:500 13px var(--num);color:var(--muted)}
+.legend b{min-width:50px;font:700 13.5px var(--num);text-align:right}
+.rank li{display:grid;grid-template-columns:minmax(0,1fr) auto 50px;align-items:center;gap:5px 10px;padding:7px 0}
+.rank span{overflow:hidden;font-weight:600;color:var(--ink);text-overflow:ellipsis;white-space:nowrap}
+.rank b{font:700 14px var(--num);color:var(--ink)}
+.rank small{font:500 12.5px var(--num);color:var(--muted);text-align:right}
+.rank li>i{grid-column:1/-1;height:8px;border-radius:999px;background:var(--track)}
+.rank li>i>i{display:block;height:100%;border-radius:999px;background:var(--bar)}
+.rank .mute>i>i{background:repeating-linear-gradient(135deg,var(--grey) 0 4px,#c5cade 4px 8px)}
+.rank.ord{counter-reset:r}
+.rank.ord li{grid-template-columns:24px minmax(0,1fr) auto 50px}
+.rank.ord li::before{counter-increment:r;content:counter(r);display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:var(--track);font:700 12px var(--num);color:var(--text)}
+.rank.ord li:nth-child(-n+3)::before{background:var(--bar);color:#fff}
+.rank.ord li>i{grid-column:2/-1}
+.rank.ord span{font-family:var(--mono);font-size:13px}
+.cov>div{display:grid;grid-template-columns:60px minmax(0,1fr) 92px;align-items:center;gap:12px;padding:5px 0;font-weight:600;color:var(--ink)}
+.cells{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px}
+.cells i{height:22px;border-radius:5px;background:var(--ok)}
+.cov .st{font-size:12.5px;color:var(--green);text-align:right;white-space:nowrap}
+.cov .st.bad{color:var(--red)}
+.cov .hrs{padding:0;font:500 12px var(--num);color:var(--muted)}
+.todo{display:grid;gap:10px}
+.todo li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px 12px;padding:12px 14px;border-radius:14px;background:var(--lb)}
+.todo b{display:block;font-size:14.5px;font-weight:700;color:var(--ink)}
+.todo span{font-size:13px;overflow-wrap:anywhere}
+.todo .link{grid-column:2;justify-self:start}
+.link{display:inline-flex;align-items:center;flex:none;min-height:32px;padding:0 12px;border:0;border-radius:9px;background:#ebf0ff;font-size:13px;font-weight:700;color:var(--brand-ink);white-space:nowrap}
+.link:hover{background:var(--brand);color:#fff}
+.todo .link,.banner .link{background:#fff}
+.todo .link:hover,.banner .link:hover{background:var(--brand)}
+.card{display:flex;flex-direction:column}
+.foot{margin-top:auto;padding-top:14px}
+.card>.cov{flex:1;display:grid;align-content:space-evenly}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 18px;border:1px solid var(--brand);border-radius:10px;background:var(--brand);font-size:14px;font-weight:700;color:#fff;white-space:nowrap}
+.btn:hover{border-color:var(--brand-ink);background:var(--brand-ink)}
+.btn.ghost{border-color:var(--field);background:#fff;color:var(--ink)}
+.btn.ghost:hover{border-color:var(--brand);color:var(--brand-ink)}
+.btn.danger{border-color:var(--red);background:var(--red)}
+.btn.danger:hover{border-color:#a3162e;background:#a3162e}
+.num{font:800 24px/1.3 var(--num);letter-spacing:-.01em;color:var(--ink)}
+.num small{margin-left:6px;font:600 13px var(--font);letter-spacing:0;color:var(--muted)}
+.desc{margin-top:6px;font-size:13.5px}
+.note{margin-top:18px;padding:10px 16px;border-radius:12px;background:#e6ebf8;font-size:13px}
+.live{display:flex;flex-direction:column;gap:10px;flex:1}
+.live .num{font-size:34px}
+.live .bars{position:relative;inset:auto;flex:1;min-height:110px;gap:3px;padding:0;border-bottom:1px solid #b9c0d8}
+.live .bars i::after{border-radius:3px 3px 0 0}
+.tag{display:inline-flex;align-items:center;flex:none;min-height:24px;padding:0 10px;border-radius:999px;background:#dcf5e9;font-size:12.5px;font-weight:700;color:var(--green);white-space:nowrap}
+.tag.bad{background:#ffe6ea;color:var(--red)}
+.tag.warn{background:#ffefcf;color:var(--amber-ink)}
+.tag.mute{background:#e3e7f3;color:var(--text)}
+.table-wrap{margin:0 -8px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{padding:9px 12px;background:var(--soft);font-size:12.5px;font-weight:700;color:var(--muted);text-align:left;white-space:nowrap}
+th:first-child{border-radius:10px 0 0 10px}
+th:last-child{border-radius:0 10px 10px 0}
+td{padding:11px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:#f7f9ff}
+th.r,td.r{text-align:right}
+td b{color:var(--ink)}
+.sk{display:block;height:10px;border-radius:5px;background:#dfe4f1}
+td:last-child .sk{margin-left:auto}
+.mono{font-family:var(--mono);font-size:13px}
+.code{display:inline-block;min-width:44px;padding:1px 8px;border-radius:7px;background:#dcf5e9;font:700 12.5px var(--mono);text-align:center;color:var(--green)}
+.code.c3{background:#e9e7ff;color:#4a3fd0}.code.c4{background:#ffefcf;color:var(--amber-ink)}.code.c5{background:#ffe6ea;color:var(--red)}
+.ticks li{display:flex;align-items:center;gap:10px;padding:6px 0;font-weight:600;color:var(--ink)}
+.ticks .ic{width:22px;height:22px;padding:4px;border-radius:50%;background:#dcf5e9;color:var(--green);stroke-width:3}
+.ticks.no .ic{background:#ffe6ea;color:var(--red)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--soft)}
+.facts.one{grid-template-columns:minmax(0,1fr)}
+.ghost .facts,.is-bad .facts,.is-warn .facts{background:#fff}
+.facts dt{font-size:12px;color:var(--muted)}
+.facts dd{font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+.facts small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.sico{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:#ebf0ff;color:var(--brand)}
+.sico.warn{background:#ffefcf;color:var(--amber-ink)}
+.sico.bad{background:#ffe6ea;color:var(--red)}
+.sico.off{background:#e3e7f3;color:var(--muted)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;counter-reset:s}
+.steps li{position:relative;padding:16px 16px 16px 64px;border-radius:14px;background:var(--soft);font-size:13.5px;counter-increment:s}
+.steps li::before{content:counter(s);position:absolute;left:14px;top:16px;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#2a5cf0,#7b2ff2);font:800 17px var(--num);color:#fff}
+.steps b{display:block;font-size:14.5px;font-weight:700;color:var(--ink)}
+.form{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) auto auto;gap:10px;margin-bottom:14px}
+.input{height:40px;min-width:0;padding:0 12px;border:1px solid var(--field);border-radius:10px;background:#fff;font-size:14px;color:var(--ink)}
+.input::placeholder{color:var(--muted)}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:13px;color:var(--muted)}
+.set-row{display:flex;align-items:center;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.set-row div{flex:1;min-width:0}
+.set-row b{display:block;font-size:14.5px;font-weight:700;color:var(--ink)}
+.set-row span{font-size:13px;color:var(--muted)}
+.set-row .pick{flex:none}
+.switch{position:relative;flex:none;width:48px;height:28px;border:1px solid var(--field);border-radius:999px;background:#fff}
+.switch::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--field);transition:transform .15s}
+.switch[aria-checked='true']{border-color:var(--brand);background:var(--brand)}
+.switch[aria-checked='true']::after{background:#fff;transform:translateX(20px)}
+dialog{width:min(460px,calc(100vw - 32px));padding:0;border:0;border-radius:20px;background:#fff;box-shadow:0 40px 80px -30px rgba(10,14,50,.7);color:var(--text)}
+dialog::backdrop{background:rgba(16,20,58,.55)}
+dialog form{padding:26px 28px}
+dialog h2{font-size:19px}
+.dlg-body{margin-top:10px;font-size:14.5px}
+.dlg-body p+p{margin-top:8px}
+.dlg-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.toast{position:fixed;left:50%;bottom:28px;z-index:80;max-width:calc(100vw - 32px);padding:11px 20px;border-radius:12px;background:var(--ink);box-shadow:0 14px 30px -12px rgba(10,14,50,.7);font-size:14px;font-weight:600;color:#fff;opacity:0;transform:translate(-50%,16px);pointer-events:none;transition:opacity .2s,transform .2s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.tip{position:fixed;z-index:70;padding:8px 12px;border-radius:10px;background:var(--ink);box-shadow:0 12px 24px -10px rgba(10,14,50,.7);font-size:12.5px;line-height:1.55;color:#fff;white-space:nowrap;pointer-events:none}
+.tip b,.tip span{display:block}
+@media (max-width:1359px){.kpis.five{grid-template-columns:repeat(6,minmax(0,1fr))}.kpis.five>*{grid-column:span 2}.kpis.five>:nth-child(n+4){grid-column:span 3}}
+@media (max-width:1180px){.shell{grid-template-columns:228px minmax(0,1fr)}#nav button{gap:10px}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.c5,.c7,.c8,.md12{grid-column:span 12}.c3,.c4,.c6{grid-column:span 6}}
+@media (max-width:1080px){.kpis,.kpis.five{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.five>*,.kpis.five>:nth-child(n+4){grid-column:auto}.kpis.five>:first-child{grid-column:1/-1}.fresh{display:none}}
+@media (max-width:860px){.shell{display:block}.side{position:static;height:auto;padding:12px 14px 0;overflow:visible}.brand{padding:0 0 10px}.logo{width:38px;height:38px;border-radius:12px}#nav{flex-direction:row;gap:6px;margin:-6px -14px 0;padding:6px 14px 12px;overflow-x:auto;scrollbar-width:none}#nav p,.side-foot,.who{display:none}#nav button{gap:8px;min-height:40px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.09)}#nav .ic{width:18px;height:18px}.top{min-height:60px;padding:0 14px}.top .pick{flex:1;max-width:none}.gap{display:none}main{padding:18px 14px 44px}h1{font-size:22px}.kpis{gap:12px}.kpi{padding:16px;border-radius:18px}.kv{font-size:25px}.grid{gap:14px;margin-top:14px}.panel{padding:18px 16px}.c3,.c4,.c5,.c6{grid-column:span 12}.chartbox{min-height:320px}.bars{gap:2px}.cells{gap:2px}.form{grid-template-columns:minmax(0,1fr)}.cov>div{grid-template-columns:minmax(0,1fr) auto}.cov .cells{grid-column:1/-1;grid-row:2}.cov .hrs>span:first-child,.cov .hrs>span:last-child{display:none}.xax .opt{display:none}}
+@media (max-width:520px){.kico,.spark{display:none}.has-spark .kv{grid-column:1/-1}.chip.warn{display:none}.steps{grid-template-columns:minmax(0,1fr)}.kpi{padding:14px}.kv{font-size:22px}.kv small{font-size:13px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<a class='skip' href='#main'>跳到主要内容</a>
+<svg width='0' height='0' style='position:absolute' aria-hidden='true'><defs>
+<linearGradient id='g-area' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#2a5cf0' stop-opacity='.26'/><stop offset='1' stop-color='#2a5cf0' stop-opacity='0'/></linearGradient>
+<symbol id='i-mark' viewBox='0 0 24 24'><path d='M4 16l5-5.5 3.5 3L19 7M14.5 7H19v4.5'/></symbol>
+<symbol id='i-grid' viewBox='0 0 24 24'><path d='M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'/></symbol>
+<symbol id='i-calendar' viewBox='0 0 24 24'><path d='M5 6h14v14H5zM5 10h14M9 3v4M15 3v4'/></symbol>
+<symbol id='i-pulse' viewBox='0 0 24 24'><path d='M3 12h4l2-6 4 12 2-6h6'/></symbol>
+<symbol id='i-users' viewBox='0 0 24 24'><path d='M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c1.8.7 3 2.5 3 5.2'/></symbol>
+<symbol id='i-alert' viewBox='0 0 24 24'><path d='M12 4l9 15H3zM12 10v4M12 16.5v.5'/></symbol>
+<symbol id='i-file' viewBox='0 0 24 24'><path d='M6 3h9l4 4v14H6zM9 12h7M9 16h7M9 8h3'/></symbol>
+<symbol id='i-globe' viewBox='0 0 24 24'><path d='M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z'/></symbol>
+<symbol id='i-server' viewBox='0 0 24 24'><path d='M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01'/></symbol>
+<symbol id='i-sliders' viewBox='0 0 24 24'><path d='M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4'/></symbol>
+<symbol id='i-shield' viewBox='0 0 24 24'><path d='M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z'/></symbol>
+<symbol id='i-eye' viewBox='0 0 24 24'><path d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'/></symbol>
+<symbol id='i-clock' viewBox='0 0 24 24'><path d='M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2'/></symbol>
+<symbol id='i-bars' viewBox='0 0 24 24'><path d='M5 20V10M12 20V4M19 20v-7'/></symbol>
+<symbol id='i-pin' viewBox='0 0 24 24'><path d='M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'/></symbol>
+<symbol id='i-check' viewBox='0 0 24 24'><path d='M5 12.5l4.5 4.5L19 7.5'/></symbol>
+<symbol id='i-x' viewBox='0 0 24 24'><path d='M6 6l12 12M18 6L6 18'/></symbol>
+</defs></svg>
+<div class='shell'>
+<aside class='side'>
+<div class='brand'><span class='logo'><svg class='ic'><use href='#i-mark'/></svg></span><span class='name'><b>流镜</b><small>nginxLens</small></span></div>
+<nav id='nav' aria-label='主导航'></nav>
+<p class='side-foot'>概念稿 · 页面上的数字都是示例数据</p>
+</aside>
+<div class='content'>
+<header class='top'>
+<select class='pick' aria-label='站点' data-toast='概念稿只准备了主站的示例数据'><option>主站 · example.com</option><option>文档站 · docs.example.com</option></select>
+<span class='gap'></span>
+<span class='fresh'>最近更新 16:42</span>
+<button class='chip warn' data-page='nodes'><svg class='ic'><use href='#i-alert'/></svg>1 台服务器离线</button>
+<button class='chip' aria-label='切换到英文' data-toast='概念稿只做了中文，英文沿用产品的语言切换'>EN</button>
+<span class='avatar' title='管理员'>管</span><span class='who'>管理员</span>
+</header>
+<main id='main' tabindex='-1'>
+<section class='page active' id='page-overview'>
+<div class='page-head'><div><h1>访问概览</h1><p class='lead'>浏览量比昨天同时段多 12.1%，网站大致正常，有 3 件事要处理。</p></div><p class='period'><svg class='ic'><use href='#i-calendar'/></svg>今天 00:00 — 16:42</p></div>
+<div class='kpis' id='ov-kpis'></div>
+<div class='grid'>
+<section class='panel c8 chartbox'><div class='panel-head'><div><h2>浏览量趋势</h2><p class='sub'>每小时的浏览量，和昨天对比；指到图上能看具体数字</p></div><p class='keys'><span><i class='today'></i>今天</span><span><i class='dash'></i>昨天</span></p></div><div class='plot' id='ov-plot' role='img' aria-label='今天每小时浏览量，虚线是昨天，14 点最高，为 2,240 次'></div></section>
+<section class='panel c4'><div class='panel-head'><div><h2>待处理</h2><p class='sub'>按影响大小排序</p></div><span class='tag bad'>3 项</span></div><ul class='todo' id='ov-todo'></ul></section>
+<section class='panel c4 card'><div class='panel-head'><div><h2>实时访问</h2><p class='sub'>每分钟请求数，模拟刷新</p></div><button class='link' data-rt='toggle'>暂停刷新</button></div><div class='live'><p class='num'><span data-rt='now'>144</span><small>次 / 分钟</small></p><div class='bars' data-rt='bars' aria-hidden='true'></div></div><p class='desc'>web-01 和 web-02 正在处理请求，web-03 离线。</p><p class='foot'><button class='link' data-page='realtime'>看实时访问 →</button></p></section>
+<section class='panel c4 b-violet'><div class='panel-head'><div><h2>热门页面</h2><p class='sub'>今天浏览量最高的 5 个页面</p></div></div><ol class='rank ord' id='ov-paths'></ol></section>
+<section class='panel c4'><div class='panel-head'><div><h2>访问来源</h2><p class='sub'>按来源类别，直接访问最多</p></div></div><div class='donut-row'><div class='donut' id='ov-spec' role='img' aria-label='各来源类别的占比'></div><ul class='legend' id='ov-refs'></ul></div></section>
+<section class='panel c4 card b-teal'><div class='panel-head'><div><h2>访客地区</h2><p class='sub'>按请求数，前 4 个地区</p></div></div><ol class='rank' id='ov-regions'></ol><p class='foot'><button class='link' data-page='visitors'>看访客分析 →</button></p></section>
+<section class='panel c8 card'><div class='panel-head'><div><h2>采集覆盖</h2><p class='sub'>每格一小时；斜纹表示这段时间没有收到日志</p></div><button class='link' data-page='nodes'>看服务器 →</button></div><div class='cov' id='ov-cov' role='img' aria-label='三台服务器今天各小时的采集情况，web-03 从 16 点起缺失'></div><p class='keys'><span><i class='ok'></i>收到了日志</span><span><i class='miss'></i>没有收到</span><span><i class='fu'></i>还没到的时间</span></p></section>
+</div>
+</section>
+<section class='page' id='page-daily'>
+<div class='page-head'><div><h1>流量日报<span class='tag'>数据已完整</span></h1><p class='lead'>3 条日志来源都已确认到当天 24:00，这一天的数字不会再变。高峰在 20:00，那一小时有 1,820 次浏览。</p></div><div class='acts'><button class='btn ghost' data-toast='概念稿只准备了这一天的示例数据'>‹ 前一天</button><p class='period'><svg class='ic'><use href='#i-calendar'/></svg>2026-11-18 周三</p><button class='btn ghost' data-toast='概念稿只准备了这一天的示例数据'>后一天 ›</button></div></div>
+<div class='kpis five' id='dy-cards'></div>
+<div class='grid'>
+<section class='panel c8 chartbox'><div class='panel-head'><div><h2>24 小时浏览量</h2><p class='sub'>每根柱子是一小时；玫红色那根是最高的一小时</p></div></div><div class='plot' id='dy-plot' role='img' aria-label='11 月 18 日每小时浏览量，高峰在 20 点，为 1,820 次'></div></section>
+<section class='panel c4'><div class='panel-head'><div><h2>时段分布</h2><p class='sub'>把一天分成四段看浏览量</p></div></div><div class='donut-row'><div class='donut' id='dy-spec' role='img' aria-label='四个时段的浏览量占比，下午最多'></div><ul class='legend' id='dy-parts'></ul></div></section>
+<section class='panel c12'><div class='panel-head'><div><h2>采集覆盖</h2><p class='sub'>这一天 3 台服务器 24 小时都收到了日志</p></div></div><div class='cov' id='dy-cov' role='img' aria-label='三台服务器 24 小时都有数据'></div></section>
+</div>
+</section>
+<section class='page' id='page-realtime'>
+<div class='page-head'><div><h1>实时访问</h1><p class='lead'>这里是短间隔汇总，默认不展示逐条请求。数字是模拟刷新的演示。</p></div><div class='acts'><p class='period'><svg class='ic'><use href='#i-clock'/></svg>最近 30 分钟</p><button class='btn' data-rt='toggle'>暂停刷新</button><button class='btn ghost' data-page='requests'>想看逐条请求 →</button></div></div>
+<div class='kpis'>
+<div class='kpi g-blue'><p class='kl'>现在每分钟</p><span class='kico'><svg class='ic'><use href='#i-pulse'/></svg></span><p class='kv'><span data-rt='now'>144</span><small>次请求</small></p><p class='kd'>模拟刷新，约 1 秒一次</p></div>
+<div class='kpi g-violet'><p class='kl'>最近 5 分钟的请求</p><span class='kico'><svg class='ic'><use href='#i-bars'/></svg></span><p class='kv'>640<small>次</small></p><p class='kd'>平均每分钟 128 次</p></div>
+<div class='kpi g-sun'><p class='kl'>其中 5xx</p><span class='kico'><svg class='ic'><use href='#i-alert'/></svg></span><p class='kv'>3<small>次</small></p><p class='kd'>占最近 5 分钟的 0.5%</p></div>
+<div class='kpi g-teal'><p class='kl'>在处理请求的服务器</p><span class='kico'><svg class='ic'><use href='#i-server'/></svg></span><p class='kv'>2 / 3<small>台</small></p><p class='kd'>web-03 离线</p></div>
+</div>
+<div class='grid'>
+<section class='panel c8 chartbox'><div class='panel-head'><div><h2>每分钟请求数</h2><p class='sub'>最近 30 分钟，模拟刷新</p></div></div><div class='plot' id='rt-plot' role='img' aria-label='最近 30 分钟每分钟请求数'></div></section>
+<section class='panel c4'><div class='panel-head'><div><h2>状态码分布</h2><p class='sub'>最近 5 分钟，89% 的请求成功</p></div></div><div class='donut-row'><div class='donut' id='rt-spec' role='img' aria-label='最近 5 分钟各类状态码的占比'></div><ul class='legend' id='rt-status'></ul></div></section>
+<section class='panel c6 b-violet'><div class='panel-head'><div><h2>活跃路径</h2><p class='sub'>最近 5 分钟请求最多的路径</p></div></div><ol class='rank ord' id='rt-paths'></ol></section>
+<section class='panel c6 b-teal'><div class='panel-head'><div><h2>各服务器的请求数</h2><p class='sub'>最近 5 分钟</p></div></div><ol class='rank' id='rt-nodes'></ol></section>
+</div>
+</section>
+<section class='page' id='page-visitors'>
+<div class='page-head'><div><h1>访客分析</h1><p class='lead'>六成请求来自中国，直接打开网站的最多。有 9.6% 的请求没能识别出地区，这部分单独列出，不并入任何国家。</p></div><p class='period'><svg class='ic'><use href='#i-calendar'/></svg>今天 00:00 — 16:42</p></div>
+<div class='kpis'>
+<div class='kpi g-blue'><p class='kl'>来自中国的请求</p><span class='kico'><svg class='ic'><use href='#i-pin'/></svg></span><p class='kv'>61.0%</p><p class='kd'>18,420 次，今天共 30,214 次</p></div>
+<div class='kpi g-violet'><p class='kl'>最常用的浏览器</p><span class='kico'><svg class='ic'><use href='#i-globe'/></svg></span><p class='kv'>Chrome</p><p class='kd'>占 55.7%</p></div>
+<div class='kpi g-sun'><p class='kl'>最常用的系统</p><span class='kico'><svg class='ic'><use href='#i-grid'/></svg></span><p class='kv'>Windows</p><p class='kd'>占 42.9%</p></div>
+<div class='kpi g-teal'><p class='kl'>最常用的设备</p><span class='kico'><svg class='ic'><use href='#i-users'/></svg></span><p class='kv'>桌面</p><p class='kd'>占 58.8%</p></div>
+</div>
+<div class='grid'>
+<section class='panel c7'><div class='panel-head'><div><h2>访客地区</h2><p class='sub'>按请求数；内网和未识别单独列出</p></div></div><ol class='rank' id='vs-regions'></ol></section>
+<section class='panel c5'><div class='panel-head'><div><h2>访问来源</h2><p class='sub'>按 Referer 归类，直接访问最多</p></div></div><div class='donut-row'><div class='donut' id='vs-spec' role='img' aria-label='各来源类别的占比'></div><ul class='legend' id='vs-refs'></ul></div></section>
+<section class='panel c4 b-violet'><div class='panel-head'><div><h2>浏览器</h2></div></div><ol class='rank' id='vs-browsers'></ol></section>
+<section class='panel c4 b-pink'><div class='panel-head'><div><h2>操作系统</h2></div></div><ol class='rank' id='vs-os'></ol></section>
+<section class='panel c4 md12 b-teal'><div class='panel-head'><div><h2>设备</h2></div></div><ol class='rank' id='vs-devices'></ol></section>
+</div>
+<p class='note'>分类由 Agent 在本地识别，只上报类别和请求数；分类是依据日志字段的推测。</p>
+</section>
+<section class='page' id='page-errors'>
+<div class='page-head'><div><h1>异常分析</h1><p class='lead'>今天出过一次 5xx 升高，现在已经回落。</p></div><p class='period'><svg class='ic'><use href='#i-calendar'/></svg>今天 00:00 — 16:42</p></div>
+<div class='kpis'>
+<div class='kpi g-sun'><p class='kl'>5xx 服务端错误</p><span class='kico'><svg class='ic'><use href='#i-alert'/></svg></span><p class='kv'>170<small>次</small></p><p class='kd'>占请求 0.56%</p></div>
+<div class='kpi g-violet'><p class='kl'>4xx 客户端错误</p><span class='kico'><svg class='ic'><use href='#i-file'/></svg></span><p class='kv'>1,190<small>次</small></p><p class='kd'>占请求 3.9%</p></div>
+<div class='kpi g-blue'><p class='kl'>出错的路径</p><span class='kico'><svg class='ic'><use href='#i-bars'/></svg></span><p class='kv'>14<small>个</small></p><p class='kd'>5xx 和 4xx 合计</p></div>
+<div class='kpi g-teal'><p class='kl'>现在的状态</p><span class='kico'><svg class='ic'><use href='#i-check'/></svg></span><p class='kv'>已回落</p><p class='kd'>16:00 之后只有 6 次 5xx</p></div>
+</div>
+<div class='banner lv-bad'><i class='tico'><svg class='ic'><use href='#i-alert'/></svg></i><div><b>14:00 — 15:59 出过一次 5xx 升高</b><span>/api/checkout 在 web-02 上返回了 118 次 5xx，占今天全部 170 次的 69%。</span></div></div>
+<div class='grid'>
+<section class='panel c8 chartbox'><div class='panel-head'><div><h2>每小时的错误次数</h2><p class='sub'>5xx 叠在 4xx 上面；指到图上能看具体数字</p></div><p class='keys'><span><i></i>5xx 服务端错误</span><span><i class='e4'></i>4xx 客户端错误</span></p></div><div class='plot' id='er-plot' role='img' aria-label='今天每小时 4xx 与 5xx 次数，14 点 5xx 明显升高'></div></section>
+<section class='panel c4 md12 b-red'><div class='panel-head'><div><h2>5xx 出在哪台服务器</h2><p class='sub'>web-02 占 77.1%</p></div></div><ol class='rank' id='er-nodes'></ol></section>
+<section class='panel c12'><div class='panel-head'><div><h2>出错最多的地址</h2><p class='sub'>5xx 和 4xx 各取前三</p></div></div><div class='table-wrap'><table><thead><tr><th>路径</th><th>状态码</th><th class='r'>次数</th><th class='r'>占同类错误</th><th class='r'>主要来自</th></tr></thead><tbody id='er-rows'></tbody></table></div></section>
+</div>
+</section>
+<section class='page' id='page-requests'>
+<div class='page-head'><div><h1>日志明细<span class='tag mute' id='req-state'></span></h1><p class='lead'>逐条请求记录。默认关闭，开启和关闭都要确认。</p></div><div class='acts'><button class='btn' id='detail-enable'>开启明细存储…</button><button class='btn ghost' id='detail-disable' hidden>关闭明细存储…</button></div></div>
+<div class='banner lv-info' style='margin-top:0'><i class='tico'><svg class='ic'><use href='#i-file'/></svg></i><div><b id='req-title'></b><span id='req-lead'></span></div></div>
+<div class='grid' id='detail-off'>
+<section class='panel c4'><h2>开启后会保存这五项</h2><ul class='ticks'><li><svg class='ic'><use href='#i-check'/></svg>时间</li><li><svg class='ic'><use href='#i-check'/></svg>请求方法</li><li><svg class='ic'><use href='#i-check'/></svg>路径</li><li><svg class='ic'><use href='#i-check'/></svg>状态码</li><li><svg class='ic'><use href='#i-check'/></svg>客户端 IP</li></ul></section>
+<section class='panel c4'><h2>这些不会保存</h2><ul class='ticks no'><li><svg class='ic'><use href='#i-x'/></svg>请求体</li><li><svg class='ic'><use href='#i-x'/></svg>Cookie</li><li><svg class='ic'><use href='#i-x'/></svg>Authorization</li></ul></section>
+<section class='panel c4 md12'><h2>占用与期限</h2><dl class='facts one' style='margin-top:0'><div><dt>预计占用</dt><dd>约 1.2 GB<small>按最近 7 天请求量估算</small></dd></div><div><dt>保留期限</dt><dd>14 天<small>到期自动清理</small></dd></div><div><dt>生效范围</dt><dd>只保存开启之后的新请求</dd></div></dl></section>
+<section class='panel c12'><div class='panel-head'><div><h2>开启后这里会是这样一张表</h2><p class='sub'>下面只是示意，不是真实数据；现在没有保存任何逐条请求</p></div></div><div class='table-wrap' aria-hidden='true'><table><thead><tr><th>时间</th><th>服务器</th><th>客户端 IP</th><th>方法</th><th>路径</th><th>状态码</th><th class='r'>耗时</th></tr></thead><tbody id='req-sk'></tbody></table></div></section>
+</div>
+<div class='grid' id='detail-on' hidden>
+<section class='panel c12'><div class='panel-head'><div><h2>最近的请求</h2><p class='sub'>只含开启之后的请求</p></div></div>
+<div class='form'><input class='input' aria-label='路径包含' placeholder='路径包含，如 /api/'><input class='input' aria-label='客户端 IP' placeholder='客户端 IP'><select class='pick' aria-label='状态码'><option>全部状态码</option><option>2xx</option><option>3xx</option><option>4xx</option><option>5xx</option></select><button class='btn' data-toast='概念稿不执行筛选'>查询</button></div>
+<div class='table-wrap'><table><thead><tr><th>时间</th><th>服务器</th><th>客户端 IP</th><th>方法</th><th>路径</th><th>状态码</th><th class='r'>耗时</th></tr></thead><tbody id='req-rows'></tbody></table></div>
+<div class='pager'><span>第 1 — 8 条 · 示例数据</span><button class='btn ghost' data-toast='概念稿只有一页示例'>下一页</button></div></section>
+</div>
+</section>
+<section class='page' id='page-sites'>
+<div class='page-head'><div><h1>站点与采集</h1><p class='lead'>web-02 有读不懂的行，web-03 的日志从 16:30 起缺失，博客还没有接入日志。</p></div></div>
+<div class='kpis'>
+<div class='kpi g-blue'><p class='kl'>站点</p><span class='kico'><svg class='ic'><use href='#i-globe'/></svg></span><p class='kv'>3<small>个</small></p><p class='kd'>1 个还没接入日志</p></div>
+<div class='kpi g-violet'><p class='kl'>日志来源</p><span class='kico'><svg class='ic'><use href='#i-file'/></svg></span><p class='kv'>4<small>条</small></p><p class='kd'>分布在 4 台服务器上</p></div>
+<div class='kpi g-teal'><p class='kl'>正常的来源</p><span class='kico'><svg class='ic'><use href='#i-check'/></svg></span><p class='kv'>2 / 4<small>条</small></p><p class='kd'>另外 2 条要处理</p></div>
+<div class='kpi g-sun'><p class='kl'>今天读不懂的行</p><span class='kico'><svg class='ic'><use href='#i-alert'/></svg></span><p class='kv'>214<small>行</small></p><p class='kd'>其中 202 行来自 web-02</p></div>
+</div>
+<div class='grid' id='st-cards'></div>
+</section>
+<section class='page' id='page-nodes'>
+<div class='page-head'><div><h1>服务器与 Agent</h1><p class='lead'>web-03 从 16:30:11 起没有心跳，其余 3 台都在正常上报。最近检查 16:42:08。</p></div><div class='acts'><button class='btn' data-toast='概念稿不执行接入，这里只演示入口位置'>接入服务器</button></div></div>
+<div class='kpis'>
+<div class='kpi g-blue'><p class='kl'>服务器</p><span class='kico'><svg class='ic'><use href='#i-server'/></svg></span><p class='kv'>4<small>台</small></p><p class='kd'>3 台在线</p></div>
+<div class='kpi g-sun'><p class='kl'>离线</p><span class='kico'><svg class='ic'><use href='#i-alert'/></svg></span><p class='kv'>1<small>台</small></p><p class='kd'>web-03 已失联 12 分钟</p></div>
+<div class='kpi g-violet'><p class='kl'>最大采集延迟</p><span class='kico'><svg class='ic'><use href='#i-clock'/></svg></span><p class='kv'>9<small>秒</small></p><p class='kd'>只算在线的服务器</p></div>
+<div class='kpi g-teal'><p class='kl'>待发送</p><span class='kico'><svg class='ic'><use href='#i-check'/></svg></span><p class='kv'>0<small>批</small></p><p class='kd'>在线的服务器没有积压</p></div>
+</div>
+<div class='grid' id='nd-cards'></div>
+<div class='grid'><section class='panel c12'><div class='panel-head'><div><h2>接入一台新服务器</h2><p class='sub'>四步完成；凭据只在创建或轮换时显示一次</p></div></div><ol class='steps'><li><b>创建凭据</b>为这台服务器生成独立的接入凭据</li><li><b>部署 Agent</b>按样例安装，填入中央服务地址</li><li><b>等待首次心跳</b>页面显示连接结果和失败原因</li><li><b>关联日志来源</b>选择日志路径、格式和所属站点</li></ol></section></div>
+</section>
+<section class='page' id='page-settings'>
+<div class='page-head'><div><h1>统计设置</h1><p class='lead'>这里只管统计口径和数据保留；用户、角色仍在系统管理里维护。修改只影响新采集的数据，已有汇总不会重算。</p></div></div>
+<div class='kpis'>
+<div class='kpi g-blue'><p class='kl'>分析汇总保留</p><span class='kico'><svg class='ic'><use href='#i-calendar'/></svg></span><p class='kv'>400<small>天</small></p><p class='kd'>到期后按天清理</p></div>
+<div class='kpi g-violet'><p class='kl'>请求明细</p><span class='kico'><svg class='ic'><use href='#i-file'/></svg></span><p class='kv' id='set-big'>已关闭</p><p class='kd'>默认关闭</p></div>
+<div class='kpi g-sun'><p class='kl'>失联多久通知</p><span class='kico'><svg class='ic'><use href='#i-clock'/></svg></span><p class='kv'>10<small>分钟</small></p><p class='kd'>通知管理员</p></div>
+<div class='kpi g-teal'><p class='kl'>服务器上的原始日志</p><span class='kico'><svg class='ic'><use href='#i-shield'/></svg></span><p class='kv'>不会动</p><p class='kd'>只清理流镜自己的数据</p></div>
+</div>
+<div class='grid'>
+<section class='panel c7'><div class='panel-head'><div><h2>统计口径</h2><p class='sub'>什么算一次浏览</p></div></div>
+<div class='set-row'><div><b>浏览量不计静态资源</b><span>图片、样式、脚本和字体不计入浏览量</span></div><button class='switch' role='switch' aria-checked='true' aria-label='浏览量不计静态资源'></button></div>
+<div class='set-row'><div><b>排除内网 IP</b><span>10.0.0.0/8、172.16.0.0/12、192.168.0.0/16</span></div><button class='switch' role='switch' aria-checked='true' aria-label='排除内网 IP'></button></div>
+<div class='set-row'><div><b>排除已识别的爬虫</b><span>按 User-Agent 判断，属于推测</span></div><button class='switch' role='switch' aria-checked='false' aria-label='排除已识别的爬虫'></button></div></section>
+<section class='panel c5'><div class='panel-head'><div><h2>数据保留</h2><p class='sub'>只清理流镜自己的数据，不动服务器上的原始日志</p></div></div>
+<div class='set-row'><div><b>分析汇总</b><span>到期后按天清理</span></div><select class='pick' aria-label='汇总保留期限'><option>保留 400 天</option><option>保留 180 天</option><option>保留 90 天</option></select></div>
+<div class='set-row'><div><b>请求明细</b><span id='set-detail'>已关闭</span></div><button class='link' data-page='requests'>去日志明细 →</button></div>
+<div class='set-row'><div><b>服务器失联通知</b><span>超过 10 分钟没有心跳时通知管理员</span></div><button class='switch' role='switch' aria-checked='true' aria-label='服务器失联通知'></button></div></section>
+</div>
+</section>
+</main>
+</div>
+</div>
+<dialog id='dlg' aria-labelledby='dlg-title'><form method='dialog'><h2 id='dlg-title'></h2><div class='dlg-body' id='dlg-body'></div><div class='dlg-actions'><button class='btn ghost' value='cancel'>取消</button><button class='btn' id='dlg-ok' value='ok'>确认</button></div></form></dialog>
+<div class='toast' id='toast' role='status' aria-live='polite'></div>
+<div class='tip' id='tip' hidden></div>
+<script>
+/* 概念稿脚本：所有数据都是演示示例，不连接后端，不读写真实日志。 */
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const fmt=n=>Math.round(n).toLocaleString('en-US'),hh=i=>String(i).padStart(2,'0')+':00';
+const icon=n=>`<svg class='ic'><use href='#i-${n}'/></svg>`;
+const logPath='/var/log/nginx/access.log';
+const data={
+pv:[310,240,190,170,180,260,480,820,1320,1710,1890,1960,1840,1900,2240,2010,1920],
+pvY:[280,220,180,160,170,230,430,760,1180,1520,1700,1760,1690,1720,1810,1790,1740,1650,1580,1690,1820,1540,980,520],
+err:[1,0,0,0,1,0,2,3,5,6,7,6,8,7,96,22,6],
+e4:[38,31,26,24,27,35,52,71,88,96,102,98,94,97,112,104,95],
+kpi:[['浏览量','eye','19,440','↑ 12.1%',0],['访客（估算）','users','6,842','↑ 10.8%',1.3],['独立 IP','pin','5,917','↑ 9.6%',2.1],['请求总数','bars','30,214','↑ 11.4%',2.9]],
+paths:[['/',5412],['/articles',3306],['/docs/getting-started',1987],['/pricing',1242],['/about',861]],
+regions:[['中国',18420],['美国',4105],['日本',1672],['德国',1015],['新加坡',884],['内网',1206,'mute'],['未识别',2912,'mute']],
+refs:[['直接访问',13420],['搜索引擎',8964],['外部链接',4310],['站内跳转',2756],['未识别',764,'mute']],
+browsers:[['Chrome',16820],['Safari',6104],['Edge',3212],['Firefox',1486],['爬虫与工具',1870,'mute'],['未识别',722,'mute']],
+os:[['Windows',12960],['Android',6420],['iOS',5318],['macOS',3402],['Linux',1392],['未识别',722,'mute']],
+devices:[['桌面',17754],['手机',10488],['平板',1250],['未识别',722,'mute']],
+errNodes:[['web-02',131],['web-01',34],['web-03',5]],
+errPaths:[['/api/checkout',502,96,'56.5%','web-02'],['/api/cart',500,31,'18.2%','web-02、web-01'],['/search',504,18,'10.6%','web-01'],['/old/feed.xml',404,412,'34.6%','全部节点'],['/favicon.ico',404,268,'22.5%','全部节点'],['/api/user',401,143,'12.0%','web-01']],
+rtStatus:[['2xx 成功',572],['3xx 重定向',41],['4xx 客户端错误',24],['5xx 服务端错误',3]],
+rtPaths:[['/api/products',148],['/',121],['/articles',86],['/static/app.js',74],['/api/cart',52]],
+rtNodes:[['web-01',338],['web-02',302],['web-03 · 离线',0,'mute']],
+todo:[['lv-bad','14 点出过一次 5xx 升高','/api/checkout 在 web-02 上返回 118 次 5xx，现在已回落','errors','看异常'],['lv-warn','web-03 失联 12 分钟','16:30 起没有上报，今天的数字可能偏低','nodes','看服务器'],['lv-info','214 行日志读不懂','web-02 的日志格式和配置不一致','sites','看采集']],
+day:[['浏览量','不含静态资源','eye','27,120','↑ 4.2%','↑ 9.0%'],['访客','估算值','users','9,214','↑ 3.5%','↑ 7.9%'],['独立 IP','按 IP 去重','pin','7,986','↑ 3.3%','↑ 9.1%'],['请求总数','含静态资源','bars','42,036','↑ 4.0%','↑ 8.7%'],['5xx 错误率','越低越好','alert','0.11%','↓ 0.01 个百分点','↓ 0.03 个百分点']],
+cover:[['web-01',0],['web-02',0],['web-03',1]],
+nodes:[['web-03','Ubuntu 22.04 · amd64','bad','16:30:11','12 分钟前','—','未知','—'],['web-01','Ubuntu 22.04 · amd64','ok','16:42:02','6 秒前','8 秒','0 批','12'],['web-02','Debian 12 · amd64','ok','16:42:04','4 秒前','9 秒','0 批','202'],['edge-01','Debian 12 · arm64','ok','16:42:05','3 秒前','6 秒','0 批','0']],
+sources:[['warn','主站 · web-02','202 行读不懂','格式不匹配','这些行比 frontend_log 少了末尾的 $request_time 字段。请核对 web-02 上 Nginx 的 log_format，或把这条来源改为 nginx_combined。流镜不会修改你的 Nginx 配置。',logPath,'frontend_log',['查看脱敏样本','toast','概念稿不展示脱敏样本']],['alert','主站 · web-03','16:30 起缺失','离线','这台服务器的 Agent 没有心跳，日志暂时收不上来。恢复后会从上次保存的进度继续读取。',logPath,'frontend_log',['看服务器 →','page','nodes']],['','主站 · web-01','正常','已确认到 16:40','今天有 12 行读不懂，数量很少。',logPath,'frontend_log'],['','文档站 · edge-01','正常','已确认到 16:41','今天没有读不懂的行。','/var/log/nginx/docs.access.log','nginx_combined'],['empty','博客 · blog.example.com','还没接入','未接入','这个站点还没有日志来源，所以没有数据。','','',['添加日志来源','toast','概念稿不创建日志来源']],['empty','新站点','加一个站点','','先建站点，再把服务器上的日志路径关联进来。','','',['新建站点','toast','概念稿不创建站点']]],
+reqs:[['16:41:58','web-01','203.0.113.24','GET','/api/products',200,'38 ms'],['16:41:57','web-02','198.51.100.7','POST','/api/checkout',502,'3.02 s'],['16:41:55','web-01','192.0.2.61','GET','/articles/nginx-log-format',200,'112 ms'],['16:41:54','web-02','203.0.113.88','GET','/old/feed.xml',404,'4 ms'],['16:41:52','web-01','198.51.100.131','GET','/',304,'2 ms'],['16:41:51','web-02','192.0.2.17','POST','/api/cart',200,'64 ms'],['16:41:49','web-01','203.0.113.5','GET','/search',504,'10.00 s'],['16:41:47','web-02','198.51.100.42','GET','/api/user',401,'9 ms']]
+};
+const menu=[['overview','grid','访问概览'],['daily','calendar','流量日报'],['realtime','pulse','实时访问'],['visitors','users','访客分析'],['errors','alert','异常分析',1,'有 1 项异常'],['requests','file','日志明细'],['sites','globe','站点与采集'],['nodes','server','服务器与 Agent',1,'1 台离线'],['settings','sliders','统计设置']];
+const palette=['#2a5cf0','#7b2ff2','#d6247a','#e06a00'],statusColors=['#12a06c','#4a3fd0','#d07a00','#c81f3c'],grads=['g-blue','g-violet','g-sun','g-teal','g-ink'];
+const hours=[0,3,6,9,12,15,18,21].map((h,i)=>[(h+.5)/24*100,hh(h),i%2?'opt':'']);
+function renderNav(){
+$('#nav').innerHTML=menu.map((m,i)=>(i===0?'<p>看数据</p>':i===6?'<p>管采集</p>':'')+`<button data-page='${m[0]}'${m[4]?` aria-label='${m[2]}，${m[4]}'`:''}>${icon(m[1])}<span>${m[2]}</span>${m[3]?`<em>${m[3]}</em>`:''}</button>`).join('')+`<p>其它</p><button data-toast='系统管理和基础设施沿用现有页面，本概念稿不重绘'>${icon('shield')}<span>系统管理</span></button>`;
+}
+function smooth(pts){
+let d='M'+pts[0][0].toFixed(2)+','+pts[0][1].toFixed(2);
+for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],m=((a[0]+b[0])/2).toFixed(2);d+=' C'+m+','+a[1].toFixed(2)+' '+m+','+b[1].toFixed(2)+' '+b[0].toFixed(2)+','+b[1].toFixed(2);}
+return d;
+}
+function spark(v){
+const top=Math.max(...v),d=smooth(v.map((y,i)=>[i/(v.length-1)*100,34-y/top*30]));
+return `<svg class='spark' viewBox='0 0 100 36' preserveAspectRatio='none' aria-hidden='true'><path d='${d} L100,36 L0,36 Z'/><path d='${d}'/></svg>`;
+}
+/* 带坐标轴的图：纵轴刻度和横轴标签在这里生成，body 是画在图里的折线或柱子。 */
+function plot(id,max,step,x,body){
+let y='';
+for(let v=max;v>=0;v-=step)y+=`<span>${fmt(v)}</span>`;
+$(id).innerHTML=`<div class='yax'>${y}</div><div class='area' style='--k:${max/step}'>${body}</div><div class='xax'>${x.map(l=>`<span${l[2]?` class='${l[2]}'`:''} style='left:${l[0].toFixed(2)}%'>${l[1]}</span>`).join('')}</div>`;
+}
+function drawOverview(){
+const xy=v=>v.map((y,i)=>[(i+.5)/24*100,100-y/25]),p=xy(data.pv),k=data.pv.indexOf(Math.max(...data.pv));
+const hit=(y,i)=>`<i${i>16?` class='no'`:i===16?` class='now'`:''} style='--y:${i<17?p[i][1].toFixed(2):0}%' data-tip='${hh(i)} — ${i===16?'16:42':hh(i+1)}|${i<17?'今天 '+fmt(data.pv[i])+' 次':'今天还没到'}|昨天 ${fmt(y)} 次'></i>`;
+plot('#ov-plot',2500,500,hours,`<svg viewBox='0 0 100 100' preserveAspectRatio='none'><path class='fill' d='${smooth(p)} L${p[16][0].toFixed(2)},100 L${p[0][0].toFixed(2)},100 Z'/><path class='ghost-line' d='${smooth(xy(data.pvY))}'/><path class='ln' d='${smooth(p)}'/></svg><span class='pin' style='left:${p[k][0].toFixed(2)}%;top:${p[k][1].toFixed(2)}%'>最高 ${fmt(data.pv[k])}</span><div class='hits'>${data.pvY.map(hit).join('')}</div>`);
+}
+function rank(id,rows,total){
+const top=Math.max(...rows.map(r=>r[1]));
+$(id).innerHTML=rows.map(r=>`<li${r[2]?` class='${r[2]}'`:''}><span>${r[0]}</span><b>${fmt(r[1])}</b><small>${(r[1]/total*100).toFixed(1)}%</small><i><i style='width:${r[1]?Math.max(r[1]/top*100,1.5).toFixed(1):0}%'></i></i></li>`).join('');
+}
+function donut(id,legendId,rows,colors,unit){
+const total=rows.reduce((s,r)=>s+r[1],0),color=(r,i)=>r[2]?'var(--grey)':colors[i],pct=r=>(r[1]/total*100).toFixed(1)+'%';
+let off=25;
+const arcs=rows.map((r,i)=>{
+const p=r[1]/total*100,len=Math.max(p-.8,.4),arc=`<circle cx='21' cy='21' r='15.915' style='stroke:${color(r,i)}' stroke-dasharray='${len.toFixed(2)} ${(100-len).toFixed(2)}' stroke-dashoffset='${off.toFixed(2)}'/>`;
+off-=p;
+return arc;
+}).join('');
+$(id).innerHTML=`<svg viewBox='0 0 42 42' aria-hidden='true'>${arcs}</svg><p><b>${fmt(total)}</b><span>${unit}</span></p>`;
+$(legendId).innerHTML=rows.map((r,i)=>`<li><i style='--s:${color(r,i)}'></i>${r[0]}<span>${fmt(r[1])}</span><b>${pct(r)}</b></li>`).join('');
+}
+function cover(id,today){
+$(id).innerHTML=data.cover.map(c=>{
+const miss=today&&c[1];
+let cells='';
+for(let h=0;h<24;h++)cells+=`<i${today&&h>16?` class='fu'`:miss&&h===16?` class='miss'`:''}></i>`;
+return `<div><span>${c[0]}</span><span class='cells'>${cells}</span><span class='st${miss?' bad':''}'>${miss?'16:30 起缺失':today?'到现在完整':'24 小时完整'}</span></div>`;
+}).join('')+`<div class='hrs'><span></span><span class='cells'>${[0,6,12,18].map(h=>`<span style='grid-column:${h+1}/span 6'>${hh(h)}</span>`).join('')}</span><span></span></div>`;
+}
+function codeTag(c){return `<span class='code c${String(c)[0]}'>${c}</span>`;}
+function renderPages(){
+$('#ov-kpis').innerHTML=data.kpi.map((k,i)=>`<div class='kpi has-spark ${grads[i]}'><p class='kl'>${k[0]}</p><span class='kico'>${icon(k[1])}</span><p class='kv'>${k[2]}</p>${spark(data.pv.map((v,j)=>v*(1+Math.sin(j*k[4])*.14)))}<p class='kd'><b>${k[3]}</b>较昨天同时段</p></div>`).join('');
+drawOverview();
+$('#ov-todo').innerHTML=data.todo.map(t=>`<li class='${t[0]}'><i class='tico'>${icon('alert')}</i><div><b>${t[1]}</b><span>${t[2]}</span></div><button class='link' data-page='${t[3]}'>${t[4]} →</button></li>`).join('');
+rank('#ov-paths',data.paths,19440);
+rank('#ov-regions',data.regions.slice(0,4),30214);
+donut('#ov-spec','#ov-refs',data.refs,palette,'次请求');
+cover('#ov-cov',true);
+$('#dy-cards').innerHTML=data.day.map((d,i)=>`<div class='kpi ${grads[i]}'><p class='kl'>${d[0]}<small>${d[1]}</small></p><span class='kico'>${icon(d[2])}</span><p class='kv'>${d[3]}</p><p class='kd'><b>${d[4]}</b>较前一天</p><p class='kd'><b>${d[5]}</b>较上周同日</p></div>`).join('');
+const peak=Math.max(...data.pvY),part=(name,from)=>[name,data.pvY.slice(from,from+6).reduce((s,v)=>s+v,0)];
+plot('#dy-plot',2000,500,hours,`<div class='bars'>${data.pvY.map((v,i)=>`<i${v===peak?` class='pk'`:''} style='--h:${v/20}%' data-tip='${hh(i)} — ${hh(i+1)}|${fmt(v)} 次浏览'></i>`).join('')}</div>`);
+donut('#dy-spec','#dy-parts',[part('凌晨 00 — 06 点',0),part('上午 06 — 12 点',6),part('下午 12 — 18 点',12),part('晚上 18 — 24 点',18)],palette,'次浏览');
+cover('#dy-cov',false);
+plot('#rt-plot',200,50,[[0,'30 分钟前','s'],[950/30,'20 分钟前','opt'],[1950/30,'10 分钟前','opt'],[100,'现在','e']],`<div class='bars' data-rt='bars'></div>`);
+donut('#rt-spec','#rt-status',data.rtStatus,statusColors,'次请求');
+rank('#rt-paths',data.rtPaths,640);
+rank('#rt-nodes',data.rtNodes,640);
+rank('#vs-regions',data.regions,30214);
+donut('#vs-spec','#vs-refs',data.refs,palette,'次请求');
+['browsers','os','devices'].forEach(k=>rank('#vs-'+k,data[k],30214));
+plot('#er-plot',250,50,hours,`<div class='bars duo'>${data.pvY.map((v,i)=>i<17?`<i style='--h:${data.e4[i]/2.5}%;--h2:${data.err[i]/2.5}%' data-tip='${hh(i)} — ${i===16?'16:42':hh(i+1)}|5xx ${data.err[i]} 次|4xx ${data.e4[i]} 次'></i>`:'<i></i>').join('')}</div>`);
+rank('#er-nodes',data.errNodes,170);
+$('#er-rows').innerHTML=data.errPaths.map(r=>`<tr><td class='mono'>${r[0]}</td><td>${codeTag(r[1])}</td><td class='r'><b>${fmt(r[2])}</b></td><td class='r'>${r[3]}</td><td class='r'>${r[4]}</td></tr>`).join('');
+$('#req-sk').innerHTML=[96,58,150,74].map(w=>`<tr>${[58,50,84,34,w,40,38].map(x=>`<td><i class='sk' style='width:${x}px'></i></td>`).join('')}</tr>`).join('');
+$('#req-rows').innerHTML=data.reqs.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class='mono'>${r[2]}</td><td>${r[3]}</td><td class='mono'>${r[4]}</td><td>${codeTag(r[5])}</td><td class='r'>${r[6]}</td></tr>`).join('');
+}
+function renderCards(){
+const tone={warn:['is-warn','warn','warn'],alert:['is-bad','bad','bad'],empty:['ghost','off','mute']};
+$('#st-cards').innerHTML=data.sources.map(s=>{
+const t=tone[s[0]]||['','',''];
+return `<section class='panel c4 card ${t[0]}'><div class='panel-head'><i class='sico ${t[1]}'>${icon(s[5]?'file':'globe')}</i><div><h3>${s[1]}</h3></div>${s[3]?`<span class='tag ${t[2]}'>${s[3]}</span>`:''}</div><p class='num'>${s[2]}</p><p class='desc'>${s[4]}</p>${s[5]?`<dl class='facts one'><div><dt>日志路径</dt><dd class='mono'>${s[5]}</dd></div><div><dt>格式</dt><dd class='mono'>${s[6]}</dd></div></dl>`:''}${s[7]?`<p class='foot'><button class='link' data-${s[7][1]}='${s[7][2]}'>${s[7][0]}</button></p>`:''}</section>`;
+}).join('');
+$('#nd-cards').innerHTML=data.nodes.map(n=>{
+const bad=n[2]==='bad',f=[['最近心跳',n[3]+' <small>'+n[4]+'</small>'],['采集延迟',n[5]],['待发送',n[6]],['解析失败',n[7]]];
+return `<section class='panel c3 card${bad?' is-bad':''}'><div class='panel-head'><i class='sico${bad?' bad':''}'>${icon('server')}</i><div><h3>${n[0]}</h3><p class='sub'>${n[1]}</p></div><span class='tag${bad?' bad':''}'>${bad?'离线':'在线'}</span></div><p class='num'>${bad?'失联 12 分钟':'正常'}</p>${bad?`<p class='desc'>常见原因是 Agent 进程停了、服务器断网或关机。恢复之前，这段时间的数据会一直标为缺失。</p>`:''}<dl class='facts'>${f.map(x=>`<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('')}</dl>${bad?`<p class='foot'><button class='link' data-toast='概念稿不执行凭据轮换'>轮换凭据</button></p>`:''}</section>`;
+}).join('');
+}
+/* 明细存储的开关只切换页面状态，用来演示「默认关闭、开关都要确认」的流程，不保存任何东西。 */
+function setDetail(on){
+const state=$('#req-state');
+$('#detail-off').hidden=on;
+$('#detail-on').hidden=!on;
+$('#detail-enable').hidden=on;
+$('#detail-disable').hidden=!on;
+state.textContent=on?'保存中 · 保留 14 天':'未开启';
+state.className=on?'tag':'tag mute';
+$('#req-title').textContent=on?'正在保存逐条请求，保留 14 天':'这里是空的：流镜默认不保存逐条请求';
+$('#req-lead').textContent=on?'只含开启之后的请求，到期的记录会自动清理。关闭后已有记录不会立即删除。':'现在只保存汇总数据。开启明细存储后，可以按 IP、路径和状态码排查问题。';
+$('#set-detail').textContent=on?'已开启 · 保留 14 天':'已关闭';
+$('#set-big').textContent=on?'已开启':'已关闭';
+}
+function confirmDialog(o){
+const d=$('#dlg'),ok=$('#dlg-ok');
+$('#dlg-title').textContent=o.title;
+$('#dlg-body').innerHTML=o.body;
+ok.textContent=o.ok;
+ok.classList.toggle('danger',!!o.danger);
+d.returnValue='';
+d.onclose=()=>{if(d.returnValue==='ok')o.onOk();};
+d.showModal();
+}
+function askDetail(on){
+confirmDialog(on
+?{title:'开启请求明细存储？',body:`<p>开启后，流镜会保存每条请求的时间、方法、路径、状态码和客户端 IP，保留 14 天，预计占用约 1.2 GB。</p><p>不会保存请求体、Cookie 和 Authorization；只保存开启之后的新请求。</p>`,ok:'确认开启',onOk:()=>{setDetail(true);showToast('明细存储已开启（演示）');}}
+:{title:'关闭请求明细存储？',body:`<p>关闭后不再保存新的请求明细。</p><p>已有的记录不会立即删除，会保留到各自到期。</p>`,ok:'确认关闭',danger:true,onOk:()=>{setDetail(false);showToast('已停止保存新的明细（演示）');}});
+}
+function flipSwitch(el){
+const on=el.getAttribute('aria-checked')!=='true';
+el.setAttribute('aria-checked',on);
+showToast('已'+(on?'开启':'关闭')+'「'+el.getAttribute('aria-label')+'」（演示，不会保存）');
+}
+/* 图表的悬停提示：鼠标或手指移到带 data-tip 的柱子、时间点上时显示具体数字。 */
+let tipAt=null;
+function showTip(el){
+const tip=$('#tip');
+tipAt=el||null;
+tip.hidden=!el;
+if(!el)return;
+const parts=el.dataset.tip.split('|'),r=el.getBoundingClientRect();
+tip.innerHTML=`<b>${parts[0]}</b>`+parts.slice(1).map(s=>`<span>${s}</span>`).join('');
+const left=r.right+10+tip.offsetWidth>innerWidth-8?r.left-10-tip.offsetWidth:r.right+10;
+tip.style.left=Math.max(8,left)+'px';
+tip.style.top=Math.max(8,r.top+r.height/2-tip.offsetHeight/2)+'px';
+}
+/* 实时刷新是模拟的：数字在示例范围内随机起伏，不代表任何真实请求。 */
+const live=[];
+let liveTimer=0,toastTimer=0;
+for(let i=0;i<30;i++)live.push(i===29?144:Math.round(132+Math.sin(i/2.3)*20+(i*7%11)));
+function drawLive(){
+$$('[data-rt=bars]').forEach(el=>{
+if(!el.children.length)el.innerHTML=live.map(()=>'<i></i>').join('');
+live.forEach((v,i)=>{
+el.children[i].style.setProperty('--h',v/2+'%');
+el.children[i].dataset.tip=(i===29?'现在':29-i+' 分钟前')+'|'+v+' 次 / 分钟';
+});
+});
+$$('[data-rt=now]').forEach(el=>{el.textContent=live[29];});
+if(tipAt)showTip(tipAt);
+}
+function tickLive(){
+live.push(Math.max(98,Math.min(186,live[29]+Math.round(Math.random()*36-18))));
+live.shift();
+drawLive();
+}
+function setLive(on){
+clearInterval(liveTimer);
+liveTimer=on?setInterval(tickLive,1200):0;
+$$('[data-rt=toggle]').forEach(b=>{b.textContent=on?'暂停刷新':'继续刷新';});
+}
+function showToast(text){
+const el=$('#toast');
+el.textContent=text;
+el.classList.add('show');
+clearTimeout(toastTimer);
+toastTimer=setTimeout(()=>el.classList.remove('show'),3200);
+}
+function showPage(id){
+const item=menu.find(m=>m[0]===id)||menu[0];
+id=item[0];
+$$('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+id));
+$$('#nav [data-page]').forEach(b=>{
+if(b.dataset.page!==id)return b.removeAttribute('aria-current');
+b.setAttribute('aria-current','page');
+const nav=$('#nav');
+nav.scrollLeft=b.offsetLeft-(nav.clientWidth-b.offsetWidth)/2;
+});
+showTip();
+document.title=item[2]+' · 流镜概念稿「看板」';
+history.replaceState(null,'','#'+id);
+scrollTo(0,0);
+}
+document.addEventListener('click',e=>{
+const t=e.target.closest('[data-page],[data-toast],[data-rt=toggle],.switch,#detail-enable,#detail-disable');
+if(!t||t.tagName==='SELECT')return;
+if(t.dataset.rt==='toggle')setLive(!liveTimer);
+else if(t.id==='detail-enable')askDetail(true);
+else if(t.id==='detail-disable')askDetail(false);
+else if(t.matches('.switch'))flipSwitch(t);
+else if(t.dataset.page)showPage(t.dataset.page);
+else showToast(t.dataset.toast);
+});
+document.addEventListener('change',e=>{
+if(e.target.matches('select[data-toast]')){e.target.selectedIndex=0;showToast(e.target.dataset.toast);}
+});
+document.addEventListener('pointerover',e=>showTip(e.target.closest('[data-tip]')));
+addEventListener('scroll',()=>showTip(),{passive:true});
+renderNav();
+renderPages();
+renderCards();
+setDetail(false);
+drawLive();
+setLive(!matchMedia('(prefers-reduced-motion:reduce)').matches);
+showPage(location.hash.slice(1));
+</script>
+</body>
+</html>
