@@ -27,6 +27,9 @@ export default ({command, mode}: ConfigEnv): UserConfig => {
     const variablesScssPath = pathResolve('src/styles/variables.scss')
     return {
         base: env.VITE_BASE_PATH,
+        define: {
+            'import.meta.env.VITE_APP_TITLE': JSON.stringify(env.VITE_APP_TITLE?.trim() || '流镜')
+        },
         root: root,
         // 服务端渲染
         server: {
