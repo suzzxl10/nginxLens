@@ -1,0 +1,16 @@
+# 同目录准备 .env（见 .env.example），填写后端容器可达的 MySQL 和 Redis 地址。
+services:
+  server:
+    image: "${SERVER_IMAGE:-suzzxl.com:8443/project/nginxlens:1.0.0}"
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      SERVER_PORT: "${SERVER_PORT:-18080}"
+    ports:
+      - "${SERVER_BIND_ADDRESS:-127.0.0.1}:${SERVER_PORT:-18080}:${SERVER_PORT:-18080}"
+    volumes:
+      - server-logs:/var/log/nginxlens
+
+volumes:
+  server-logs:
