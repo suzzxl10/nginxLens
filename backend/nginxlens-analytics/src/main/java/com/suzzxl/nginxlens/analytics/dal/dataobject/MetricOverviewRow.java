@@ -12,5 +12,6 @@ public class MetricOverviewRow {
     private Long status5xxCount;
     private Long otherStatusCount;
     private Long bucketCount;
+    private Boolean allSketchesComplete;
     private Long updatedAtEpochMillis;
 }

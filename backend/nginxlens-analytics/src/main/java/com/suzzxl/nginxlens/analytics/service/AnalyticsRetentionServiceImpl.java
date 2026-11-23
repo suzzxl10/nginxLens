@@ -23,6 +23,10 @@ public class AnalyticsRetentionServiceImpl implements AnalyticsRetentionService 
         }
         // bucket_start是UTC DATETIME，使用LocalDateTime避免JDBC连接时区再次转换截止时间。
         LocalDateTime cutoff = Instant.ofEpochMilli(cutoffEpochMillis).atOffset(ZoneOffset.UTC).toLocalDateTime();
+        // 先失效所有涉及截止时间的小时，再删除分钟；每页与采集持有同一租户锁。
+        int invalidated = jdbc.update("DELETE FROM nl_hour_sketch WHERE tenant_id = ? AND hour_start < ? LIMIT " + PAGE_SIZE,
+                tenantId, cutoff);
+        if (invalidated == PAGE_SIZE) return new AnalyticsRetentionResult(0L, true);
         long metrics = jdbc.update("DELETE FROM nl_metric_bucket WHERE tenant_id = ? AND bucket_start < ? LIMIT " + PAGE_SIZE,
                 tenantId, cutoff);
         long paths = jdbc.update("DELETE FROM nl_path_bucket WHERE tenant_id = ? AND bucket_start < ? LIMIT " + PAGE_SIZE,

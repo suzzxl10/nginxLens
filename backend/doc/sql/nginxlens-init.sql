@@ -479,6 +479,22 @@ CREATE TABLE IF NOT EXISTS nl_visitor_bucket (
 CREATE INDEX idx_nl_metric_expiry ON nl_metric_bucket (tenant_id, bucket_start);
 CREATE INDEX idx_nl_path_expiry ON nl_path_bucket (tenant_id, bucket_start);
 
+-- ===== 025-create-hour-sketch.sql =====
+-- 已有库先停止旧版采集写入，再建表并升级中央服务。已有分钟桶可直接查询。
+CREATE TABLE IF NOT EXISTS nl_hour_sketch (
+  tenant_id BIGINT NOT NULL,
+  site_id BIGINT NOT NULL,
+  server_id BIGINT NOT NULL,
+  source_id BIGINT NOT NULL,
+  rule_version INT NOT NULL,
+  hour_start DATETIME NOT NULL COMMENT 'UTC 小时起点',
+  anchor_id BIGINT NOT NULL COMMENT '查询时代表该小时的分钟桶 ID',
+  ip_sketch VARBINARY(1024) NOT NULL,
+  visitor_sketch VARBINARY(1024) NOT NULL,
+  PRIMARY KEY (tenant_id, site_id, server_id, source_id, rule_version, hour_start),
+  KEY idx_nl_hour_expiry (tenant_id, hour_start)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ===== 014-flatten-business-menus.sql =====
 -- 在 002、004、007、009 和 012 完成后执行。执行前备份并核对重复菜单和角色授权。
 -- 原菜单 ID 和按钮子节点保持不变；仅移动本产品已知页面，路由地址保持不变。

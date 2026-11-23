@@ -84,13 +84,12 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
         }
         byte[] ip = new byte[DistinctSketch.REGISTERS];
         byte[] visitor = new byte[DistinctSketch.REGISTERS];
-        boolean complete = row.getBucketCount() != null && row.getBucketCount() <= 100000;
-        long lastId = 0, sketchCount = 0;
-        // keyset 分页避免一次将多节点一个月的全部寄存器载入堆；超出预算时仍返回精确计数。
-        while (complete && sketchCount < row.getBucketCount()) {
+        boolean complete = row.getBucketCount() == 0 || Boolean.TRUE.equals(row.getAllSketchesComplete());
+        long lastId = 0;
+        while (complete && row.getBucketCount() > 0) {
             List<MetricBucketDO> sketches = mapper.selectSketches(request.getSiteId(), request.getServerId(),
                     request.getRuleVersion(), start, end, lastId);
-            sketchCount += sketches.size();
+            if (sketches.isEmpty() && lastId == 0) complete = false;
             for (MetricBucketDO sketch : sketches) {
                 if (!Boolean.TRUE.equals(sketch.getDistinctComplete())
                         || sketch.getIpSketch() == null || sketch.getVisitorSketch() == null) {
@@ -103,7 +102,6 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
             if (sketches.size() < 1000) break;
             lastId = sketches.getLast().getId();
         }
-        complete &= row.getBucketCount() != null && row.getBucketCount() == sketchCount;
         response.setDistinctComplete(complete);
         response.setDistinctPrecision("hll-p10");
         response.setDistinctRelativeError(0.0325);

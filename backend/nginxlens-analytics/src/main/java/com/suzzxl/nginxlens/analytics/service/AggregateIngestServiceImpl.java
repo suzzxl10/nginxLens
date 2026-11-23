@@ -22,6 +22,9 @@ import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.Set;
+import java.util.List;
+import java.util.LinkedHashMap;
+import java.time.LocalDateTime;
 
 @Service
 public class AggregateIngestServiceImpl implements AggregateIngestService {
@@ -45,6 +48,8 @@ public class AggregateIngestServiceImpl implements AggregateIngestService {
         // 旧日志回填也服从当前留存策略；确认批次但不复活已过期的数据。
         long cutoff = Instant.now().minus(settings.lockForTenant(command.getTenantId())
                 .getAggregateRetentionDays(), ChronoUnit.DAYS).toEpochMilli();
+        List<MetricBucketDO> counts = new ArrayList<>();
+        var hours = new LinkedHashMap<LocalDateTime, MetricBucketDO>();
         for (MetricBucketCommand item : command.getBuckets()) {
             if (item.getBucketStartEpochMillis() < cutoff) continue;
             MetricBucketDO bucket = new MetricBucketDO();
@@ -65,7 +70,17 @@ public class AggregateIngestServiceImpl implements AggregateIngestService {
             byte[] ipSketch = DistinctSketch.decode(item.getIpSketch());
             byte[] visitorSketch = DistinctSketch.decode(item.getVisitorSketch());
             bucket.setDistinctComplete(ipSketch != null && visitorSketch != null);
-            mapper.upsert(bucket);
+            if (ipSketch == null && visitorSketch == null
+                    && (item.getVisitors() == null || item.getVisitors().isEmpty())
+                    && (item.getPaths() == null || item.getPaths().isEmpty())) {
+                counts.add(bucket);
+                if (counts.size() == 128) {
+                    mapper.upsert(counts);
+                    counts = new ArrayList<>();
+                }
+                continue;
+            }
+            mapper.upsert(List.of(bucket));
             // upsert 和当前读均处于批次事务内，锁住同一来源分钟，防止并发覆盖寄存器或维度预算。
             MetricBucketDO stored = mapper.selectForMerge(bucket);
             if (stored == null) throw new IllegalStateException("汇总桶写入后不存在");
@@ -73,12 +88,43 @@ public class AggregateIngestServiceImpl implements AggregateIngestService {
                 stored.setIpSketch(DistinctSketch.merge(stored.getIpSketch(), ipSketch));
                 stored.setVisitorSketch(DistinctSketch.merge(stored.getVisitorSketch(), visitorSketch));
                 mapper.updateSketches(stored);
+                if (Boolean.TRUE.equals(bucket.getDistinctComplete())) {
+                    LocalDateTime start = bucket.getBucketStart().truncatedTo(ChronoUnit.HOURS);
+                    MetricBucketDO hour = hours.computeIfAbsent(start, key -> {
+                        MetricBucketDO value = new MetricBucketDO();
+                        value.setBucketStart(key);
+                        value.setTenantId(command.getTenantId());
+                        value.setSiteId(command.getSiteId());
+                        value.setServerId(command.getServerId());
+                        value.setSourceId(command.getSourceId());
+                        value.setRuleVersion(command.getRuleVersion());
+                        value.setIpSketch(new byte[DistinctSketch.REGISTERS]);
+                        value.setVisitorSketch(new byte[DistinctSketch.REGISTERS]);
+                        return value;
+                    });
+                    DistinctSketch.mergeInto(hour.getIpSketch(), ipSketch);
+                    DistinctSketch.mergeInto(hour.getVisitorSketch(), visitorSketch);
+                }
             }
             writePaths(command, bucket, item);
             if (item.getVisitors() != null && !item.getVisitors().isEmpty()) {
                 visitors.upsert(stored.getId(), item.getVisitors());
             }
         }
+        if (!counts.isEmpty()) mapper.upsert(counts);
+        hours.values().forEach(this::saveHour);
+    }
+
+    private void saveHour(MetricBucketDO hour) {
+        MetricBucketDO previous = mapper.lockHour(hour);
+        // 首次生成时读取该来源已有的分钟桶，覆盖升级前的数据和历史回填。
+        List<MetricBucketDO> prior = previous == null ? mapper.readHourMinutes(hour) : List.of(previous);
+        hour.setId(prior.getFirst().getId());
+        for (MetricBucketDO row : prior) {
+            DistinctSketch.mergeInto(hour.getIpSketch(), row.getIpSketch());
+            DistinctSketch.mergeInto(hour.getVisitorSketch(), row.getVisitorSketch());
+        }
+        mapper.saveHour(hour);
     }
 
     private void writePaths(AggregateIngestCommand command, MetricBucketDO bucket, MetricBucketCommand item) {

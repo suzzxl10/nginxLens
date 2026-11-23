@@ -40,6 +40,9 @@ public interface LogSourceMapper extends BaseMapperX<LogSourceDO> {
         return selectOne(LogSourceDO::getServerId, serverId, LogSourceDO::getPath, path);
     }
 
+    @Select("SELECT id FROM nl_log_source WHERE log_format = #{format} AND deleted = b'0' LIMIT 1 FOR UPDATE")
+    Long lockFormatReference(@Param("format") String format);
+
     @Delete("DELETE FROM nl_log_source WHERE id = #{id} AND config_version = #{configVersion}")
     int deleteByIdAndVersion(@Param("id") Long id, @Param("configVersion") Integer configVersion);
 
