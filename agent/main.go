@@ -77,7 +77,7 @@ func (c *client) send(ctx context.Context, method, path string, payload, target 
 		}
 		bodyReader = bytes.NewReader(data)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bodyReader)
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+"/nginxlens"+path, bodyReader)
 	if err != nil {
 		return err
 	}

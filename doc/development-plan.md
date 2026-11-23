@@ -28,7 +28,7 @@
 | 后端基础 | backend/pom.xml、nginxlens-server/pom.xml | Java 21、Spring Boot 3.5.16，声明 ZXL system/security/MyBatis/Redis、MySQL 依赖 |
 | 后端业务 | 五个业务模块的 package-info.java | 未发现 nginxLens 业务 Controller、Service、Mapper、实体和业务测试 |
 | 启动装配 | NginxLensApplication.java | 扫描 com.suzzxl.nginxlens 和 com.suzzxl.module；ZXL 的实际能力来自外部依赖，不能从本仓库直接确认全部实现 |
-| 配置 | application.yaml、application-local.yaml、frontend/.env.local | 当前后端 local 与前端目标地址均为 18080，前端 API 前缀为 /admin-api；租户、验证码默认关闭 |
+| 配置 | application.yaml、application-local.yaml、frontend/.env.local | 当前后端 local 与前端目标地址均为 18080，前端 API 前缀为 /nginxlens/admin-api；租户、验证码默认关闭 |
 | Agent / 部署 | agent/、deploy/ | 仅 .gitkeep，未发现 Go 工程、Compose、安装脚本或发布流程 |
 | 数据初始化 | 仓库源文件 | 未发现业务建表、菜单初始化或版本化数据库迁移脚本 |
 | UX | doc/pulse-prototype/index.html、login.html 及本文 UX 验收章节 | 保留布局、中英文和交互状态演示，供需要时参考 |
@@ -91,7 +91,7 @@
 
 必须先在 src/config/modules.ts 注册 nginxLens 范围，再同步动态页面注册、菜单缓存和权限过滤测试。已有 system / infra 菜单保持原结构。Home 的欢迎信息不删除；默认首页入口和概览的关系在迁移时明确，避免重复首页或双重导航。
 
-API 暂定管理端 /admin-api/nginxlens/...，Agent 为独立认证的通道；具体路径在检查 ZXL 约定后冻结。沿用现有 Axios 封装，保持 code / msg / data、分页结构、时间字段与 Java 类型一致。前端当前兼容 code 0 / 200，不据此在新接口中混用两套约定；JSON 时间戳配置也必须与 TypeScript 定义统一。
+API 暂定管理端 /nginxlens/admin-api/nginxlens/...，Agent 为独立认证的通道；具体路径在检查 ZXL 约定后冻结。沿用现有 Axios 封装，保持 code / msg / data、分页结构、时间字段与 Java 类型一致。前端当前兼容 code 0 / 200，不据此在新接口中混用两套约定；JSON 时间戳配置也必须与 TypeScript 定义统一。
 
 跨模块通过明确的 Service / DTO 或应用编排调用，不直接依赖其他模块内部 Mapper。首先画出依赖方向，避免循环引用；必要的共享契约单独抽取，不预先扩充大型公共模块。
 
@@ -305,7 +305,7 @@ M2 的最小数据链路只是验证真实接收与查询，不提前宣告完�
 
 | 项目 | 当前可见依据 | 必须确认 |
 | --- | --- | --- |
-| 管理端入口 | 前端使用 /admin-api 前缀和 Bearer 令牌 | 与 ZXL 实际控制器前缀、认证及错误返回一致 |
+| 管理端入口 | 前端使用 /nginxlens/admin-api 前缀和 Bearer 令牌 | 与 ZXL 实际控制器前缀、认证及错误返回一致 |
 | 响应解包 | Axios 封装读取 code / msg / data，成功兼容 0 / 200 | 新业务采用哪一种成功码；不在接口间随意切换 |
 | 分页 | 前端已有 PageParam / PageResult 类型 | 页码起点、页大小上限、列表 / 总数字段、排序；按真实类型复用 |
 | 时间 | 后端配置为时间戳序列化 | 单位、UTC、时区转换、空值及日期边界；禁止秒 / 毫秒混用 |
