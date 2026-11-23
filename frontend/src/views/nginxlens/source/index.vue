@@ -64,7 +64,7 @@
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" native-type="submit">{{ t('common.query') }}</el-button>
+          <el-button native-type="submit">{{ t('common.query') }}</el-button>
           <el-button @click="resetFilters">{{ t('common.reset') }}</el-button>
         </el-form-item>
       </el-form>

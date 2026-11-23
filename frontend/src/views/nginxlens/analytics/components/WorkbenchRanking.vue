@@ -68,7 +68,7 @@ li small {
 .track i {
   display: block;
   height: 100%;
-  background: var(--bar, #2a5cf0);
+  background: var(--bar, var(--workspace-accent));
   border-radius: inherit;
 }
 
@@ -88,6 +88,6 @@ li small {
 
 li:nth-child(-n + 3) .place {
   color: white;
-  background: var(--bar, #2a5cf0);
+  background: var(--bar, var(--workspace-accent));
 }
 </style>

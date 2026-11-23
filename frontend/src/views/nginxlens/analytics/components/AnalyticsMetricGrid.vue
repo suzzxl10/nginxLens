@@ -54,8 +54,8 @@ defineProps<{
   color: white;
   background: var(--gradient);
   box-shadow: 0 16px 26px -18px var(--shadow);
-  --gradient: linear-gradient(135deg, #2a5cf0, #5a3bea 70%, #7a4bff);
-  --shadow: #2a5cf0;
+  --gradient: var(--workspace-brand-gradient);
+  --shadow: var(--el-color-primary);
 }
 .metric-card:nth-child(4n + 2) {
   --gradient: linear-gradient(135deg, #7b2ff2, #c0279b 70%, #e23a8e);

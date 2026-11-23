@@ -146,6 +146,7 @@
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
 import type { EChartsOption } from 'echarts'
+import { brandColor } from '@/config/theme'
 import { Echart } from '@/components/Echart'
 import AnalyticsMetricGrid from '../analytics/components/AnalyticsMetricGrid.vue'
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
@@ -361,7 +362,7 @@ const trendChart = computed<EChartsOption>(() => {
   return {
     aria: { enabled: true },
     animation: false,
-    color: ['#2a5cf0', '#7d85a6'],
+    color: [brandColor, '#7d85a6'],
     legend: { top: 0, right: 4, icon: 'roundRect', itemWidth: 15, itemHeight: 3 },
     grid: { left: 50, right: 14, top: 38, bottom: 28 },
     tooltip: { trigger: 'axis', renderMode: 'richText' },
@@ -380,7 +381,7 @@ const trendChart = computed<EChartsOption>(() => {
               symbol: 'roundRect',
               symbolSize: [74, 22],
               symbolOffset: [0, -18],
-              itemStyle: { color: '#181e55' },
+              itemStyle: { color: '#163c3e' },
               label: { color: '#fff', formatter: (p) => number(String(p.value)) },
               data: [{ name: t('workbench.peak'), type: 'max' }]
             }

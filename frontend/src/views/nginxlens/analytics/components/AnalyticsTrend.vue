@@ -12,6 +12,7 @@
 <script setup lang="ts">
 import type { EChartsOption } from 'echarts'
 import { useAppStore } from '@/store/modules/app'
+import { brandColor } from '@/config/theme'
 import { Echart } from '@/components/Echart'
 import type { AnalyticsSeriesPoint } from '@/api/nginxlens/analytics'
 import { formatCount } from '../formatCount'
@@ -69,7 +70,7 @@ const options = computed<EChartsOption>(() => {
   return {
     aria: { enabled: true },
     animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    color: props.errors ? ['#d07a00', '#c81f3c'] : ['#2a5cf0', '#0a8f84'],
+    color: props.errors ? ['#d07a00', '#c81f3c'] : [brandColor, '#4a7c9e'],
     textStyle: { color: labelColor },
     grid: { left: 55, right: 20, top: 45, bottom: 55 },
     legend: { type: 'scroll' as const, textStyle: { color: labelColor } },

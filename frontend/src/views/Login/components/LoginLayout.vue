@@ -38,8 +38,7 @@ const currentYear = new Date().getFullYear()
 
 <style scoped lang="scss">
 .login-layout {
-  --login-field: #868eb0;
-  --login-brand: #2a5cf0;
+  --login-field: #80999b;
 
   position: relative;
   display: grid;
@@ -58,11 +57,11 @@ const currentYear = new Date().getFullYear()
   min-width: 0;
   padding: 32px 48px 22px;
   overflow: hidden;
-  color: #c9cff0;
+  color: #c5dedc;
   background:
-    radial-gradient(640px 460px at 100% 0, rgb(90 59 234 / 34%), transparent 70%),
-    radial-gradient(560px 420px at 0 100%, rgb(42 92 240 / 26%), transparent 70%),
-    linear-gradient(180deg, #181e55, #10143a);
+    radial-gradient(640px 460px at 100% 0, rgb(8 127 128 / 34%), transparent 70%),
+    radial-gradient(560px 420px at 0 100%, rgb(70 161 150 / 26%), transparent 70%),
+    linear-gradient(180deg, #163c3e, #102c30);
   flex-direction: column;
 }
 .brand {
@@ -75,9 +74,9 @@ const currentYear = new Date().getFullYear()
   width: 42px;
   height: 42px;
   color: white;
-  background: linear-gradient(135deg, #3d7bff, #8a3ff2);
+  background: var(--workspace-brand-gradient);
   border-radius: 13px;
-  box-shadow: 0 10px 20px -8px rgb(90 80 255 / 90%);
+  box-shadow: 0 10px 20px -8px color-mix(in srgb, var(--el-color-primary) 70%, transparent);
   place-items: center;
 }
 .brand-name {
@@ -92,7 +91,7 @@ const currentYear = new Date().getFullYear()
 }
 .brand-name small {
   font-size: 12px;
-  color: #aab2e0;
+  color: #b3d2cf;
 }
 .brand-copy {
   padding-top: 35px;
@@ -104,8 +103,8 @@ const currentYear = new Date().getFullYear()
   align-items: center;
   font-size: 13px;
   font-weight: 800;
-  color: #141a3d;
-  background: #ffd84d;
+  color: #1d3541;
+  background: #b5eddb;
   border-radius: 999px;
 }
 .brand-copy h1 {
@@ -198,8 +197,8 @@ const currentYear = new Date().getFullYear()
 }
 .form-wrap :deep(.el-input__wrapper.is-focus) {
   box-shadow:
-    0 0 0 1px var(--login-brand) inset,
-    0 0 0 4px rgb(42 92 240 / 20%);
+    0 0 0 1px var(--workspace-accent) inset,
+    0 0 0 4px var(--workspace-accent-bg);
 }
 .form-wrap :deep(.el-form-item.is-error .el-input__wrapper) {
   box-shadow: 0 0 0 1px var(--el-color-danger) inset;
@@ -259,13 +258,12 @@ const currentYear = new Date().getFullYear()
   font-size: 16px;
   font-weight: 800;
   letter-spacing: 0.1em;
-  background: linear-gradient(90deg, #2a5cf0, #5a3bea);
   border: 0;
   border-radius: 12px;
-  box-shadow: 0 14px 22px -12px rgb(42 92 240 / 95%);
+  box-shadow: 0 14px 22px -12px color-mix(in srgb, var(--el-color-primary) 65%, transparent);
 }
-.form-wrap :deep(.login-submit .el-button:hover) {
-  background: linear-gradient(90deg, #1f4fd8, #4a2fd6);
+.form-wrap :deep(.login-submit .el-button:not(:disabled):hover) {
+  background: color-mix(in srgb, var(--el-color-primary) 86%, black);
 }
 footer {
   font-size: 12.5px;

@@ -19,6 +19,7 @@
 </template>
 <script setup lang="ts">
 import type { EChartsOption } from 'echarts'
+import { brandColor } from '@/config/theme'
 import { Echart } from '@/components/Echart'
 import { formatCount } from '../formatCount'
 const props = defineProps<{
@@ -27,7 +28,7 @@ const props = defineProps<{
   empty?: string
 }>()
 const { t } = useI18n()
-const colors = ['#2a5cf0', '#7b2ff2', '#d6247a', '#0a8f84', '#d07a00']
+const colors = [brandColor, '#4a7c9e', '#b77d24', '#3a8066', '#c46c5f']
 const total = computed(() => props.rows.reduce((sum, row) => sum + BigInt(row.count), 0n))
 const options = computed<EChartsOption>(() => ({
   aria: { enabled: true },

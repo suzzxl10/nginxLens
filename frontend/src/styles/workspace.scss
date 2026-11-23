@@ -2,14 +2,19 @@
 
 :root {
   --workspace-surface: #fff;
+  --workspace-brand-gradient: linear-gradient(
+    135deg,
+    var(--el-color-primary),
+    color-mix(in srgb, var(--el-color-primary) 76%, black)
+  );
   --workspace-panel-radius: 18px;
   --workspace-gold: #946922;
-  --workspace-subtle: #f1f4fb;
-  --app-content-bg-color: #f1f4fb;
+  --workspace-subtle: #f4f7f8;
+  --app-content-bg-color: #f4f7f8;
   --workspace-shadow: 0 1px 2px rgb(20 26 61 / 5%), 0 12px 28px -16px rgb(20 26 61 / 20%);
-  --workspace-line: #e2e6f2;
-  --workspace-ink: #141a3d;
-  --workspace-muted: #626a8c;
+  --workspace-line: #e3eaed;
+  --workspace-ink: #1d3541;
+  --workspace-muted: #586e78;
   --workspace-accent: var(--el-color-primary);
   --workspace-accent-bg: var(--el-color-primary-light-9);
   --workspace-accent-border: var(--el-color-primary-light-8);
@@ -17,9 +22,9 @@
   --el-font-family: 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --el-border-radius-base: 10px;
   --el-border-radius-small: 6px;
-  --el-text-color-primary: #141a3d;
-  --el-text-color-regular: #3d4466;
-  --el-text-color-secondary: #626a8c;
+  --el-text-color-primary: #1d3541;
+  --el-text-color-regular: #36505c;
+  --el-text-color-secondary: #586e78;
   --el-text-color-placeholder: #9298a2;
   --el-border-color: #d9dce1;
   --el-border-color-light: #e2e3e5;
@@ -42,9 +47,9 @@ html.dark {
   --workspace-ink: #edf3ff;
   --workspace-muted: #adbed6;
   --workspace-shadow: 0 4px 24px rgb(0 0 0 / 12%);
-  --workspace-accent: #91b1ff;
-  --workspace-accent-bg: #19335d;
-  --workspace-accent-border: #34578b;
+  --workspace-accent: #b5eddb;
+  --workspace-accent-bg: #163d3e;
+  --workspace-accent-border: #376465;
   --app-content-bg-color: #081225;
   --login-bg-color: #081225;
   --el-bg-color: #081225;
@@ -59,9 +64,9 @@ html.dark {
   --left-menu-bg-color: #081225 !important;
   --left-menu-bg-light-color: #0c1a31 !important;
   --left-menu-text-color: #c4d3e8 !important;
-  --left-menu-text-active-color: #91b1ff !important;
-  --left-menu-bg-active-color: #19335d !important;
-  --left-menu-collapse-bg-active-color: #19335d !important;
+  --left-menu-text-active-color: #b5eddb !important;
+  --left-menu-bg-active-color: #163d3e !important;
+  --left-menu-collapse-bg-active-color: #163d3e !important;
   --logo-title-text-color: #edf3ff !important;
   --top-header-bg-color: #102240 !important;
   --top-header-text-color: #d0dced !important;
@@ -335,8 +340,8 @@ html.dark {
     --el-button-bg-color: var(--workspace-accent-bg);
     --el-button-border-color: var(--workspace-accent-border);
     --el-button-hover-text-color: #edf3ff;
-    --el-button-hover-bg-color: #203d72;
-    --el-button-hover-border-color: #7299da;
+    --el-button-hover-bg-color: #205051;
+    --el-button-hover-border-color: #71aaa4;
   }
 
   .v-layout .el-tag--primary {

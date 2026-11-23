@@ -183,8 +183,8 @@ canvas {
 }
 .map-card {
   --depth: 64px;
-  --metric-gradient: linear-gradient(135deg, #2a5cf0, #5a3bea 70%, #7a4bff);
-  --metric-shadow: #2a5cf0;
+  --metric-gradient: var(--workspace-brand-gradient);
+  --metric-shadow: var(--el-color-primary);
 
   position: absolute;
   top: 7%;
@@ -277,7 +277,7 @@ canvas {
   padding-top: 14px;
   margin-top: auto;
   font-size: 12px;
-  color: #aab2e0;
+  color: #b3d2cf;
 }
 .map-footer button {
   min-height: 26px;
@@ -287,7 +287,7 @@ canvas {
   font-weight: 700;
   cursor: pointer;
   background: transparent;
-  border: 1px solid #aab2e0;
+  border: 1px solid #b3d2cf;
   border-radius: 999px;
   flex: none;
 }

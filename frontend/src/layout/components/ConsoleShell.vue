@@ -159,9 +159,9 @@ const canVisitTenant = computed(
     width: 42px;
     height: 42px;
     color: white;
-    background: linear-gradient(135deg, #3d7bff, #8a3ff2);
+    background: var(--workspace-brand-gradient);
     border-radius: 13px;
-    box-shadow: 0 10px 20px -8px rgb(90 80 255 / 90%);
+    box-shadow: 0 10px 20px -8px color-mix(in srgb, var(--el-color-primary) 70%, transparent);
   }
   &__wordmark {
     display: grid;
@@ -215,11 +215,7 @@ const canVisitTenant = computed(
   & &__menu :deep(.el-sub-menu.is-active > .el-sub-menu__title),
   & &__menu :deep(.el-menu-item.is-active) {
     color: var(--left-menu-text-active-color) !important;
-    background: linear-gradient(
-      90deg,
-      var(--left-menu-bg-active-color),
-      color-mix(in srgb, var(--left-menu-bg-active-color) 65%, #853aed)
-    ) !important;
+    background: var(--left-menu-bg-active-color) !important;
   }
   &__main {
     grid-area: 2/2;
