@@ -54,7 +54,7 @@
             />
           </el-select>
         </el-form-item>
-        <el-form-item :label="t('source.path')">
+        <el-form-item :label="t('source.logPath')">
           <el-input
             v-model="filters.path"
             :placeholder="t('source.pathSearch')"
@@ -80,7 +80,7 @@
         <el-table-column prop="serverName" :label="t('source.server')" min-width="140" />
         <el-table-column
           prop="path"
-          :label="t('source.path')"
+          :label="t('source.logPath')"
           min-width="220"
           show-overflow-tooltip
         />
@@ -182,7 +182,7 @@
           }}</span>
         </el-form-item>
         <el-form-item :label="t('source.sourceType')">
-          <el-radio-group v-model="sourceType" :disabled="!!form.id">
+          <el-radio-group v-model="sourceType">
             <el-radio-button value="directory">{{ t('source.directory') }}</el-radio-button>
             <el-radio-button value="file">{{ t('source.file') }}</el-radio-button>
           </el-radio-group>
@@ -206,6 +206,9 @@
           <small>{{
             t(sourceType === 'directory' ? 'source.directoryHint' : 'source.pathHint')
           }}</small>
+          <small v-if="sourceType === 'directory' && /\.log\/?$/i.test(form.path)" class="w-full">
+            {{ t('source.filePathHint') }}
+          </small>
         </el-form-item>
         <el-form-item :label="t('source.format')" prop="format">
           <el-select v-model="form.format" class="w-full">

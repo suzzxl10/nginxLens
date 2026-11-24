@@ -402,6 +402,8 @@ export default {
     site: 'Site',
     server: 'Server',
     path: 'Absolute file path',
+    logPath: 'Log path',
+    filePathHint: 'Choose Single log file when entering a file path.',
     sourceType: 'Source type',
     directory: 'Log directory',
     file: 'Single log file',

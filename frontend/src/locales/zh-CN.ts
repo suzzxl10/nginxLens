@@ -384,6 +384,8 @@ export default {
     site: '站点',
     server: '服务器',
     path: '绝对文件路径',
+    logPath: '日志路径',
+    filePathHint: '填写的是日志文件时，请选择「单个日志文件」。',
     sourceType: '来源类型',
     directory: '日志目录',
     file: '单个日志文件',
