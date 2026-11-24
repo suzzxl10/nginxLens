@@ -1,4 +1,5 @@
 /config.json
+/.env
 /.env.agent
 /state/
 .idea/
