@@ -2,8 +2,7 @@
   <section class="site-page">
     <header class="workspace-page-heading">
       <div
-        ><h1>{{ t('workbench.sitesHeading') }}</h1
-        ><p>{{ t('site.description') }}</p></div
+        ><h1>{{ t('workbench.sitesHeading') }}</h1></div
       >
       <el-button type="primary" v-hasPermi="['nginxlens:site:create']" @click="openCreate">
         <Icon icon="ep:plus" class="mr-5px" />{{ t('site.add') }}

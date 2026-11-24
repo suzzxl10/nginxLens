@@ -1,7 +1,6 @@
 <template>
   <WorkspaceList
     title="角色管理"
-    description="通过角色统一管理菜单权限与数据访问范围。"
     :total="total"
     :loading="loading"
     :error="loadError"

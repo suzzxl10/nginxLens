@@ -1,5 +1,5 @@
 <template>
-  <AnalyticsPageShell eyebrow="" :title="t('analytics.overview.title')" :description="summary">
+  <AnalyticsPageShell eyebrow="" :title="t('analytics.overview.title')">
     <template #filters>
       <AnalyticsReportFilters
         v-bind="filterProps"
@@ -337,14 +337,6 @@ const delta = (key: 'pageViewCount' | 'requestCount' | 'uniqueIpCount' | 'visito
   const rate = Number(((BigInt(now) - BigInt(old)) * 1000n) / BigInt(old)) / 10
   return t('workbench.change', { value: (rate > 0 ? '+' : '') + rate.toFixed(1) + '%' })
 }
-const summary = computed(() =>
-  metricData.value
-    ? t('workbench.summary', {
-        count: number(metricData.value.pageViewCount),
-        items: issues.value.length
-      })
-    : t('analytics.overview.description')
-)
 const trendChart = computed<EChartsOption>(() => {
   const today = period.value === 'today'
   const ticks = today ? hours.value : series.value.map((row) => row.bucketStartEpochMillis)

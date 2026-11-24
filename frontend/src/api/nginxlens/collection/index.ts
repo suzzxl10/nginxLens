@@ -3,6 +3,8 @@ import request from '@/config/axios'
 export interface CollectionProgress {
   sourceId: string
   serverId: string
+  serverName?: string | null
+  sourcePath?: string | null
   configVersion: number
   readOffset?: number | string | null
   parseFailures?: number | string | null

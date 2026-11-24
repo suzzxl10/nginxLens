@@ -1,7 +1,6 @@
 <template>
   <WorkspaceList
     title="用户管理"
-    description="维护成员资料、账户状态和角色分配。"
     :total="total"
     :loading="loading"
     :error="loadError"

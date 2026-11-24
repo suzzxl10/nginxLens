@@ -2,8 +2,7 @@
   <section class="format-page">
     <header class="workspace-page-heading">
       <div
-        ><h1>{{ t('logFormat.title') }}</h1
-        ><p>{{ t('logFormat.description') }}</p></div
+        ><h1>{{ t('logFormat.title') }}</h1></div
       >
       <el-button type="primary" v-hasPermi="['nginxlens:log-format:create']" @click="openCreate">
         <Icon icon="ep:plus" class="mr-5px" />{{ t('source.addFormat') }}

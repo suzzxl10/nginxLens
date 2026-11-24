@@ -1,7 +1,6 @@
 <template>
   <WorkspaceList
     title="菜单管理"
-    description="组织导航结构，配置页面入口与操作权限。"
     :total="menuCount"
     :loading="loading"
     :error="loadError"

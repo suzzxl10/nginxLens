@@ -1,9 +1,5 @@
 <template>
-  <AnalyticsPageShell
-    eyebrow="ANALYTICS SETTINGS"
-    :title="t('analytics.settings.title')"
-    :description="t('analytics.settings.description')"
-  >
+  <AnalyticsPageShell eyebrow="ANALYTICS SETTINGS" :title="t('analytics.settings.title')">
     <template #actions>
       <el-tag v-if="dirty" type="warning">{{ t('analytics.settings.unsaved') }}</el-tag>
       <el-button :disabled="saving || loading || !saved" @click="reset">{{

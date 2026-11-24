@@ -1,6 +1,6 @@
 <template>
   <div class="profile-page">
-    <header class="workspace-page-heading"><h1>个人中心</h1><p>管理个人资料与账户设置。</p></header>
+    <header class="workspace-page-heading"><h1>个人中心</h1></header>
     <section class="profile-page__summary" :aria-label="t('profile.user.title')"
       ><ProfileUser ref="profileUserRef"
     /></section>

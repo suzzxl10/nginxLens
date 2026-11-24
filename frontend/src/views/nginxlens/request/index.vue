@@ -3,7 +3,6 @@
     class="request-page"
     eyebrow="REQUEST EXPLORER"
     :title="t('analytics.request.title')"
-    :description="t('analytics.request.description')"
   >
     <template #filters>
       <AnalyticsSiteFilter

@@ -4,7 +4,6 @@
       <div>
         <span class="analytics-page__eyebrow">{{ eyebrow }}</span>
         <h1 :id="titleId">{{ title }}</h1>
-        <p v-if="description">{{ description }}</p>
       </div>
       <div v-if="$slots.actions || $slots.filters" class="analytics-page__actions">
         <Teleport v-if="active && $slots.filters" :to="toolbar || 'body'" :disabled="!toolbar"
@@ -34,7 +33,6 @@ const props = withDefaults(
     titleId?: string
     eyebrow: string
     title: string
-    description?: string
     privacy?: string
     demo?: boolean
   }>(),

@@ -1,9 +1,5 @@
 <template>
-  <AnalyticsPageShell
-    :eyebrow="kind.toUpperCase()"
-    :title="t(`analytics.${kind}.title`)"
-    :description="kind === 'daily' ? undefined : t(`analytics.${kind}.description`)"
-  >
+  <AnalyticsPageShell :eyebrow="kind.toUpperCase()" :title="t(`analytics.${kind}.title`)">
     <template #filters>
       <AnalyticsReportFilters
         v-bind="filterProps"

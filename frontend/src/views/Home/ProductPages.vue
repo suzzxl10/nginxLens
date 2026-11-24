@@ -4,7 +4,6 @@
       <div>
         <span class="eyebrow">{{ current.eyebrow }}</span>
         <h1 id="page-title">{{ current.title }}</h1>
-        <p>{{ current.description }}</p>
       </div>
       <span class="availability">业务功能待接入</span>
     </header>

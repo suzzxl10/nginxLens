@@ -1,7 +1,6 @@
 <template>
   <WorkspaceList
     title="租户管理"
-    description="集中维护租户账户、套餐与服务有效期。"
     :total="total"
     :loading="loading"
     :error="loadError"

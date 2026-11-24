@@ -2,8 +2,7 @@
   <section class="progress-page">
     <header class="workspace-page-heading">
       <div
-        ><h1>{{ t('analytics.collection.progress') }}</h1
-        ><p>{{ t('analytics.collection.progressHint') }}</p></div
+        ><h1>{{ t('analytics.collection.progress') }}</h1></div
       >
       <el-button :loading="loading" @click="load">{{ t('analytics.refresh') }}</el-button>
     </header>
@@ -18,16 +17,18 @@
         {{ t('source.site') }} {{ siteId }}
       </el-tag>
       <el-form :inline="true" @submit.prevent="load">
-        <el-form-item :label="t('analytics.collection.sourceId')"
-          ><el-input v-model="sourceSearch" clearable
-        /></el-form-item>
-        <el-form-item :label="t('agent.serverId')"
+        <el-form-item :label="t('source.server')"
           ><el-select
             v-model="serverId"
             class="progress-server"
             clearable
             :placeholder="t('analytics.allServers')"
-            ><el-option v-for="id in serverIds" :key="id" :label="id" :value="id" /></el-select
+            filterable
+            ><el-option
+              v-for="server in serverOptions"
+              :key="server.id"
+              :label="server.name"
+              :value="server.id" /></el-select
         ></el-form-item>
       </el-form>
       <p v-if="lastLoaded" class="progress-updated">
@@ -40,15 +41,11 @@
       <el-table
         v-if="lastLoaded || !error"
         v-loading="loading && !lastLoaded"
-        :data="filtered"
+        :data="records"
         row-key="sourceId"
         :empty-text="t('analytics.collection.noProgress')"
       >
-        <el-table-column
-          prop="sourceId"
-          :label="t('analytics.collection.sourceId')"
-          min-width="120"
-        >
+        <el-table-column :label="t('source.logPath')" min-width="240" show-overflow-tooltip>
           <template #default="{ row }">
             <router-link
               v-if="canReadSource"
@@ -57,21 +54,21 @@
                 query: { tab: 'sources', sourceId: row.sourceId }
               }"
             >
-              {{ row.sourceId }}
+              {{ row.sourcePath || '—' }}
             </router-link>
-            <span v-else>{{ row.sourceId }}</span>
+            <span v-else>{{ row.sourcePath || '—' }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="serverId" :label="t('agent.serverId')" min-width="130">
+        <el-table-column :label="t('source.server')" min-width="130">
           <template #default="{ row }">
             <el-button
               v-if="canReadServer"
               link
               type="primary"
-              @click="agentPanel?.open(row.serverId, '')"
-              >{{ row.serverId }}</el-button
+              @click="agentPanel?.open(row.serverId, row.serverName || '')"
+              >{{ row.serverName || '—' }}</el-button
             >
-            <span v-else>{{ row.serverId }}</span>
+            <span v-else>{{ row.serverName || '—' }}</span>
           </template>
         </el-table-column>
         <el-table-column :label="t('analytics.collection.state')" min-width="170"
@@ -156,11 +153,7 @@ const canReadServer = hasPermission(['nginxlens:server:query'])
 const agentPanel = ref<InstanceType<typeof AgentPanel>>()
 const records = ref<CollectionApi.CollectionProgress[]>([])
 const serverId = ref('')
-const sourceSearch = ref('')
-const serverIds = ref<string[]>([])
-const filtered = computed(() =>
-  records.value.filter((item) => item.sourceId.includes(sourceSearch.value.trim()))
-)
+const serverOptions = ref<{ id: string; name: string }[]>([])
 const loading = ref(false)
 const error = ref(false)
 const lastLoaded = ref<number>()
@@ -181,7 +174,16 @@ const load = async () => {
       records.value = result
       now.value = Date.now()
       lastLoaded.value = now.value
-      if (!serverId.value) serverIds.value = [...new Set(result.map((item) => item.serverId))]
+      if (!serverId.value) {
+        serverOptions.value = [
+          ...new Map(
+            result.map((item) => [
+              item.serverId,
+              { id: item.serverId, name: item.serverName || '—' }
+            ])
+          ).values()
+        ]
+      }
     }
   } catch {
     if (current === version && !disposed) {
@@ -197,7 +199,7 @@ watch([siteId, serverId], ([site], [oldSite]) => {
   lastLoaded.value = undefined
   error.value = false
   if (site !== oldSite) {
-    serverIds.value = []
+    serverOptions.value = []
     if (serverId.value) {
       serverId.value = ''
       return

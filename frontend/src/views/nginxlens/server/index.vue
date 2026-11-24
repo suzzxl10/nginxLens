@@ -2,8 +2,7 @@
   <section class="server-page">
     <header class="workspace-page-heading">
       <div
-        ><h1>{{ t('workbench.serverHeading') }}</h1
-        ><p>{{ t('server.description') }}</p></div
+        ><h1>{{ t('workbench.serverHeading') }}</h1></div
       >
       <el-button type="primary" v-hasPermi="['nginxlens:server:create']" @click="openCreate">
         <Icon icon="ep:plus" class="mr-5px" />{{ t('server.add') }}

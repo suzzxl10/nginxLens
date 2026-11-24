@@ -2,8 +2,7 @@
   <section class="source-page">
     <header class="workspace-page-heading">
       <div
-        ><h1>{{ t('source.title') }}</h1
-        ><p>{{ t('source.description') }}</p></div
+        ><h1>{{ t('source.title') }}</h1></div
       >
       <el-button type="primary" v-hasPermi="['nginxlens:source:create']" @click="openCreate">
         <Icon icon="ep:plus" class="mr-5px" />{{ t('source.add') }}

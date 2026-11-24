@@ -35,7 +35,8 @@ public interface SourceProgressMapper extends BaseMapperX<SourceProgressDO> {
 
     @Select("""
         <script>
-        SELECT s.id AS source_id, s.server_id, s.config_version,
+        SELECT s.id AS source_id, s.server_id, s.config_version, s.path AS source_path,
+          (SELECT n.name FROM nl_server n WHERE n.id=s.server_id AND n.tenant_id=s.tenant_id AND n.deleted=0) AS server_name,
           p.read_offset, p.parse_failures, p.gap_count, p.dropped_details, p.pending_batches,
           p.last_success_epoch_millis, p.state, p.reported_at_epoch_millis, p.coverage_start_epoch_millis, p.coverage_end_epoch_millis
         """ + CURRENT_SOURCES + """

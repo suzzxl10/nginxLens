@@ -8,6 +8,8 @@ import lombok.Data;
 public class SourceProgressRespVO {
     @JsonSerialize(using = ToStringSerializer.class) private Long sourceId;
     @JsonSerialize(using = ToStringSerializer.class) private Long serverId;
+    private String serverName;
+    private String sourcePath;
     private Integer configVersion;
     private Long readOffset;
     private Long parseFailures;

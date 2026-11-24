@@ -3,6 +3,7 @@ package com.suzzxl.nginxlens.collection.dal.dataobject;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.suzzxl.framework.tenant.core.db.TenantBaseDO;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
@@ -18,6 +19,10 @@ public class SourceProgressDO extends TenantBaseDO {
     private Long sourceId;
     @JsonSerialize(using = ToStringSerializer.class)
     private Long serverId;
+    @TableField(exist = false)
+    private String serverName;
+    @TableField(exist = false)
+    private String sourcePath;
     private Integer configVersion;
     private Long readOffset;
     private Long parseFailures;

@@ -1,9 +1,5 @@
 <template>
-  <AnalyticsPageShell
-    eyebrow="AUDIENCE INSIGHTS"
-    :title="t('analytics.visitors.title')"
-    :description="t('analytics.visitors.description')"
-  >
+  <AnalyticsPageShell eyebrow="AUDIENCE INSIGHTS" :title="t('analytics.visitors.title')">
     <template #filters>
       <AnalyticsReportFilters
         v-bind="filterProps"

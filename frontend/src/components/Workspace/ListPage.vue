@@ -2,8 +2,7 @@
   <div class="workspace-list" :class="{ 'workspace-list--compact': compact }">
     <header class="workspace-page-heading">
       <div class="workspace-list__title"
-        ><h1>{{ pageTitle }}</h1
-        ><p v-if="description">{{ description }}</p></div
+        ><h1>{{ pageTitle }}</h1></div
       >
       <div class="workspace-list__actions"><slot name="actions"></slot></div>
     </header>
@@ -94,7 +93,6 @@ defineOptions({ name: 'WorkspaceListPage' })
 const props = withDefaults(
   defineProps<{
     title?: string
-    description?: string
     total?: number
     loading?: boolean
     selectedCount?: number
