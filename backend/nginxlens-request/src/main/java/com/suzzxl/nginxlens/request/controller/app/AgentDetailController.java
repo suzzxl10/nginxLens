@@ -9,6 +9,7 @@ import com.suzzxl.nginxlens.request.controller.app.vo.AgentDetailBatchReqVO;
 import com.suzzxl.nginxlens.request.controller.app.vo.AgentDetailBatchRespVO;
 import com.suzzxl.nginxlens.request.controller.app.vo.AgentPolicyRespVO;
 import com.suzzxl.nginxlens.request.service.RequestDetailService;
+import com.suzzxl.nginxlens.request.service.IpAreaRuleService;
 import com.suzzxl.nginxlens.settings.dal.dataobject.SettingsDO;
 import com.suzzxl.nginxlens.settings.service.SettingsService;
 import jakarta.annotation.security.PermitAll;
@@ -24,10 +25,12 @@ public class AgentDetailController {
     private final AgentCredentialService credentials;
     private final SettingsService settings;
     private final RequestDetailService details;
-    public AgentDetailController(AgentCredentialService credentials, SettingsService settings, RequestDetailService details) {
+    private final IpAreaRuleService ipRules;
+    public AgentDetailController(AgentCredentialService credentials, SettingsService settings, RequestDetailService details, IpAreaRuleService ipRules) {
         this.credentials = credentials;
         this.settings = settings;
         this.details = details;
+        this.ipRules = ipRules;
     }
 
     @GetMapping("/policy")
@@ -47,6 +50,8 @@ public class AgentDetailController {
         result.setDetailRetentionDays(policy.getDetailRetentionDays());
         result.setTimezone(policy.getTimezone());
         result.setVisitorHashKey(policy.getVisitorHashKey());
+        result.setIpAreaRules(ipRules.list(agent.getTenantId()).stream()
+                .map(row -> java.util.Map.of("ip", row.getIp(), "country", row.getCountry())).toList());
         return success(result);
     }
 

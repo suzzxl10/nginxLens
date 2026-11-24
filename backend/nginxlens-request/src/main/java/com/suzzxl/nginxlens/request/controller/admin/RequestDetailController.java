@@ -7,6 +7,8 @@ import com.suzzxl.nginxlens.request.controller.admin.vo.RequestPageReqVO;
 import com.suzzxl.nginxlens.request.controller.admin.vo.RequestRespVO;
 import com.suzzxl.nginxlens.request.controller.admin.vo.RequestPolicyRespVO;
 import com.suzzxl.nginxlens.request.service.RequestDetailService;
+import com.suzzxl.nginxlens.request.service.IpAreaRuleService;
+import com.suzzxl.nginxlens.request.controller.admin.vo.IpAreaRuleSaveVO;
 import com.suzzxl.nginxlens.settings.service.SettingsService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -20,7 +22,18 @@ import static com.suzzxl.framework.common.pojo.CommonResult.success;
 public class RequestDetailController {
     private final RequestDetailService service;
     private final SettingsService settings;
-    public RequestDetailController(RequestDetailService service, SettingsService settings) { this.service = service; this.settings = settings; }
+    private final IpAreaRuleService ipRules;
+    public RequestDetailController(RequestDetailService service, SettingsService settings, IpAreaRuleService ipRules) {
+        this.service = service; this.settings = settings; this.ipRules = ipRules;
+    }
+
+    @PutMapping("/ip-area")
+    @PreAuthorize("@ss.hasPermission('nginxlens:settings:update')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<Boolean> saveIpArea(@Valid @RequestBody IpAreaRuleSaveVO request) {
+        ipRules.save(request);
+        return success(true);
+    }
 
     @GetMapping("/policy")
     @PreAuthorize("@ss.hasPermission('nginxlens:request:query')")

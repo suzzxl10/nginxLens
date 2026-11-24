@@ -32,6 +32,9 @@ export const getRequestPage = (params: RequestPageParams) =>
 export const getRequest = (id: string) =>
   request.get<RequestRecord>({ url: '/nginxlens/requests/get', params: { id } })
 
+export const saveIpArea = (data: { ip: string; country: string; area: string }) =>
+  request.put<boolean>({ url: '/nginxlens/requests/ip-area', data })
+
 export const clearRequests = (siteId: string) =>
   request.delete<number>({ url: '/nginxlens/requests/clear', params: { siteId } })
 

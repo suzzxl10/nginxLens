@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -65,8 +66,10 @@ func newRunner(cfg config, c *client) (*runner, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &runner{client: c, journal: j, state: state, interval: time.Duration(cfg.IntervalSeconds) * time.Second, geo: openVisitorGeo(cfg.DataDir),
-		files: map[string]*os.File{}, errors: map[string]string{}, rejected: map[string]sourceRetry{}, lastScan: map[string]int64{}}, nil
+	r := &runner{client: c, journal: j, state: state, interval: time.Duration(cfg.IntervalSeconds) * time.Second, geo: openVisitorGeo(cfg.DataDir),
+		files: map[string]*os.File{}, errors: map[string]string{}, rejected: map[string]sourceRetry{}, lastScan: map[string]int64{}}
+	r.setIPAreaRules(state.Policy.IPAreaRules)
+	return r, nil
 }
 func (r *runner) close() {
 	r.geo.close()
@@ -163,8 +166,18 @@ func (r *runner) sync(ctx context.Context) error {
 	if err := r.commit(next); err != nil {
 		return err
 	}
+	r.setIPAreaRules(policy.IPAreaRules)
 	r.reportDirectories(ctx, headers.Get("X-NginxLens-Browse"))
 	return nil
+}
+func (r *runner) setIPAreaRules(rules []ipAreaRule) {
+	r.geo.manual = make(map[netip.Addr]string, len(rules))
+	for _, rule := range rules {
+		ip, err := netip.ParseAddr(rule.IP)
+		if err == nil && countryLabel.MatchString(rule.Country) {
+			r.geo.manual[ip.Unmap()] = rule.Country
+		}
+	}
 }
 func batchRejection(err error) string {
 	var status *httpStatusError

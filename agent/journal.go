@@ -9,12 +9,18 @@ import (
 )
 
 type agentPolicy struct {
-	Version             int64  `json:"version"`
-	DetailsEnabled      bool   `json:"detailsEnabled"`
-	DetailRetentionDays int    `json:"detailRetentionDays"`
-	RuleVersion         int    `json:"ruleVersion"`
-	Timezone            string `json:"timezone"`
-	VisitorHashKey      string `json:"visitorHashKey"`
+	Version             int64        `json:"version"`
+	DetailsEnabled      bool         `json:"detailsEnabled"`
+	DetailRetentionDays int          `json:"detailRetentionDays"`
+	RuleVersion         int          `json:"ruleVersion"`
+	Timezone            string       `json:"timezone"`
+	VisitorHashKey      string       `json:"visitorHashKey"`
+	IPAreaRules         []ipAreaRule `json:"ipAreaRules,omitempty"`
+}
+
+type ipAreaRule struct {
+	IP      string `json:"ip"`
+	Country string `json:"country"`
 }
 type sourceCheckpoint struct {
 	Config             source          `json:"config"`

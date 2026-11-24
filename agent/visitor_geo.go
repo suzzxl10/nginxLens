@@ -14,6 +14,7 @@ import (
 
 type visitorGeo struct {
 	v4, v6 *xdb.Searcher
+	manual map[netip.Addr]string
 }
 
 var countryLabel = regexp.MustCompile(`^\p{L}[\p{L}\p{M}\p{N} .()·'_-]{0,79}$`)
@@ -65,6 +66,9 @@ func (g visitorGeo) region(raw string) string {
 		return "_unknown"
 	}
 	ip = ip.Unmap()
+	if country, ok := g.manual[ip]; ok {
+		return country
+	}
 	if ip.IsPrivate() || !ip.IsGlobalUnicast() {
 		return "_local"
 	}

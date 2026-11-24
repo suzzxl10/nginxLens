@@ -277,6 +277,14 @@
           <el-descriptions-item label="IP">{{ detail.clientIp }}</el-descriptions-item>
           <el-descriptions-item :label="t('analytics.request.ipArea')">
             {{ detail.clientIpArea || t('analytics.visitors.labels._unknown') }}
+            <el-button
+              v-if="!detail.clientIpArea && canEditIpArea"
+              link
+              type="primary"
+              @click="areaVisible = true"
+            >
+              {{ t('analytics.request.addIpArea') }}
+            </el-button>
           </el-descriptions-item>
           <el-descriptions-item :label="t('analytics.request.method')">{{
             detail.method
@@ -295,6 +303,35 @@
         </el-descriptions>
       </div>
     </el-drawer>
+    <el-dialog
+      v-model="areaVisible"
+      :title="t('analytics.request.addIpArea')"
+      width="420px"
+      append-to-body
+    >
+      <el-form label-position="top" @submit.prevent="saveArea">
+        <el-form-item label="IP"
+          ><el-input :model-value="detail?.clientIp" disabled
+        /></el-form-item>
+        <el-form-item :label="t('analytics.request.country')">
+          <el-input v-model="areaCountry" maxlength="80" />
+        </el-form-item>
+        <el-form-item :label="t('analytics.request.areaName')">
+          <el-input v-model="areaName" maxlength="256" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="areaVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button
+          type="primary"
+          :loading="areaSaving"
+          :disabled="!areaCountry.trim() || !areaName.trim()"
+          @click="saveArea"
+        >
+          {{ t('common.save') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </AnalyticsPageShell>
 </template>
 
@@ -314,6 +351,31 @@ const { t } = useI18n()
 const router = useRouter()
 const scope = readRequestScope(router.currentRoute.value.query)
 const message = useMessage()
+const canEditIpArea = hasPermission(['nginxlens:settings:update'])
+const areaVisible = ref(false)
+const areaCountry = ref('')
+const areaName = ref('')
+const areaSaving = ref(false)
+const saveArea = async () => {
+  if (!detail.value || areaSaving.value || !areaCountry.value.trim() || !areaName.value.trim())
+    return
+  areaSaving.value = true
+  try {
+    await RequestApi.saveIpArea({
+      ip: detail.value.clientIp,
+      country: areaCountry.value.trim(),
+      area: areaName.value.trim()
+    })
+    areaVisible.value = false
+    await showDetail(detail.value.id)
+    await load()
+    areaCountry.value = ''
+    areaName.value = ''
+    message.success(t('common.updateSuccess'))
+  } finally {
+    areaSaving.value = false
+  }
+}
 const { sites, siteId, loading: siteLoading, error: siteError, load: loadSites } = useSiteOptions()
 if (scope) siteId.value = scope.siteId
 const serverId = ref(scope?.serverId || '')
