@@ -109,8 +109,8 @@
                 ><th
                   v-for="label in [
                     t('analytics.request.time'),
-                    t('analytics.request.server'),
                     'IP',
+                    t('analytics.request.ipArea'),
                     t('analytics.request.method'),
                     t('analytics.request.path'),
                     t('analytics.request.status'),
@@ -205,11 +205,10 @@
             </el-button>
           </template>
         </el-table-column>
-        <el-table-column prop="serverId" :label="t('analytics.request.server')" min-width="130" />
-        <el-table-column prop="clientIp" label="IP" min-width="150" />
+        <el-table-column prop="clientIp" label="IP" min-width="180" show-overflow-tooltip />
         <el-table-column
           :label="t('analytics.request.ipArea')"
-          min-width="160"
+          min-width="260"
           show-overflow-tooltip
         >
           <template #default="{ row }">{{
