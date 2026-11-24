@@ -1,8 +1,8 @@
 {
-  "name": "yudao-ui-admin-vue3",
-  "version": "0.1.0-SNAPSHOT",
+  "name": "nginxlens",
+  "version": "1.0.0",
   "description": "基于 Vue 3、Vite 8、Element Plus 和 TypeScript",
-  "author": "xingyu",
+  "author": "zxl",
   "private": false,
   "type": "module",
   "scripts": {
