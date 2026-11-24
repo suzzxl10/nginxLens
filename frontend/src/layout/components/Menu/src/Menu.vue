@@ -1,10 +1,12 @@
 <script lang="tsx">
 import { PropType, nextTick, onBeforeUnmount, onMounted } from 'vue'
-import { ElMenu, ElScrollbar } from 'element-plus'
+import { ElMenu, ElMenuItem, ElScrollbar, ElSubMenu } from 'element-plus'
+import { Icon } from '@/components/Icon'
 import type { MenuInstance } from 'element-plus'
 import { useAppStore } from '@/store/modules/app'
 import { usePermissionStore } from '@/store/modules/permission'
 import { useRenderMenuItem } from './components/useRenderMenuItem'
+import { hasPermission } from '@/directives/permission/hasPermi'
 import { hasOneShowingChild } from './helper'
 import { isUrl } from '@/utils/is'
 import { useDesign } from '@/hooks/web/useDesign'
@@ -139,6 +141,13 @@ export default defineComponent({
 
     const activeMenu = computed(() => {
       const { meta, path } = unref(currentRoute)
+      if (props.workspaceFirst && path === '/nginxlens/collection') {
+        const tab = unref(currentRoute).query.tab
+        return (
+          '/nginxlens/collection/' +
+          (tab === 'sources' || tab === 'formats' || tab === 'progress' ? tab : 'sites')
+        )
+      }
       const currentPath = (meta.activeMenu as string) || path
       if (props.workspaceFirst && currentPath === '/nginxlens/overview') {
         return '/index'
@@ -240,6 +249,9 @@ export default defineComponent({
       }
       if (props.rootOnly) {
         return []
+      }
+      if (props.workspaceFirst && unref(currentRoute).path === '/nginxlens/collection') {
+        return ['/nginxlens/collection']
       }
       return findOpenMenuPaths(unref(routers), normalizeMenuTargetPath(unref(activeMenu)))
     })
@@ -413,6 +425,13 @@ export default defineComponent({
 
     const menuSelect = (index: string) => {
       horizontalOverflowOpened.value = false
+      if (props.workspaceFirst && index.startsWith('/nginxlens/collection/')) {
+        const tab = index.slice('/nginxlens/collection/'.length)
+        if (['sites', 'sources', 'formats', 'progress'].includes(tab)) {
+          push({ path: '/nginxlens/collection', query: tab === 'sites' ? {} : { tab } })
+          return
+        }
+      }
       if (props.menuSelect) {
         props.menuSelect(index)
       }
@@ -485,8 +504,45 @@ export default defineComponent({
           {{
             default: () => {
               const { renderMenuItem } = useRenderMenuItem()
+              const renderWorkspaceMenu = (routes: AppRouteRecordRaw[]) =>
+                routes.flatMap((route) => {
+                  if (
+                    !props.workspaceFirst ||
+                    route.path !== '/nginxlens/collection' ||
+                    route.meta?.hidden
+                  ) {
+                    return renderMenuItem([route])
+                  }
+                  const items = [
+                    { tab: 'sites', label: 'sites' },
+                    { tab: 'sources', label: 'sources' },
+                    { tab: 'formats', label: 'formats' },
+                    ...(hasPermission(['nginxlens:source:query']) &&
+                    hasPermission(['nginxlens:server:query'])
+                      ? [{ tab: 'progress', label: 'progress' }]
+                      : [])
+                  ]
+                  return [
+                    <ElSubMenu index="/nginxlens/collection">
+                      {{
+                        title: () => (
+                          <>
+                            <Icon icon="ep:folder" />
+                            <span>{t('workbench.sitesHeading')}</span>
+                          </>
+                        ),
+                        default: () =>
+                          items.map((item) => (
+                            <ElMenuItem index={`/nginxlens/collection/${item.tab}`}>
+                              {t(`analytics.collection.${item.label}`)}
+                            </ElMenuItem>
+                          ))
+                      }}
+                    </ElSubMenu>
+                  ]
+                })
               if (!props.workspaceFirst || unref(menuMode) === 'horizontal' || unref(collapse))
-                return renderMenuItem(unref(routers))
+                return renderWorkspaceMenu(unref(routers))
               const groups: AppRouteRecordRaw[][] = [[], [], []]
               for (const route of unref(routers).filter((item) => !item.meta?.hidden)) {
                 const group =
@@ -504,7 +560,7 @@ export default defineComponent({
                       <li role="presentation" class="menu-group">
                         {t(['workbench.read', 'workbench.manage', 'workbench.administration'][i]!)}
                       </li>,
-                      ...renderMenuItem(group)
+                      ...renderWorkspaceMenu(group)
                     ]
                   : []
               )
