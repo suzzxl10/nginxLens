@@ -4,15 +4,11 @@ import { Message } from '@/layout/components/Message'
 import { moduleConfig } from '@/config/modules'
 import { Collapse } from '@/layout/components/Collapse'
 import { UserInfo } from '@/layout/components/UserInfo'
-import { Screenfull } from '@/layout/components/Screenfull'
 import { Breadcrumb } from '@/layout/components/Breadcrumb'
-import { SizeDropdown } from '@/layout/components/SizeDropdown'
 import { LocaleDropdown } from '@/layout/components/LocaleDropdown'
 import TenantVisit from '@/layout/components/TenantVisit/index.vue'
-import { useSetting } from '@/layout/components/Setting'
 import { useAppStore } from '@/store/modules/app'
 import { useDesign } from '@/hooks/web/useDesign'
-import { Icon } from '@/components/Icon'
 import { checkPermi } from '@/utils/permission'
 import { isHorizontalMenuLayout, isMixedNavLayout, isTwoColumnLayout } from '@/utils/layout'
 
@@ -27,12 +23,6 @@ const breadcrumb = computed(() => appStore.getBreadcrumb)
 
 // 折叠图标
 const hamburger = computed(() => appStore.getHamburger)
-
-// 全屏图标
-const screenfull = computed(() => appStore.getScreenfull)
-
-// 尺寸图标
-const size = computed(() => appStore.getSize)
 
 // 布局
 const layout = computed(() => appStore.getLayout)
@@ -51,8 +41,6 @@ const hasTenantVisitPermission = computed(
 export default defineComponent({
   name: 'ToolHeader',
   setup() {
-    const { t } = useI18n()
-    const { openSetting } = useSetting()
     const showSidebarControl = computed(
       () => !isHorizontalMenuLayout(layout.value) || isMixedNavLayout(layout.value)
     )
@@ -79,19 +67,6 @@ export default defineComponent({
         ) : undefined}
         <div class="h-full flex items-center">
           {hasTenantVisitPermission.value ? <TenantVisit /> : undefined}
-          <div
-            class="v-setting custom-hover"
-            title={t('setting.projectSetting')}
-            onClick={openSetting}
-          >
-            <Icon color="var(--top-header-text-color)" size={18} icon="ep:setting" />
-          </div>
-          {screenfull.value ? (
-            <Screenfull class="custom-hover" color="var(--top-header-text-color)"></Screenfull>
-          ) : undefined}
-          {size.value ? (
-            <SizeDropdown class="custom-hover" color="var(--top-header-text-color)"></SizeDropdown>
-          ) : undefined}
           {locale.value ? (
             <LocaleDropdown
               class="custom-hover"

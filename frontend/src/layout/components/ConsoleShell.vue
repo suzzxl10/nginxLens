@@ -22,11 +22,6 @@
           class="console-shell__tool"
           title="界面语言"
         />
-        <SizeDropdown v-if="appStore.getSize" class="console-shell__tool" title="组件尺寸" />
-        <Screenfull v-if="appStore.getScreenfull" class="console-shell__tool" />
-        <el-button text circle title="工作空间设置" aria-label="工作空间设置" @click="openSetting">
-          <Icon icon="ep:setting" :size="20" />
-        </el-button>
         <UserInfo workbench />
       </div>
     </header>
@@ -67,10 +62,7 @@ import { TagsView } from './TagsView'
 import { UserInfo } from './UserInfo'
 import { ThemeSwitch } from './ThemeSwitch'
 import { LocaleDropdown } from './LocaleDropdown'
-import { SizeDropdown } from './SizeDropdown'
-import { Screenfull } from './Screenfull'
 import { Message } from './Message'
-import { useSetting } from './Setting'
 import TenantVisit from './TenantVisit/index.vue'
 import AppView from './AppView.vue'
 import { useMediaQuery } from '@vueuse/core'
@@ -80,7 +72,6 @@ const appStore = useAppStore()
 const compact = useMediaQuery('(max-width: 860px)')
 const toolbar = ref<HTMLElement | null>(null)
 provide('workbenchToolbar', toolbar)
-const { openSetting } = useSetting()
 const canVisitTenant = computed(
   () => import.meta.env.VITE_APP_TENANT_ENABLE === 'true' && checkPermi(['system:tenant:visit'])
 )
