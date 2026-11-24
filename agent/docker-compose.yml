@@ -10,6 +10,7 @@ services:
       - "${AGENT_CONFIG_FILE:-/etc/nginxlens-agent/config.json}:/app/config.json:ro"
       - "${AGENT_STATE_DIR:-/var/lib/nginxlens-agent}:/app/data"
       - "${AGENT_LOG_DIR:-/var/log/nginx}:/var/log/nginx:ro"
+      - "/etc/localtime:/etc/localtime:ro"
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 256m
