@@ -1,5 +1,6 @@
 <template>
   <AnalyticsPageShell
+    class="request-page"
     eyebrow="REQUEST EXPLORER"
     :title="t('analytics.request.title')"
     :description="t('analytics.request.description')"
@@ -557,12 +558,23 @@ onBeforeUnmount(() => {
   border-radius: 12px;
   box-shadow: var(--workspace-shadow);
 }
+.request-page :deep(.workspace-page-heading) {
+  margin-bottom: 12px;
+}
+.request-page :deep(.analytics-page__notice) {
+  padding: 8px 12px;
+  margin-bottom: 12px;
+}
 .request-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 18px;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--workspace-line);
+}
+.request-filters :deep(.el-form-item) {
+  margin-bottom: 0;
 }
 .request-empty {
   display: flex;
@@ -593,11 +605,6 @@ onBeforeUnmount(() => {
   font-size: 13px;
   line-height: 1.7;
   color: var(--workspace-muted);
-}
-@media (width <= 700px) {
-  .request-filters {
-    grid-template-columns: 1fr;
-  }
 }
 .request-server {
   width: 190px;
