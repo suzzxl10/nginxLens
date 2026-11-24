@@ -1,38 +1,42 @@
-// V9 概念稿中的 Natural Earth 陆地点阵，仅用于登录页演示。
+// Natural Earth 1:110m 陆地轮廓，按经纬度每 2.5° 采样点阵。
+// https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/
 const landMask =
-  '//////////wAH//////////6A///////////wH//////////+A///////////YH//////////7A///////////YH//////////yA//////////+QH//////////iA//////////4QH//////////AA//////////wQH/////////8DA//////////A8H////////+APA/////////gBAH////////8AIA///////5/ABgH//////+ZwAMA///////gOADgH//////+B4AYA////////HgPAH///////gcD4A///////4HD/AH///////Ah/AA///////8AXgAH///////gDgAA///////+AYAAH///////wCAAA///////8AAAAH///////wAAAA///////+AAAAH///////gAAAA///////8AAAAH///////AAAAA///////4AAAAH//////+QAAAA///////mAAAAH//////4wAAAA//////8EAAAAH/+P//+AAAAAA//B//xAAAAAAH/4H/8IAAAAAA/8Af/jAAAAAAH/AD/8QAAAAAA/4Af/wAGAAAAH+AD/+AA4AAAA/gAb/4AGAAAAHwAAP/gAwAAAA+AAB/8AGAAAAHwAAP/gAcAAAA+AABv8ACgAAAHwAAM/gADAAAAeAAAj8ABIAAADwAAIPABMAAAAcAABAwABQAAADoAAMEAABAAAAJgABgAAA8AAAAMAAGAAALgAAABgAAYABgYAAAAAAADgAMAAAAAAAAOcADwAAAAAAAAxwA8AAAAAAAADuAPgAAAAAAAAcwH8AAAAAAAAB6C/gAAAAAAAAHgf++YAAAAAAA+D/gAAAAAAAADwf8AAwAAA'
+  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/5///gAAAAAAAAAAAAAAAAEz/P//8ABwAAAADAAAAAAAABKZAP//8AAAAA4AH4AAAAAAADwDQAP/8AAAAGAH/4AIAAgEAAfG/gH/4AAAAGHf//9/gAB///1Ds4H/gAAf4F6///////8/////w+H8BAB/0/////////AP////UcHwCAD3/////////+A////8BgDgAAPn////////74AeB//+B6AAAAPn///////4CAAIAf//h+AAACFP///////gOAAAAP//7/gAANH////////wMAAAAH////wAAD/////////wAAAAAD///04AAD/////////wAAAAAD///8AAAB//X3/////gAAAAAD///wAAAB6+Dv/////EAAAAAD///gAAAPhvbz////8IAAAAAB///AAAAPAp/z///+IIAAAAAB///AAAAA8Af/////EwAAAAAAf/+AAAAH8AP/////BAAAAAAAX/4AAAAP/uv/////gAAAAAAAP8EAAAAP///v////gAAAAAAAD4EAAAA///3z////AAAAAAAAB4AAAAA///3+H//+gAAAAAAAA4gAAAB///7/D+fgAAAAAAAAA9gYAAA///7+B8PQAAAAAAAAAHgAAAB///94B4HggAAAAAAAAA4AAAB////gAwHwwAAAAAAAAAAoAAA///+QAwFgAAAAAAAAAAF/AAAf///wAAEAIAAAAAAAAAB/gAAPv//wAICAAAAAAAAAAAB/8AAAD//gAAGGAAAAAAAAAAD/8AAAD//AAADOAAAAAAAAAAD//AAAD/+AAADOjAAAAAAAAAD//4AAD/8AAABAg8AAAAAAAAD//8AAB/8AAAAgAeAAAAAAAAD//8AAB/8AAAABoIAAAAAAAAB//4AAB/8AAAAAAAAAAAAAAAB//wAAB/8QAAAADAAAAAAAAAAf/wAAB/8wAAAAfkAAAAAAAAAP/wAAB/wwAAAAf+AAAAAAAAAP/wAAB/xgAAAD//AAAAAAAAAP/AAAA/xgAAAH//AAAAAAAAAP+AAAA/gAAAAH//gAAAAAAAAf8AAAAfgAAAAD//gAAAAAAAAf8AAAAfAAAAAD//gAAAAAAAAf4AAAAcAAAAADw/gAAAAAAAAfgAAAAAAAAAAAAPAAAAAAAAAfAAAAAAAAAAAAACACAAAAAAA8AAAAAAAAAAAAACAEAAAAAAAcAAAAAAAAAAAAAAAIAAAAAAA4AAAAAAAAAAAAAAAQAAAAAAA4AAAAAAAAAAAAAAAAAAAAAAAwgAAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAACAAAAAAAGAABEAAAAAAAAAAAEAAAAAAR/8f////gAAAAAAAA+AAAF////5//////wAAABAf+/AAB////////////gAAP////wAAP///////////+AAT////+ADj/////////////gAD/////4AH////////////8AAB/////////////////////w////////////////////////////////////////////////'
 
 type Point = [x: number, z: number]
 type ScreenPoint = [x: number, y: number, scale: number]
 
-const location = (lat: number, lon: number): Point => [(lon - 112.5) / 37.5, (lat - 27) / 30.7]
+const location = (lat: number, lon: number): Point => [lon / 180, lat / 110]
 const server = location(30.3, 120.2)
 const outline: Point[] = [
-  [-1.06, 0.98],
-  [1.06, 0.98],
-  [1.06, -0.98],
-  [-1.06, -0.98]
+  [-1.04, 0.86],
+  [1.04, 0.86],
+  [1.04, -0.86],
+  [-1.04, -0.86]
 ]
 const towns = [
-  { id: 'beijing', at: location(39.9, 116.4), height: 0.43, color: '#7fe3ff' },
-  { id: 'guangzhou', at: location(23.1, 113.3), height: 0.39, color: '#ff9ad5' },
-  { id: 'chengdu', at: location(30.7, 104.1), height: 0.32, color: '#8ef0b4' },
-  { id: 'singapore', at: location(1.35, 103.8), height: 0.26, color: '#7fe3ff' },
-  { at: location(35.7, 139.7), height: 0.28, color: '#ffb36b' },
-  { at: location(34.3, 108.9), height: 0.23, color: '#ffb36b' },
-  { at: location(37.6, 127), height: 0.21, color: '#8ef0b4' },
-  { at: location(45.8, 126.6), height: 0.19, color: '#ff9ad5' },
-  { at: location(25, 102.7), height: 0.19, color: '#7fe3ff' },
-  { at: location(13.8, 100.5), height: 0.19, color: '#ffb36b' },
-  { at: location(41.8, 123.4), height: 0.17, color: '#7fe3ff' },
-  { at: location(43.8, 87.6), height: 0.17, color: '#8ef0b4' }
+  { id: 'sanFrancisco', at: location(37.8, -122.4), height: 0.2, color: '#7fe3ff' },
+  { id: 'saoPaulo', at: location(-23.6, -46.6), height: 0.2, color: '#ff9ad5' },
+  { id: 'london', at: location(51.5, -0.1), height: 0.28, color: '#8ef0b4' },
+  { id: 'johannesburg', at: location(-26.2, 28), height: 0.18, color: '#ffb36b' },
+  { id: 'singapore', at: location(1.35, 103.8), height: 0.15, color: '#7fe3ff' },
+  { id: 'sydney', at: location(-33.9, 151.2), height: 0.22, color: '#8ef0b4' },
+  { at: location(43.7, -79.4), height: 0.15, color: '#ffb36b' },
+  { at: location(19.4, -99.1), height: 0.13, color: '#8ef0b4' },
+  { at: location(-34.6, -58.4), height: 0.13, color: '#7fe3ff' },
+  { at: location(30, 31.2), height: 0.16, color: '#ff9ad5' },
+  { at: location(19.1, 72.9), height: 0.15, color: '#ffb36b' },
+  { at: location(35.7, 139.7), height: 0.15, color: '#ff9ad5' }
 ]
 
 const bits = atob(landMask)
 const land: Point[] = []
-for (let index = 0; index < 5250; index++) {
+const columns = 144
+for (let index = 0; index < columns * 72; index++) {
   if ((bits.charCodeAt(index >> 3) >> (7 - (index & 7))) & 1) {
-    land.push(location(54.6 - Math.floor(index / 75) * 0.8, 75.5 + (index % 75)))
+    land.push(
+      location(88.75 - Math.floor(index / columns) * 2.5, -178.75 + (index % columns) * 2.5)
+    )
   }
 }
 
@@ -44,7 +48,7 @@ export function drawLoginMap(
   yaw: number,
   label: (key: string) => string
 ) {
-  const scale = Math.min(width * 0.365, height * 0.54)
+  const scale = Math.min(width * 0.42, height * 0.62)
   const angle = (yaw * Math.PI) / 180
   const pitch = (44 * Math.PI) / 180
   const sinYaw = Math.sin(angle)
@@ -57,13 +61,13 @@ export function drawLoginMap(
     const perspective = 6 / (6 + north * cosPitch)
     return [
       width / 2 + east * perspective * scale,
-      height * 0.455 - (altitude * cosPitch + north * sinPitch) * perspective * scale,
+      height * 0.49 - (altitude * cosPitch + north * sinPitch) * perspective * scale,
       perspective
     ]
   }
   const tag = (text: string, x: number, y: number, serverTag = false) => {
     const tagWidth = ctx.measureText(text).width + 16
-    const left = Math.min(x, width - tagWidth - 4)
+    const left = Math.max(4, Math.min(x, width - tagWidth - 4))
     ctx.fillStyle = serverTag ? '#ffd84d' : 'rgba(8, 10, 50, .65)'
     ctx.beginPath()
     ctx.roundRect(left, y - 10, tagWidth, 20, 10)
@@ -91,7 +95,7 @@ export function drawLoginMap(
   const dotPaths = [new Path2D(), new Path2D(), new Path2D()]
   for (const point of land) {
     const [x, y, depth] = cast(point)
-    const radius = Math.max(1, scale * 0.0068) * depth
+    const radius = Math.max(0.65, scale * 0.005) * depth
     const path = dotPaths[depth < 0.96 ? 0 : depth < 1.05 ? 1 : 2]!
     path.moveTo(x + radius, y)
     path.arc(x, y, radius, 0, Math.PI * 2)
@@ -130,7 +134,7 @@ export function drawLoginMap(
 
     if (!town.id && elapsed === 0) continue
     const progress = (elapsed / 2600 + index * 0.27) % 1
-    const lift = 0.16 + Math.hypot(town.at[0] - server[0], town.at[1] - server[1]) * 0.28
+    const lift = 0.1 + Math.hypot(town.at[0] - server[0], town.at[1] - server[1]) * 0.2
     const pointAlong = (fraction: number) =>
       cast(
         [
@@ -170,7 +174,9 @@ export function drawLoginMap(
   for (const town of towns) {
     if (!town.id) continue
     const [x, top] = cast(town.at, town.height)
-    tag(label(town.id), x + 8, top - 2)
+    const text = label(town.id)
+    const offset = town.at[0] > 0.55 ? -ctx.measureText(text).width - 24 : 8
+    tag(text, x + offset, top - 2)
   }
   const [x, y] = cast(server)
   ctx.strokeStyle = '#ffd84d'

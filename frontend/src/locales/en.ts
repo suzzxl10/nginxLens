@@ -642,12 +642,14 @@ export default {
     mapPause: 'Pause animation',
     mapResume: 'Resume animation',
     mapDescription:
-      'A dotted East Asia map with city light columns, traffic arcs to a sample server, and four example metrics.',
+      'A dotted world map showing connections from global cities to a sample server and four example metrics.',
     mapLabels: {
-      beijing: 'Beijing',
-      guangzhou: 'Guangzhou',
-      chengdu: 'Chengdu',
+      sanFrancisco: 'San Francisco',
+      saoPaulo: 'São Paulo',
+      london: 'London',
+      johannesburg: 'Johannesburg',
       singapore: 'Singapore',
+      sydney: 'Sydney',
       server: 'Your server'
     },
     welcomeBack: 'Welcome back',

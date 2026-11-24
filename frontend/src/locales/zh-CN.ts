@@ -618,13 +618,14 @@ export default {
     mapSample: '示例流量 · 光柱、弧线和数字均为演示',
     mapPause: '暂停动效',
     mapResume: '继续播放',
-    mapDescription:
-      '东亚点阵地图，展示城市光柱、飞向示例服务器的流量弧线和访问指标。所有数据均为演示。',
+    mapDescription: '世界点阵地图，展示全球城市到示例服务器的连线和四项访问指标。',
     mapLabels: {
-      beijing: '北京',
-      guangzhou: '广州',
-      chengdu: '成都',
+      sanFrancisco: '旧金山',
+      saoPaulo: '圣保罗',
+      london: '伦敦',
+      johannesburg: '约翰内斯堡',
       singapore: '新加坡',
+      sydney: '悉尼',
       server: '你的服务器'
     },
     welcomeBack: '欢迎回来',
