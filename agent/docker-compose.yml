@@ -2,6 +2,8 @@ name: nginxlens-agent
 services:
   agent:
     image: suzzxl.com:8443/project/nginxlens-agent:1.0.0
+    env_file:
+      - .env
     restart: unless-stopped
     group_add: ["${AGENT_LOG_GID:-65532}"]
     read_only: true
