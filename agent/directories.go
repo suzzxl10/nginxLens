@@ -28,6 +28,34 @@ func directoryPath(path string) bool {
 	return strings.HasPrefix(path, "/") && strings.HasSuffix(path, "/")
 }
 
+func groupedPath(path string) bool {
+	return directoryPath(path) || strings.Contains(path, "*")
+}
+
+func groupFolder(path string) string {
+	if directoryPath(path) {
+		return filepath.Clean(path)
+	}
+	return filepath.Dir(path)
+}
+
+func matchesGroup(path, file string) bool {
+	if filepath.Dir(file) != groupFolder(path) {
+		return false
+	}
+	name := strings.ToLower(filepath.Base(file))
+	if strings.HasPrefix(name, ".") || !strings.HasSuffix(name, ".log") ||
+		name == "error.log" || strings.HasSuffix(name, "_error.log") || strings.HasSuffix(name, "-error.log") {
+		return false
+	}
+	if directoryPath(path) {
+		return true
+	}
+	prefix, suffix, _ := strings.Cut(filepath.Base(path), "*")
+	filename := filepath.Base(file)
+	return len(filename) >= len(prefix)+len(suffix) && strings.HasPrefix(filename, prefix) && strings.HasSuffix(filename, suffix)
+}
+
 func (r *runner) reportDirectories(ctx context.Context, encoded string) {
 	if encoded == "" {
 		return
@@ -78,7 +106,14 @@ func listDirectories(path string) directoryListing {
 func (r *runner) directorySources(src source) []source {
 	existing := r.state.Checkpoints[src.ID]
 	firstScan := existing == nil || existing.Config.Path != src.Path
-	dir, err := openDirectory(src.Path)
+	folder := groupFolder(src.Path)
+	if !strings.HasPrefix(folder, "/") || !filepath.IsAbs(folder) || folder == "/" ||
+		strings.ContainsAny(folder, "*?[]") ||
+		(!directoryPath(src.Path) && (strings.Count(src.Path, "*") != 1 || !strings.HasSuffix(src.Path, ".log"))) {
+		r.errors[src.ID] = "source_unreadable"
+		return nil
+	}
+	dir, err := openDirectory(folder)
 	if err != nil {
 		r.errors[src.ID] = "source_unreadable"
 		return nil
@@ -92,13 +127,12 @@ func (r *runner) directorySources(src source) []source {
 			return nil
 		}
 		for _, entry := range entries {
-			name := strings.ToLower(entry.Name())
-			if !entry.Type().IsRegular() || strings.HasPrefix(name, ".") || !strings.HasSuffix(name, ".log") ||
-				name == "error.log" || strings.HasSuffix(name, "_error.log") || strings.HasSuffix(name, "-error.log") {
+			path := filepath.Join(folder, entry.Name())
+			if !entry.Type().IsRegular() || !matchesGroup(src.Path, path) {
 				continue
 			}
 			file := src
-			file.Directory, file.Path = src.Path, filepath.Join(src.Path, entry.Name())
+			file.Directory, file.Path = src.Path, path
 			if len(present) >= maxDirectoryFiles {
 				r.errors[src.ID] = "source_unreadable"
 				return nil
@@ -110,6 +144,13 @@ func (r *runner) directorySources(src source) []source {
 		}
 	}
 	next := r.copyState()
+	if existing != nil && !groupedPath(existing.Config.Path) && matchesGroup(src.Path, existing.Config.Path) {
+		moved := cloneCheckpoint(existing)
+		moved.Config.Directory = src.Path
+		key := moved.Config.checkpointKey()
+		next.Checkpoints[key] = moved
+		r.moveFileHandle(src.ID, key)
+	}
 	names := make([]string, 0, len(present))
 	for _, file := range present {
 		names = append(names, filepath.Base(file.Path))
@@ -122,7 +163,7 @@ func (r *runner) directorySources(src source) []source {
 	}
 	tracked := 0
 	for _, cp := range next.Checkpoints {
-		if cp.Config.ID == src.ID && cp.Config.Directory == src.Path {
+		if cp.Config.ID == src.ID && cp.Config.Directory != "" && matchesGroup(src.Path, cp.Config.Path) {
 			tracked++
 		}
 	}
@@ -141,6 +182,11 @@ func (r *runner) directorySources(src source) []source {
 			tracked++
 		} else {
 			file.HistoryMode = cp.Config.HistoryMode
+			if cp.Config.Directory != src.Path {
+				updated := cloneCheckpoint(cp)
+				updated.Config.Directory = src.Path
+				next.Checkpoints[key] = updated
+			}
 		}
 		files = append(files, file)
 	}

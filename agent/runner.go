@@ -143,7 +143,9 @@ func (r *runner) sync(ctx context.Context) error {
 	next.Sources = sources
 	for id, cp := range next.Checkpoints {
 		current := seen[cp.Config.ID]
-		if cp.Pending == nil && (current.ID == "" || cp.Config.Directory != "" && current.Path != cp.Config.Directory) {
+		if cp.Pending == nil && (current.ID == "" || cp.Config.Directory != "" &&
+			current.Path != cp.Config.Directory && current.Path != cp.Config.Path &&
+			(!groupedPath(current.Path) || !matchesGroup(current.Path, cp.Config.Path))) {
 			delete(next.Checkpoints, id)
 			delete(r.lastScan, id)
 			delete(r.rejected, id)
@@ -396,6 +398,40 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 	r.more = !eof
 	return rows, nil
 }
+
+func (r *runner) moveFileHandle(from, to string) {
+	if f := r.files[from]; f != nil {
+		if previous := r.files[to]; previous != nil {
+			previous.Close()
+		}
+		r.files[to] = f
+		delete(r.files, from)
+	}
+	if scannedAt, ok := r.lastScan[from]; ok {
+		r.lastScan[to] = scannedAt
+		delete(r.lastScan, from)
+	}
+}
+
+func (r *runner) restoreSingleFile(src source) bool {
+	key := src.ID + ":" + src.Path
+	cp := r.state.Checkpoints[key]
+	if cp == nil {
+		return true
+	}
+	if cp.Pending != nil {
+		r.errors[src.ID] = "pending_batch"
+		return false
+	}
+	next := r.copyState()
+	updated := cloneCheckpoint(cp)
+	updated.Config.Directory = ""
+	next.Checkpoints[src.ID] = updated
+	delete(next.Checkpoints, key)
+	r.moveFileHandle(key, src.ID)
+	delete(r.errors, key)
+	return r.commit(next) == nil
+}
 func (r *runner) details(ctx context.Context, src source, rows []logRecord) {
 	if !r.state.Policy.DetailsEnabled || len(rows) == 0 {
 		return
@@ -449,9 +485,9 @@ func (r *runner) report(ctx context.Context, directoryFiles map[string][]source)
 	items := make([]sourceProgress, 0, len(r.state.Sources))
 	for _, src := range r.state.Sources {
 		item := sourceProgress{SourceID: src.ID, ConfigVersion: src.ConfigVersion, State: "waiting"}
-		if directoryPath(src.Path) {
+		if groupedPath(src.Path) {
 			r.directoryProgress(src, directoryFiles[src.ID], &item)
-		} else if cp := r.state.Checkpoints[src.ID]; cp != nil && !directoryPath(cp.Config.Path) {
+		} else if cp := r.state.Checkpoints[src.ID]; cp != nil && !groupedPath(cp.Config.Path) {
 			if cp.Pending != nil {
 				item.PendingBatches = 1
 				item.State = "backlog"
@@ -525,11 +561,14 @@ func (r *runner) tick(ctx context.Context) bool {
 	var files []source
 	directoryFiles := make(map[string][]source)
 	for _, src := range r.state.Sources {
-		if directoryPath(src.Path) {
+		if groupedPath(src.Path) {
+			if cp := r.state.Checkpoints[src.ID]; cp != nil && cp.Pending != nil {
+				continue
+			}
 			delete(r.errors, src.ID)
 			directoryFiles[src.ID] = r.directorySources(src)
 			files = append(files, directoryFiles[src.ID]...)
-		} else {
+		} else if r.restoreSingleFile(src) {
 			files = append(files, src)
 		}
 	}

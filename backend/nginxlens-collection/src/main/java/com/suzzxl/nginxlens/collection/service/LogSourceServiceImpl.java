@@ -117,16 +117,34 @@ public class LogSourceServiceImpl implements LogSourceService {
         if (existing != null && !Objects.equals(existing.getId(), id)) throw exception(SOURCE_EXISTS);
         String path = request.getPath();
         if (!path.startsWith("/")) return;
-        boolean directory = path.endsWith("/");
         for (LogSourceDO other : mapper.selectList(new LambdaQueryWrapperX<LogSourceDO>()
                 .eq(LogSourceDO::getServerId, request.getServerId()))) {
-            if (Objects.equals(other.getId(), id) || directory == other.getPath().endsWith("/")) continue;
-            String file = directory ? other.getPath() : path;
-            String parent = directory ? path : other.getPath();
-            if (file.lastIndexOf('/') >= 0 && file.substring(0, file.lastIndexOf('/') + 1).equals(parent)) {
+            if (!Objects.equals(other.getId(), id) && overlaps(path, other.getPath())) {
                 throw exception(SOURCE_EXISTS);
             }
         }
+    }
+
+    static boolean overlaps(String left, String right) {
+        int folderEnd = left.lastIndexOf('/') + 1;
+        if (folderEnd != right.lastIndexOf('/') + 1 || !left.regionMatches(0, right, 0, folderEnd)) return false;
+        String leftName = left.substring(folderEnd);
+        String rightName = right.substring(folderEnd);
+        if (leftName.isEmpty() || rightName.isEmpty()) return true;
+        int leftStar = leftName.indexOf('*');
+        int rightStar = rightName.indexOf('*');
+        if (leftStar < 0 && rightStar < 0) return leftName.equals(rightName);
+        if (leftStar < 0) return overlaps(right, left);
+        String prefix = leftName.substring(0, leftStar);
+        String suffix = leftName.substring(leftStar + 1);
+        if (rightStar < 0) {
+            return rightName.length() >= prefix.length() + suffix.length()
+                    && rightName.startsWith(prefix) && rightName.endsWith(suffix);
+        }
+        String otherPrefix = rightName.substring(0, rightStar);
+        String otherSuffix = rightName.substring(rightStar + 1);
+        return (prefix.startsWith(otherPrefix) || otherPrefix.startsWith(prefix))
+                && (suffix.endsWith(otherSuffix) || otherSuffix.endsWith(suffix));
     }
 
     private LogSourceDO lockSource(Long id) {
