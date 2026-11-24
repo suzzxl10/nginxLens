@@ -109,7 +109,25 @@
         </article>
       </div>
     </el-form>
-    <div class="cleanup-actions">
+    <section class="settings-card cleanup-card" :aria-label="t('analytics.settings.cleanup')">
+      <div class="cleanup-info">
+        <strong>{{ t('analytics.settings.cleanup') }}</strong>
+        <p>{{ t('analytics.settings.cleanupHint') }}</p>
+        <p v-if="cleanupError" class="cleanup-error" role="alert">
+          {{ t('analytics.settings.cleanupLoadError') }}
+          <el-button link @click="loadCleanup">{{ t('analytics.retry') }}</el-button>
+        </p>
+        <p v-else-if="latestCleanup" class="cleanup-result">
+          {{
+            t('analytics.settings.lastCleanup', {
+              time: new Date(latestCleanup.completedAtEpochMillis).toLocaleString(),
+              aggregate: latestCleanup.aggregateDeleted,
+              details: latestCleanup.detailsDeleted
+            })
+          }}
+          <strong v-if="latestCleanup.partial">{{ t('analytics.settings.cleanupPartial') }}</strong>
+        </p>
+      </div>
       <el-button
         v-hasPermi="['nginxlens:settings:update']"
         :loading="cleaning"
@@ -117,22 +135,7 @@
         @click="cleanup"
         >{{ t('analytics.settings.cleanup') }}</el-button
       >
-      <span>{{ t('analytics.settings.cleanupHint') }}</span>
-    </div>
-    <p v-if="latestCleanup" class="cleanup-result">
-      {{
-        t('analytics.settings.lastCleanup', {
-          time: new Date(latestCleanup.completedAtEpochMillis).toLocaleString(),
-          aggregate: latestCleanup.aggregateDeleted,
-          details: latestCleanup.detailsDeleted
-        })
-      }}
-      <strong v-if="latestCleanup.partial">{{ t('analytics.settings.cleanupPartial') }}</strong>
-    </p>
-    <p v-else-if="cleanupError" class="cleanup-result" role="alert">
-      {{ t('analytics.settings.cleanupLoadError') }}
-      <el-button link @click="loadCleanup">{{ t('analytics.retry') }}</el-button>
-    </p>
+    </section>
   </AnalyticsPageShell>
 </template>
 
@@ -318,18 +321,30 @@ header p,
 .settings-state {
   padding: 24px 0;
 }
-.cleanup-actions {
+.cleanup-card {
   display: flex;
-  gap: 12px;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  margin-top: 20px;
+  gap: 14px 20px;
+  padding: 18px 24px;
+  margin-top: 16px;
+}
+.cleanup-info {
+  min-width: 0;
+}
+.cleanup-info > strong {
+  color: var(--workspace-ink);
+  font-size: 13px;
+}
+.cleanup-info p {
+  margin: 5px 0 0;
   font-size: 12px;
+  line-height: 1.6;
   color: var(--workspace-muted);
 }
-.cleanup-result {
-  font-size: 12px;
-  color: var(--workspace-muted);
+.cleanup-info .cleanup-error {
+  color: var(--el-color-danger);
 }
 .setting-row :deep(.el-form-item) {
   margin: 18px 0;
