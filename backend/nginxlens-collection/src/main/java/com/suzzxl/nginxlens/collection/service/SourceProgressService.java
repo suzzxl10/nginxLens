@@ -71,8 +71,6 @@ public class SourceProgressService implements CollectionCoverage {
             var item = new SourceProgressRespVO();
             item.setSourceId(row.getSourceId()); item.setServerId(row.getServerId()); item.setConfigVersion(row.getConfigVersion());
             item.setServerName(row.getServerName()); item.setSourcePath(row.getSourcePath());
-            item.setServerName(row.getServerName()); item.setSourcePath(row.getSourcePath());
-            item.setServerName(row.getServerName()); item.setSourcePath(row.getSourcePath());
             item.setReadOffset(row.getReadOffset()); item.setParseFailures(row.getParseFailures()); item.setGapCount(row.getGapCount());
             item.setDroppedDetails(row.getDroppedDetails()); item.setPendingBatches(row.getPendingBatches());
             item.setLastSuccessEpochMillis(row.getLastSuccessEpochMillis()); item.setState(row.getState());

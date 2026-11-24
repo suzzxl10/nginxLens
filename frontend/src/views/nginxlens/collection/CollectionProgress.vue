@@ -34,6 +34,13 @@
       <p v-if="lastLoaded" class="progress-updated">
         {{ t('analytics.collection.lastLoaded', { time: new Date(lastLoaded).toLocaleString() }) }}
       </p>
+      <el-alert
+        v-if="namesError"
+        :title="t('analytics.collection.namesUnavailable')"
+        type="warning"
+        :closable="false"
+        show-icon
+      />
       <div v-if="error" class="progress-error" role="alert"
         >{{ t(lastLoaded ? 'analytics.coverage.refreshError' : 'analytics.loadError') }}
         <el-button link @click="load">{{ t('analytics.retry') }}</el-button></div
@@ -48,7 +55,7 @@
         <el-table-column :label="t('source.logPath')" min-width="240" show-overflow-tooltip>
           <template #default="{ row }">
             <router-link
-              v-if="canReadSource"
+              v-if="canReadSource && row.sourcePath"
               :to="{
                 path: '/nginxlens/collection',
                 query: { tab: 'sources', sourceId: row.sourceId }
@@ -62,7 +69,7 @@
         <el-table-column :label="t('source.server')" min-width="130">
           <template #default="{ row }">
             <el-button
-              v-if="canReadServer"
+              v-if="canReadServer && row.serverName"
               link
               type="primary"
               @click="agentPanel?.open(row.serverId, row.serverName || '')"
@@ -139,6 +146,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { hasPermission } from '@/directives/permission/hasPermi'
 import AgentPanel from '../server/AgentPanel.vue'
 import * as CollectionApi from '@/api/nginxlens/collection'
+import * as SourceApi from '@/api/nginxlens/source'
 import { formatCount } from '../analytics/formatCount'
 import { progressState } from '../analytics/progressState'
 
@@ -156,6 +164,7 @@ const serverId = ref('')
 const serverOptions = ref<{ id: string; name: string }[]>([])
 const loading = ref(false)
 const error = ref(false)
+const namesError = ref(false)
 const lastLoaded = ref<number>()
 const now = ref(Date.now())
 let version = 0
@@ -169,7 +178,37 @@ const load = async () => {
       siteId: siteId.value,
       serverId: serverId.value || undefined
     })
+    let missingNames = result.some((row) => !row.sourcePath || !row.serverName)
+    if (missingNames && canReadSource) {
+      try {
+        const lookup = new Map<string, SourceApi.LogSourceVO>()
+        let pageNo = 1
+        while (pageNo <= 20 && result.some((row) => !lookup.has(row.sourceId))) {
+          const page = await SourceApi.getSourcePage({
+            pageNo,
+            pageSize: 100,
+            siteId: siteId.value,
+            serverId: serverId.value || undefined
+          })
+          if (current !== version || disposed) return
+          for (const item of page.list) lookup.set(item.id, item)
+          if (!page.list.length || pageNo * 100 >= page.total) break
+          pageNo++
+        }
+        for (const row of result) {
+          const source = lookup.get(row.sourceId)
+          if (source) {
+            row.sourcePath ||= source.path
+            row.serverName ||= source.serverName
+          }
+        }
+        missingNames = result.some((row) => !row.sourcePath || !row.serverName)
+      } catch {
+        missingNames = true
+      }
+    }
     if (current === version && !disposed) {
+      namesError.value = missingNames
       error.value = false
       records.value = result
       now.value = Date.now()

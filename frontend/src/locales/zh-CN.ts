@@ -320,6 +320,7 @@ export default {
     },
     collection: {
       progress: '采集状态',
+      namesUnavailable: '部分来源路径或服务器名称加载失败，请检查后端版本和查询权限。',
       progressHint: '每 15 秒刷新，超过 2 分钟未上报时标记过期。',
       lastLoaded: '最近刷新成功时间 {time}',
       detailDeliveryHint:

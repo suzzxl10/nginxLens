@@ -15,7 +15,6 @@
     <div v-if="demo" class="demo-notice" role="status">{{ t('analytics.demoNotice') }}</div>
     <div v-if="$slots.notice" class="analytics-page__notice"><slot name="notice"></slot></div>
     <slot></slot>
-    <p class="analytics-page__privacy">{{ privacyText }}</p>
   </section>
 </template>
 
@@ -28,22 +27,19 @@ onActivated(() => {
 onDeactivated(() => {
   active.value = false
 })
-const props = withDefaults(
+withDefaults(
   defineProps<{
     titleId?: string
     eyebrow: string
     title: string
-    privacy?: string
     demo?: boolean
   }>(),
   {
     titleId: 'analytics-page-title',
-    privacy: undefined,
     demo: false
   }
 )
 const { t } = useI18n()
-const privacyText = computed(() => props.privacy ?? t('analytics.privacy'))
 </script>
 
 <style scoped lang="scss">
@@ -56,12 +52,6 @@ const privacyText = computed(() => props.privacy ?? t('analytics.privacy'))
 }
 .analytics-page__eyebrow {
   display: none;
-}
-.analytics-page__privacy {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.7;
-  color: var(--workspace-muted);
 }
 .analytics-page__actions {
   display: flex;
@@ -85,9 +75,6 @@ const privacyText = computed(() => props.privacy ?? t('analytics.privacy'))
   color: var(--workspace-ink);
   background: var(--workspace-accent-bg);
   border-radius: 8px;
-}
-.analytics-page__privacy {
-  margin-top: 20px;
 }
 @media (width <= 767px) {
   .analytics-page__actions {

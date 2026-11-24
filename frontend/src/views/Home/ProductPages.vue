@@ -132,7 +132,6 @@
         >
       </article>
     </div>
-    <p class="footnote">默认仅保留汇总数据，请求明细需显式开启。</p>
   </section>
 </template>
 
@@ -436,10 +435,6 @@ p {
   height: 16px;
   background: var(--workspace-surface);
   border-radius: 50%;
-}
-.footnote {
-  margin-top: 20px;
-  font-size: 12px;
 }
 @media (width <= 1000px) {
   .metrics {

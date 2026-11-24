@@ -336,6 +336,8 @@ export default {
     },
     collection: {
       progress: 'Collection health',
+      namesUnavailable:
+        'Some source paths or server names could not be loaded. Check the server version and permissions.',
       lastLoaded: 'Last successful refresh at {time}',
       progressHint: 'Refreshes every 15 seconds. Reports older than 2 minutes are marked stale.',
       detailDeliveryHint:
