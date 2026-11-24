@@ -181,13 +181,31 @@
             t('source.optionsError')
           }}</span>
         </el-form-item>
-        <el-form-item :label="t('source.path')" prop="path">
+        <el-form-item :label="t('source.sourceType')">
+          <el-radio-group v-model="sourceType" :disabled="!!form.id">
+            <el-radio-button value="directory">{{ t('source.directory') }}</el-radio-button>
+            <el-radio-button value="file">{{ t('source.file') }}</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item
+          :label="t(sourceType === 'directory' ? 'source.directory' : 'source.path')"
+          prop="path"
+        >
+          <SourceDirectoryPicker
+            v-if="dialogVisible && sourceType === 'directory'"
+            :key="form.serverId"
+            v-model="form.path"
+            :server-id="form.serverId"
+          />
           <el-input
+            v-else
             v-model="form.path"
             maxlength="512"
             :placeholder="t('source.pathPlaceholder')"
           />
-          <small>{{ t('source.pathHint') }}</small>
+          <small>{{
+            t(sourceType === 'directory' ? 'source.directoryHint' : 'source.pathHint')
+          }}</small>
         </el-form-item>
         <el-form-item :label="t('source.format')" prop="format">
           <el-select v-model="form.format" class="w-full">
@@ -223,6 +241,7 @@ import { dateFormatter } from '@/utils/formatTime'
 import * as SourceApi from '@/api/nginxlens/source'
 import * as SiteApi from '@/api/nginxlens/site'
 import * as ServerApi from '@/api/nginxlens/server'
+import SourceDirectoryPicker from './SourceDirectoryPicker.vue'
 
 defineOptions({ name: 'NginxLensSource' })
 const { t } = useI18n()
@@ -264,6 +283,7 @@ const form = reactive<SourceApi.LogSourceSave>({
   historyMode: 'new_only'
 })
 const formRef = ref<FormInstance>()
+const sourceType = ref<'directory' | 'file'>('directory')
 const selectedFormat = computed(() => formats.value.find((item) => item.id === form.format))
 const formatName = (id: string) => formats.value.find((item) => item.id === id)?.name || id
 const loadFormats = async () => {
@@ -291,7 +311,9 @@ const rules = computed(() => ({
     { required: true, message: t('source.required'), trigger: 'blur' },
     {
       pattern:
-        /^(?:\/(?!\/)(?!.*\/\/)(?!.*\/$)(?!\.\.?(?:\/|$))(?!.*?\/\.\.?(?:\/|$))[^\x00-\x1f\x7f*?\[\]]+|[A-Za-z]:\\(?!\.\.?(?:\\|$))[^\\/:*?"<>|\[\]\x00-\x1f\x7f]+(?:\\(?!\.\.?(?:\\|$))[^\\/:*?"<>|\[\]\x00-\x1f\x7f]+)*)$/,
+        sourceType.value === 'directory'
+          ? /^\/(?!\/)(?!.*\/\/)(?!\.\.?(?:\/|$))(?!.*?\/\.\.?(?:\/|$))[^\x00-\x1f\x7f*?\[\]]+$/
+          : /^(?:\/(?!\/)(?!.*\/\/)(?!.*\/$)(?!\.\.?(?:\/|$))(?!.*?\/\.\.?(?:\/|$))[^\x00-\x1f\x7f*?\[\]]+|[A-Za-z]:\\(?!\.\.?(?:\\|$))[^\\/:*?"<>|\[\]\x00-\x1f\x7f]+(?:\\(?!\.\.?(?:\\|$))[^\\/:*?"<>|\[\]\x00-\x1f\x7f]+)*)$/,
       message: t('source.invalidPath'),
       trigger: 'blur'
     }
@@ -397,6 +419,7 @@ const loadServers = async (name: string) => {
   }
 }
 const openCreate = () => {
+  sourceType.value = 'directory'
   siteVersion++
   serverVersion++
   siteLoading.value = false
@@ -418,6 +441,7 @@ const openCreate = () => {
   dialogVisible.value = true
 }
 const openEdit = (row: SourceApi.LogSourceVO) => {
+  sourceType.value = row.path.endsWith('/') ? 'directory' : 'file'
   siteVersion++
   serverVersion++
   siteLoading.value = false
@@ -428,7 +452,7 @@ const openEdit = (row: SourceApi.LogSourceVO) => {
     id: row.id,
     siteId: row.siteId,
     serverId: row.serverId,
-    path: row.path,
+    path: sourceType.value === 'directory' ? row.path.slice(0, -1) : row.path,
     format: row.format,
     historyMode: row.historyMode,
     configVersion: row.configVersion
@@ -444,8 +468,9 @@ const save = async () => {
   try {
     const valid = await formRef.value.validate().catch(() => false)
     if (!valid) return
-    if (form.id) await SourceApi.updateSource({ ...form })
-    else await SourceApi.createSource({ ...form })
+    const path = sourceType.value === 'directory' ? form.path.replace(/\/+$/, '') + '/' : form.path
+    if (form.id) await SourceApi.updateSource({ ...form, path })
+    else await SourceApi.createSource({ ...form, path })
     message.success(t(form.id ? 'common.updateSuccess' : 'common.createSuccess'))
     dialogVisible.value = false
     await loadSources()

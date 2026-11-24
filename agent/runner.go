@@ -124,26 +124,29 @@ func (r *runner) sync(ctx context.Context) error {
 		return errors.New("采集策略无效或版本不受支持")
 	}
 	var sources []source
-	if err := r.client.request(ctx, http.MethodGet, "/app-api/nginxlens/agent/sources", &sources); err != nil {
+	var headers http.Header
+	if err := r.client.sendWithHeader(ctx, http.MethodGet, "/app-api/nginxlens/agent/sources", nil, &sources, &headers); err != nil {
 		return err
 	}
 	if len(sources) > 1024 {
 		return errors.New("来源数量超过1024的本地容量上限")
 	}
-	seen := map[string]bool{}
+	seen := map[string]source{}
 	for _, src := range sources {
-		if src.ID == "" || seen[src.ID] || src.ConfigVersion < 1 {
+		if src.ID == "" || seen[src.ID].ID != "" || src.ConfigVersion < 1 || src.Directory != "" {
 			return errors.New("来源配置无效")
 		}
-		seen[src.ID] = true
+		seen[src.ID] = src
 	}
 	next := r.copyState()
 	next.Policy = policy
 	next.Sources = sources
 	for id, cp := range next.Checkpoints {
-		if !seen[id] && cp.Pending == nil {
+		current := seen[cp.Config.ID]
+		if cp.Pending == nil && (current.ID == "" || cp.Config.Directory != "" && current.Path != cp.Config.Directory) {
 			delete(next.Checkpoints, id)
 			delete(r.lastScan, id)
+			delete(r.rejected, id)
 			if f := r.files[id]; f != nil {
 				f.Close()
 				delete(r.files, id)
@@ -151,11 +154,15 @@ func (r *runner) sync(ctx context.Context) error {
 		}
 	}
 	for id := range r.errors {
-		if !seen[id] && next.Checkpoints[id] == nil {
+		if seen[id].ID == "" && next.Checkpoints[id] == nil {
 			delete(r.errors, id)
 		}
 	}
-	return r.commit(next)
+	if err := r.commit(next); err != nil {
+		return err
+	}
+	r.reportDirectories(ctx, headers.Get("X-NginxLens-Browse"))
+	return nil
 }
 func batchRejection(err error) string {
 	var status *httpStatusError
@@ -231,7 +238,8 @@ func (r *runner) flush(ctx context.Context, id string) string {
 }
 func (r *runner) collect(src source) ([]logRecord, error) {
 	r.more = false
-	cp := r.state.Checkpoints[src.ID]
+	key := src.checkpointKey()
+	cp := r.state.Checkpoints[key]
 	if cp == nil {
 		cp = &sourceCheckpoint{Config: src}
 	}
@@ -243,9 +251,9 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 		next.resetCoverage()
 	}
 	if next.Config.Path != src.Path {
-		if f := r.files[src.ID]; f != nil {
+		if f := r.files[key]; f != nil {
 			f.Close()
-			delete(r.files, src.ID)
+			delete(r.files, key)
 		}
 		next.Identity = ""
 		next.Offset = 0
@@ -262,13 +270,13 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := r.files[src.ID]
+	f := r.files[key]
 	if f == nil {
 		f, err = openTracked(src, next)
 		if err != nil {
 			return nil, err
 		}
-		r.files[src.ID] = f
+		r.files[key] = f
 	}
 	info, err := f.Stat()
 	if err != nil {
@@ -279,7 +287,7 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 		return nil, errors.New("file_identity_failed")
 	}
 	for otherID, other := range r.state.Checkpoints {
-		if otherID != src.ID && other.Identity == id {
+		if otherID != key && other.Identity == id {
 			return nil, errors.New("overlapping_source")
 		}
 	}
@@ -322,20 +330,20 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 	}
 	caughtUp := false
 	if eof {
-		active, err := openLog(src.Path)
+		active, err := openSourceLog(src, src.Path)
 		if err != nil {
-			r.errors[src.ID] = "source_unreadable"
+			r.errors[key] = "source_unreadable"
 		} else {
 			activeID, idErr := fileIdentity(active)
 			activeInfo, statErr := active.Stat()
 			active.Close()
 			if statErr != nil || idErr != nil || !activeInfo.Mode().IsRegular() {
-				r.errors[src.ID] = "source_unreadable"
+				r.errors[key] = "source_unreadable"
 			} else if activeID != id {
 				next.Drained++
 				if next.Drained >= 2 && len(rows) == 0 {
 					f.Close()
-					delete(r.files, src.ID)
+					delete(r.files, key)
 					next.Identity = ""
 					next.Offset = 0
 					next.Prefix = ""
@@ -354,7 +362,7 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 	} else {
 		next.Drained = 0
 	}
-	if next.GapCount != cp.GapCount || next.ParseFailures != cp.ParseFailures || scanStartedAt < next.CoverageEnd || scanStartedAt < r.lastScan[src.ID] {
+	if next.GapCount != cp.GapCount || next.ParseFailures != cp.ParseFailures || scanStartedAt < next.CoverageEnd || scanStartedAt < r.lastScan[key] {
 		next.resetCoverage()
 	}
 	if caughtUp {
@@ -371,7 +379,7 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 		}
 	}
 	if len(rows) > 0 {
-		key, err := base64.StdEncoding.DecodeString(r.state.Policy.VisitorHashKey)
+		hashKey, err := base64.StdEncoding.DecodeString(r.state.Policy.VisitorHashKey)
 		if err != nil {
 			return nil, errors.New("policy_invalid")
 		}
@@ -379,12 +387,12 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 		if err != nil {
 			return nil, err
 		}
-		next.Pending = &aggregateBatch{ID: batchID, SourceID: src.ID, ConfigVersion: src.ConfigVersion, RuleVersion: 1, Buckets: aggregate(rows, key, r.geo.region)}
+		next.Pending = &aggregateBatch{ID: batchID, SourceID: src.ID, ConfigVersion: src.ConfigVersion, RuleVersion: 1, Buckets: aggregate(rows, hashKey, r.geo.region)}
 	}
-	if err := r.checkpoint(src.ID, next); err != nil {
+	if err := r.checkpoint(key, next); err != nil {
 		return nil, err
 	}
-	r.lastScan[src.ID] = scanStartedAt
+	r.lastScan[key] = scanStartedAt
 	r.more = !eof
 	return rows, nil
 }
@@ -411,12 +419,13 @@ func (r *runner) details(ctx context.Context, src source, rows []logRecord) {
 			Records       []logRecord `json:"records"`
 		}{id, src.ID, src.ConfigVersion, r.state.Policy.Version, part}
 		if err = r.client.send(ctx, http.MethodPost, "/app-api/nginxlens/agent/detail-batches", payload, nil); err != nil {
-			cp := cloneCheckpoint(r.state.Checkpoints[src.ID])
+			key := src.checkpointKey()
+			cp := cloneCheckpoint(r.state.Checkpoints[key])
 			cp.DroppedDetails += int64(n + len(rows))
-			if saveErr := r.checkpoint(src.ID, cp); saveErr != nil {
+			if saveErr := r.checkpoint(key, cp); saveErr != nil {
 				log.Printf("明细失败计数保存失败，已停止该来源明细发送")
 			}
-			r.errors[src.ID] = "details_not_confirmed"
+			r.errors[key] = "details_not_confirmed"
 			return
 		}
 	}
@@ -436,11 +445,13 @@ type sourceProgress struct {
 	CoverageEnd    int64  `json:"coverageEndEpochMillis,omitempty"`
 }
 
-func (r *runner) report(ctx context.Context) {
+func (r *runner) report(ctx context.Context, directoryFiles map[string][]source) {
 	items := make([]sourceProgress, 0, len(r.state.Sources))
 	for _, src := range r.state.Sources {
 		item := sourceProgress{SourceID: src.ID, ConfigVersion: src.ConfigVersion, State: "waiting"}
-		if cp := r.state.Checkpoints[src.ID]; cp != nil {
+		if directoryPath(src.Path) {
+			r.directoryProgress(src, directoryFiles[src.ID], &item)
+		} else if cp := r.state.Checkpoints[src.ID]; cp != nil && !directoryPath(cp.Config.Path) {
 			if cp.Pending != nil {
 				item.PendingBatches = 1
 				item.State = "backlog"
@@ -511,18 +522,40 @@ func (r *runner) tick(ctx context.Context) bool {
 			return false
 		}
 	}
-	more := false
+	var files []source
+	directoryFiles := make(map[string][]source)
 	for _, src := range r.state.Sources {
+		if directoryPath(src.Path) {
+			delete(r.errors, src.ID)
+			directoryFiles[src.ID] = r.directorySources(src)
+			files = append(files, directoryFiles[src.ID]...)
+		} else {
+			files = append(files, src)
+		}
+	}
+	if r.fatal {
+		return false
+	}
+	sort.Slice(files, func(i, j int) bool {
+		// Explicit file sources get priority over overlapping directory sources.
+		if (files[i].Directory == "") != (files[j].Directory == "") {
+			return files[i].Directory == ""
+		}
+		return files[i].checkpointKey() < files[j].checkpointKey()
+	})
+	more := false
+	for _, src := range files {
 		if ctx.Err() != nil {
 			return false
 		}
-		if cp := r.state.Checkpoints[src.ID]; cp != nil && cp.Pending != nil {
+		key := src.checkpointKey()
+		if cp := r.state.Checkpoints[key]; cp != nil && cp.Pending != nil {
 			continue
 		}
-		delete(r.errors, src.ID)
+		delete(r.errors, key)
 		rows, err := r.collect(src)
 		if err != nil {
-			r.errors[src.ID] = err.Error()
+			r.errors[key] = err.Error()
 			log.Printf("来源 %s 暂停: %s", src.ID, err.Error())
 			if r.fatal {
 				return false
@@ -530,20 +563,20 @@ func (r *runner) tick(ctx context.Context) bool {
 			continue
 		}
 		if connected && !time.Now().Before(r.network.at) {
-			if state := r.flush(ctx, src.ID); state != "" {
-				r.errors[src.ID] = state
+			if state := r.flush(ctx, key); state != "" {
+				r.errors[key] = state
 			} else if r.more {
 				more = true
-				r.errors[src.ID] = "backlog"
+				r.errors[key] = "backlog"
 			}
 		}
 		if connected && !time.Now().Before(r.network.at) {
 			r.details(ctx, src, rows)
 		} else if r.state.Policy.DetailsEnabled && len(rows) > 0 {
-			cp := cloneCheckpoint(r.state.Checkpoints[src.ID])
+			cp := cloneCheckpoint(r.state.Checkpoints[key])
 			cp.DroppedDetails += int64(len(rows))
-			if err := r.checkpoint(src.ID, cp); err != nil {
-				r.errors[src.ID] = "checkpoint_failed"
+			if err := r.checkpoint(key, cp); err != nil {
+				r.errors[key] = "checkpoint_failed"
 			}
 		}
 		if r.fatal {
@@ -551,7 +584,7 @@ func (r *runner) tick(ctx context.Context) bool {
 		}
 	}
 	if connected {
-		r.report(ctx)
+		r.report(ctx, directoryFiles)
 	}
 	log.Printf("采集轮询完成，来源 %d 个，异常或积压 %d 个", len(r.state.Sources), len(r.errors))
 	return connected && more && !time.Now().Before(r.network.at)

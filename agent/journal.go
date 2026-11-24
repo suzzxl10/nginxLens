@@ -33,6 +33,7 @@ type sourceCheckpoint struct {
 	CoverageStart      int64           `json:"coverageStartEpochMillis,omitempty"`
 	CoverageEnd        int64           `json:"coverageEndEpochMillis,omitempty"`
 	PendingCoverageEnd int64           `json:"pendingCoverageEndEpochMillis,omitempty"`
+	DirectoryFiles     []string        `json:"directoryFiles,omitempty"`
 }
 
 func (cp *sourceCheckpoint) resetCoverage() {
@@ -80,7 +81,9 @@ func openJournal(dir string, maxBytes int64, id, baseURL string) (*journal, *jou
 		return nil, nil, errors.New("采集状态无效或不属于当前服务与 Agent，已停止以防重复采集")
 	}
 	for sourceID, cp := range state.Checkpoints {
-		if cp == nil || cp.Offset < 0 || cp.PrefixBytes < 0 || cp.PrefixBytes > 256 || cp.Config.ID != sourceID || (cp.Pending != nil && (cp.Pending.SourceID != sourceID || len(cp.Pending.Buckets) > 720)) {
+		if cp == nil || cp.Offset < 0 || cp.PrefixBytes < 0 || cp.PrefixBytes > 256 ||
+			cp.Config.checkpointKey() != sourceID ||
+			(cp.Pending != nil && (cp.Pending.SourceID != cp.Config.ID || len(cp.Pending.Buckets) > 720)) {
 			unlock()
 			return nil, nil, errors.New("采集状态校验失败")
 		}

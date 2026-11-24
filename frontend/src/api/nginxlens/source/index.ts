@@ -48,3 +48,16 @@ export const updateSource = (data: LogSourceSave) =>
   request.put<boolean>({ url: '/nginxlens/source/update', data })
 export const deleteSource = (id: string, configVersion: number) =>
   request.delete<boolean>({ url: '/nginxlens/source/delete', params: { id, configVersion } })
+
+export interface AgentDirectoryListing {
+  path: string
+  directories: string[]
+  readable: boolean
+  truncated: boolean
+}
+
+export const browseAgentDirectories = (serverId: string, path: string) =>
+  request.get<AgentDirectoryListing | null>({
+    url: '/nginxlens/source/directories',
+    params: { serverId, path }
+  })

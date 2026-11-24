@@ -26,7 +26,7 @@ func prefixHash(f *os.File, size int) (string, error) {
 	return hex.EncodeToString(hash[:]), nil
 }
 func openTracked(src source, cp *sourceCheckpoint) (*os.File, error) {
-	f, err := openLog(src.Path)
+	f, err := openSourceLog(src, src.Path)
 	if err == nil {
 		info, statErr := f.Stat()
 		if statErr != nil || !info.Mode().IsRegular() {
@@ -48,7 +48,7 @@ func openTracked(src source, cp *sourceCheckpoint) (*os.File, error) {
 		names, _ := d.Readdirnames(1024)
 		d.Close()
 		for _, name := range names {
-			candidate, openErr := openLog(filepath.Join(filepath.Dir(src.Path), name))
+			candidate, openErr := openSourceLog(src, filepath.Join(filepath.Dir(src.Path), name))
 			if openErr != nil {
 				continue
 			}
@@ -75,6 +75,26 @@ func openTracked(src source, cp *sourceCheckpoint) (*os.File, error) {
 	cp.Skipping = false
 	cp.GapCount++
 	return f, nil
+}
+
+func openSourceLog(src source, path string) (*os.File, error) {
+	if src.Directory == "" {
+		return openLog(path)
+	}
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, errors.New("source_unreadable")
+	}
+	file, err := openLog(path)
+	if err != nil {
+		return nil, err
+	}
+	opened, err := file.Stat()
+	if err != nil || !os.SameFile(info, opened) {
+		file.Close()
+		return nil, errors.New("source_unreadable")
+	}
+	return file, nil
 }
 
 // scanFile 返回的是已完整消费行的偏移。普通半行留待下次，超长行流式丢弃且记录失败数。

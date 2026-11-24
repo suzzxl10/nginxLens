@@ -30,9 +30,9 @@ ProtectKernelModules=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
 CapabilityBoundingSet=
-ReadOnlyPaths=/var/log/nginx
+ReadOnlyPaths=-/var/log/nginx
 ReadWritePaths=/var/lib/nginxlens-agent
-# 若日志位于其他目录，追加 ReadOnlyPaths；不为解决权限而授予 root。
+# 其他可读日志路径保持 ProtectSystem=strict 的只读约束。
 
 [Install]
 WantedBy=multi-user.target

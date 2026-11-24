@@ -27,6 +27,14 @@ type source struct {
 	FormatContent string `json:"formatContent"`
 	HistoryMode   string `json:"historyMode"`
 	ConfigVersion int    `json:"configVersion"`
+	Directory     string `json:"directory,omitempty"`
+}
+
+func (s source) checkpointKey() string {
+	if s.Directory != "" {
+		return s.ID + ":" + s.Path
+	}
+	return s.ID
 }
 
 type client struct {
@@ -73,6 +81,10 @@ func (e *httpStatusError) Error() string {
 }
 
 func (c *client) send(ctx context.Context, method, path string, payload, target any) error {
+	return c.sendWithHeader(ctx, method, path, payload, target, nil)
+}
+
+func (c *client) sendWithHeader(ctx context.Context, method, path string, payload, target any, responseHeader *http.Header) error {
 	var bodyReader io.Reader
 	if payload != nil {
 		data, err := json.Marshal(payload)
@@ -112,6 +124,9 @@ func (c *client) send(ctx context.Context, method, path string, payload, target 
 		if err := json.Unmarshal(body.Data, target); err != nil {
 			return errors.New("中央服务数据无效")
 		}
+	}
+	if responseHeader != nil {
+		*responseHeader = res.Header
 	}
 	return nil
 }

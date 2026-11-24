@@ -22,7 +22,7 @@ import static com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.ex
 @Validated
 public class LogSourceServiceImpl implements LogSourceService {
     private static final ErrorCode SOURCE_NOT_FOUND = new ErrorCode(1010002001, "日志来源不存在");
-    private static final ErrorCode SOURCE_EXISTS = new ErrorCode(1010002002, "该服务器已配置相同日志路径");
+    private static final ErrorCode SOURCE_EXISTS = new ErrorCode(1010002002, "该 Agent 已配置相同或重叠的日志来源");
     private static final ErrorCode SOURCE_VERSION_CONFLICT = new ErrorCode(1010002003, "日志来源已被修改，请刷新后重试");
     private final LogSourceMapper mapper;
     private final SiteService siteService;
@@ -115,6 +115,18 @@ public class LogSourceServiceImpl implements LogSourceService {
         serverService.lockServer(request.getServerId());
         LogSourceDO existing = mapper.selectByServerAndPath(request.getServerId(), request.getPath());
         if (existing != null && !Objects.equals(existing.getId(), id)) throw exception(SOURCE_EXISTS);
+        String path = request.getPath();
+        if (!path.startsWith("/")) return;
+        boolean directory = path.endsWith("/");
+        for (LogSourceDO other : mapper.selectList(new LambdaQueryWrapperX<LogSourceDO>()
+                .eq(LogSourceDO::getServerId, request.getServerId()))) {
+            if (Objects.equals(other.getId(), id) || directory == other.getPath().endsWith("/")) continue;
+            String file = directory ? other.getPath() : path;
+            String parent = directory ? path : other.getPath();
+            if (file.lastIndexOf('/') >= 0 && file.substring(0, file.lastIndexOf('/') + 1).equals(parent)) {
+                throw exception(SOURCE_EXISTS);
+            }
+        }
     }
 
     private LogSourceDO lockSource(Long id) {

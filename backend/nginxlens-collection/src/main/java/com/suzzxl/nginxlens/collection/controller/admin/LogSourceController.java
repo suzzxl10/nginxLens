@@ -3,11 +3,14 @@ package com.suzzxl.nginxlens.collection.controller.admin;
 import com.suzzxl.framework.common.pojo.CommonResult;
 import com.suzzxl.framework.common.pojo.PageResult;
 import com.suzzxl.framework.common.util.object.BeanUtils;
+import com.suzzxl.framework.apilog.core.annotation.ApiAccessLog;
+import com.suzzxl.nginxlens.collection.controller.app.vo.AgentDirectoriesVO;
 import com.suzzxl.nginxlens.collection.controller.admin.vo.LogSourcePageReqVO;
 import com.suzzxl.nginxlens.collection.controller.admin.vo.LogSourceRespVO;
 import com.suzzxl.nginxlens.collection.controller.admin.vo.LogSourceSaveReqVO;
 import com.suzzxl.nginxlens.collection.dal.dataobject.LogSourceDO;
 import com.suzzxl.nginxlens.collection.service.LogSourceService;
+import com.suzzxl.nginxlens.collection.service.AgentDirectoryService;
 import com.suzzxl.nginxlens.collection.service.ServerService;
 import com.suzzxl.nginxlens.site.service.SiteService;
 import jakarta.validation.Valid;
@@ -23,11 +26,21 @@ public class LogSourceController {
     private final LogSourceService service;
     private final SiteService siteService;
     private final ServerService serverService;
+    private final AgentDirectoryService directories;
 
-    public LogSourceController(LogSourceService service, SiteService siteService, ServerService serverService) {
+    public LogSourceController(LogSourceService service, SiteService siteService, ServerService serverService,
+                               AgentDirectoryService directories) {
         this.service = service;
         this.siteService = siteService;
         this.serverService = serverService;
+        this.directories = directories;
+    }
+
+    @GetMapping("/directories")
+    @PreAuthorize("@ss.hasPermission('nginxlens:server:query') and (@ss.hasPermission('nginxlens:source:create') or @ss.hasPermission('nginxlens:source:update'))")
+    @ApiAccessLog(enable = false)
+    public CommonResult<AgentDirectoriesVO> directories(@RequestParam Long serverId, @RequestParam String path) {
+        return success(directories.browse(serverService.getServer(serverId).getTenantId(), serverId, path));
     }
 
     @PostMapping("/create")
