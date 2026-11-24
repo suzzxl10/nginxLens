@@ -62,12 +62,6 @@
                 :aria-label="t('analytics.settings.timezone')"
                 placeholder="UTC / Asia/Shanghai" /></el-form-item
           ></div>
-        </article>
-        <article class="settings-card">
-          <header
-            ><h2>{{ t('workbench.retentionHeading') }}</h2
-            ><p>{{ t('analytics.settings.detailsHint') }}</p></header
-          >
           <div class="setting-row"
             ><div
               ><strong>{{ t('analytics.settings.retention') }}</strong
@@ -81,6 +75,12 @@
                 :aria-label="t('analytics.settings.retention')"
               /><small>{{ t('analytics.days') }}</small></el-form-item
             ></div
+          >
+        </article>
+        <article class="settings-card">
+          <header
+            ><h2>{{ t('workbench.retentionHeading') }}</h2
+            ><p>{{ t('analytics.settings.detailsHint') }}</p></header
           >
           <div class="setting-row"
             ><div
@@ -105,7 +105,7 @@
             ></div
           >
           <div class="privacy-box">{{ t('analytics.settings.fields') }}</div>
-          <p>{{ t('analytics.settings.saveHint') }}</p>
+          <p v-if="dirty" class="save-hint">{{ t('analytics.settings.saveHint') }}</p>
         </article>
       </div>
     </el-form>
@@ -260,8 +260,9 @@ onMounted(() => {
 <style scoped lang="scss">
 .settings-grid {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+  align-items: start;
 }
 .settings-card {
   padding: 24px;
@@ -283,7 +284,7 @@ header p,
 }
 .setting-row {
   display: flex;
-  min-height: 86px;
+  min-height: 72px;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
@@ -296,13 +297,18 @@ header p,
   width: 150px;
 }
 .privacy-box {
-  padding: 14px 16px;
-  margin-top: 18px;
+  padding: 12px 14px;
+  margin-top: 14px;
   font-size: 12px;
   line-height: 1.7;
   color: var(--workspace-muted);
   background: var(--workspace-subtle);
   border-radius: 9px;
+}
+.save-hint {
+  margin: 10px 0 0;
+  color: var(--workspace-muted);
+  font-size: 12px;
 }
 @media (width <= 1000px) {
   .settings-grid {
