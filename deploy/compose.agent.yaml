@@ -13,7 +13,7 @@ services:
     restart: unless-stopped
     read_only: true
     user: "65532:65532"
-    group_add: ["${AGENT_LOG_GID:?请填写日志文件所属数字GID}"]
+    group_add: ["${AGENT_LOG_GID:-65532}"]
     environment:
       NGINXLENS_DATA_DIR: /app/data
     volumes:

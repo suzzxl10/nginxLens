@@ -3,7 +3,7 @@ services:
   agent:
     image: ${AGENT_IMAGE:-suzzxl.com:8443/project/nginxlens-agent:1.0.0}
     restart: unless-stopped
-    group_add: ["${AGENT_LOG_GID:?请填写日志文件所属数字 GID}"]
+    group_add: ["${AGENT_LOG_GID:-65532}"]
     read_only: true
     # 首次启动前准备好 config.json、可写状态目录和可读日志目录。
     volumes:
