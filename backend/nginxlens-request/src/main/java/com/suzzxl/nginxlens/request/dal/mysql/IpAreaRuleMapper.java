@@ -5,9 +5,23 @@ import com.suzzxl.nginxlens.request.dal.dataobject.IpAreaRuleDO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface IpAreaRuleMapper extends BaseMapperX<IpAreaRuleDO> {
+    @Update("""
+            UPDATE nl_ip_area_rule SET country = #{country}, area = #{area}, is_normal = #{normal}, reason = #{reason}
+            WHERE tenant_id = #{tenantId} AND ip = #{ip} AND deleted = b'0'
+            """)
+    int updateFromExcel(@Param("tenantId") Long tenantId, @Param("ip") String ip,
+                        @Param("country") String country, @Param("area") String area,
+                        @Param("normal") Boolean normal, @Param("reason") String reason);
+    @Update("""
+            UPDATE nl_ip_area_rule SET is_normal = #{isNormal}, reason = #{reason}
+            WHERE tenant_id = #{tenantId} AND ip = #{ip} AND deleted = b'0'
+            """)
+    int updateClassification(@Param("tenantId") Long tenantId, @Param("ip") String ip,
+                             @Param("isNormal") Boolean isNormal, @Param("reason") String reason);
     @Insert("""
             INSERT IGNORE INTO nl_ip_area_rule (tenant_id, ip, country, area)
             VALUES (#{tenantId}, #{ip}, '', '')

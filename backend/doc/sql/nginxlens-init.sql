@@ -526,6 +526,11 @@ CREATE TABLE IF NOT EXISTS nl_ip_area_rule (
   UNIQUE KEY uk_nl_ip_area_rule (tenant_id, ip)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户维护的 IP 归属地规则';
 
+-- ===== 029-ip-area-classification.sql =====
+ALTER TABLE nl_ip_area_rule
+  ADD COLUMN is_normal BIT(1) NULL COMMENT '用户标记状态，1 为正常，0 为异常，NULL 为未标记',
+  ADD COLUMN reason VARCHAR(500) NOT NULL DEFAULT '' COMMENT '用户标记原因';
+
 -- ===== 028-ip-area-menu.sql =====
 INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show)
 SELECT 'IP 归属地', '', 2, 10, 0, '/nginxlens/ip-areas', 'ep:location', 'nginxlens/ip-areas/index', 'NginxLensIpAreas', 0, b'1', b'1', b'1'

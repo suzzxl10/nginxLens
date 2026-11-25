@@ -10,6 +10,10 @@
     <artifactId>nginxlens-request</artifactId>
     <dependencies>
         <dependency>
+            <groupId>com.suzzxl</groupId>
+            <artifactId>zxl-spring-boot-starter-excel</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.suzzxl.nginxlens</groupId>
             <artifactId>nginxlens-config</artifactId>
             <version>${project.version}</version>

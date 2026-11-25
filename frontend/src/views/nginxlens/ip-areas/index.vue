@@ -4,6 +4,24 @@
       ><h1>{{ t('ipAreas.title') }}</h1></header
     >
     <ContentWrap>
+      <div class="ip-excel">
+        <el-button
+          v-hasPermi="['nginxlens:settings:query']"
+          :loading="exporting"
+          @click="exportExcel"
+        >
+          {{ t('ipAreas.export') }}
+        </el-button>
+        <el-button
+          v-hasPermi="['nginxlens:settings:update']"
+          :loading="importing"
+          @click="fileInput?.click()"
+        >
+          {{ t('ipAreas.import') }}
+        </el-button>
+        <input ref="fileInput" type="file" accept=".xlsx,.xls" hidden @change="importExcel" />
+      </div>
+      <p>{{ t('ipAreas.excelHint') }}</p>
       <el-form :inline="true" @submit.prevent="search">
         <el-form-item label="IP">
           <el-input v-model="query.ip" clearable @keyup.enter="search" />
@@ -16,13 +34,32 @@
       </div>
       <el-table v-else v-loading="loading" :data="rows" row-key="ip">
         <el-table-column prop="ip" label="IP" min-width="180" />
+        <el-table-column :label="t('ipAreas.status')" min-width="110">
+          <template #default="{ row }">
+            {{
+              t(
+                row.isNormal === null
+                  ? 'ipAreas.unmarked'
+                  : row.isNormal
+                    ? 'ipAreas.normal'
+                    : 'ipAreas.abnormal'
+              )
+            }}
+          </template>
+        </el-table-column>
+        <el-table-column
+          prop="reason"
+          :label="t('ipAreas.reason')"
+          min-width="160"
+          show-overflow-tooltip
+        />
         <el-table-column :label="t('ipAreas.country')" min-width="140">
           <template #default="{ row }">{{ row.country || '—' }}</template>
         </el-table-column>
         <el-table-column :label="t('ipAreas.area')" min-width="180">
           <template #default="{ row }">{{ row.area || '—' }}</template>
         </el-table-column>
-        <el-table-column :label="t('common.action')" width="90">
+        <el-table-column :label="t('common.action')" width="150">
           <template #default="{ row }">
             <el-button
               v-hasPermi="['nginxlens:settings:update']"
@@ -32,6 +69,13 @@
             >
               {{ t('action.edit') }}
             </el-button>
+            <el-button
+              v-hasPermi="['nginxlens:settings:update']"
+              link
+              type="primary"
+              @click="classify(row.ip, row.isNormal, row.reason)"
+              >{{ t('ipAreas.classify') }}</el-button
+            >
           </template>
         </el-table-column>
       </el-table>
@@ -64,23 +108,71 @@
         </el-button>
       </template>
     </Dialog>
+    <Dialog
+      v-model="classificationVisible"
+      :title="t('ipAreas.classify')"
+      width="480"
+      :close-on-click-modal="false"
+    >
+      <el-form label-position="top" @submit.prevent="saveClassification">
+        <el-form-item label="IP"
+          ><el-input :model-value="classification.ip" disabled
+        /></el-form-item>
+        <el-form-item :label="t('ipAreas.status')">
+          <el-radio-group v-model="classification.status">
+            <el-radio value="unmarked">{{ t('ipAreas.unmarked') }}</el-radio>
+            <el-radio value="normal">{{ t('ipAreas.normal') }}</el-radio>
+            <el-radio value="abnormal">{{ t('ipAreas.abnormal') }}</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item :label="t('ipAreas.reason')"
+          ><el-input
+            v-model="classification.reason"
+            type="textarea"
+            maxlength="500"
+            show-word-limit
+        /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button :disabled="saving" @click="classificationVisible = false">{{
+          t('common.cancel')
+        }}</el-button>
+        <el-button type="primary" :loading="saving" @click="saveClassification">{{
+          t('common.save')
+        }}</el-button>
+      </template>
+    </Dialog>
   </section>
 </template>
 
 <script setup lang="ts">
 import * as api from '@/api/nginxlens/request'
+import download from '@/utils/download'
 
 defineOptions({ name: 'NginxLensIpAreas' })
 const { t } = useI18n()
 const message = useMessage()
 const query = reactive({ ip: '', pageNo: 1, pageSize: 10 })
-const rows = ref<{ ip: string; country: string; area: string }[]>([])
+const rows = ref<api.IpAreaRow[]>([])
 const total = ref(0)
 const loading = ref(false)
 const failed = ref(false)
 const visible = ref(false)
 const saving = ref(false)
+const exporting = ref(false)
+const importing = ref(false)
+const fileInput = ref<HTMLInputElement>()
 const form = reactive({ ip: '', country: '', area: '' })
+const classificationVisible = ref(false)
+const classification = reactive<{
+  ip: string
+  status: 'unmarked' | 'normal' | 'abnormal'
+  reason: string
+}>({
+  ip: '',
+  status: 'unmarked',
+  reason: ''
+})
 let version = 0
 const load = async () => {
   const current = ++version
@@ -101,9 +193,55 @@ const search = () => {
   query.pageNo = 1
   void load()
 }
+const exportExcel = async () => {
+  exporting.value = true
+  try {
+    download.excel(await api.exportIpAreas(), 'ip-areas.xlsx')
+  } finally {
+    exporting.value = false
+  }
+}
+const importExcel = async (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file || importing.value) return
+  importing.value = true
+  try {
+    await api.importIpAreas(file)
+    message.success(t('ipAreas.importSuccess'))
+    await load()
+  } finally {
+    input.value = ''
+    importing.value = false
+  }
+}
 const edit = (ip: string, country: string, area: string) => {
   Object.assign(form, { ip, country, area })
   visible.value = true
+}
+const classify = (ip: string, isNormal: boolean | null, reason: string) => {
+  Object.assign(classification, {
+    ip,
+    status: isNormal === null ? 'unmarked' : isNormal ? 'normal' : 'abnormal',
+    reason: reason || ''
+  })
+  classificationVisible.value = true
+}
+const saveClassification = async () => {
+  if (saving.value) return
+  saving.value = true
+  try {
+    await api.classifyIp({
+      ip: classification.ip,
+      isNormal: classification.status === 'unmarked' ? null : classification.status === 'normal',
+      reason: classification.reason
+    })
+    message.success(t('common.updateSuccess'))
+    classificationVisible.value = false
+    await load()
+  } finally {
+    saving.value = false
+  }
 }
 const save = async () => {
   if (saving.value || !form.country.trim() || !form.area.trim()) return
@@ -119,3 +257,14 @@ const save = async () => {
 }
 onMounted(load)
 </script>
+<style scoped>
+.ip-excel {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.ip-excel :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+</style>

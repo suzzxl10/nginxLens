@@ -1,5 +1,16 @@
 export default {
   ipAreas: {
+    export: 'Export Excel',
+    import: 'Import Excel',
+    importSuccess: 'Import complete',
+    excelHint:
+      'Export the spreadsheet, edit the existing IP rows and import it to replace their location, status and reason.',
+    status: 'Status',
+    reason: 'Reason',
+    classify: 'Set status',
+    unmarked: 'Unmarked',
+    normal: 'Normal',
+    abnormal: 'Abnormal',
     title: 'IP locations',
     country: 'Country or region',
     area: 'Location',

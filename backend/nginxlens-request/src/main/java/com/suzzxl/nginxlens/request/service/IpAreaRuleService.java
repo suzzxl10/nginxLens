@@ -50,6 +50,45 @@ public class IpAreaRuleService {
                 .likeIfPresent(IpAreaRuleDO::getIp, ip).orderByDesc(IpAreaRuleDO::getId));
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    public void classify(String ip, Boolean isNormal, String reason) {
+        String normalized = RequestDetailServiceImpl.normalizeIp(ip.trim());
+        Long tenantId = SettingsServiceImpl.currentTenantId();
+        settings.lockForTenant(tenantId);
+        if (mapper.updateClassification(tenantId, normalized, isNormal, reason == null ? "" : reason.trim()) != 1) {
+            throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
+                    new com.suzzxl.framework.common.exception.ErrorCode(1012001009, "IP 记录不存在"));
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public int importRows(List<java.util.Map<Integer, String>> rows) {
+        Long tenantId = SettingsServiceImpl.currentTenantId();
+        settings.lockForTenant(tenantId);
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        int count = 0;
+        for (var row : rows) {
+            String ip = RequestDetailServiceImpl.normalizeIp(row.getOrDefault(0, "").trim());
+            String country = row.getOrDefault(1, "").trim();
+            String area = row.getOrDefault(2, "").trim();
+            String status = row.getOrDefault(3, "").trim();
+            String reason = row.getOrDefault(4, "").trim();
+            if (!seen.add(ip) || country.length() > 80 || area.length() > 256 || reason.length() > 500
+                    || !country.isEmpty() && !country.matches("^[\\p{L}][\\p{L}\\p{M}\\p{N} .()·'_-]{0,79}$")
+                    || !List.of("", "正常", "异常", "未标记").contains(status)) {
+                throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
+                        new com.suzzxl.framework.common.exception.ErrorCode(1012001010, "Excel 数据无效或 IP 重复"));
+            }
+            Boolean normal = status.equals("正常") ? Boolean.TRUE : status.equals("异常") ? Boolean.FALSE : null;
+            if (mapper.updateFromExcel(tenantId, ip, country, area, normal, reason) != 1) {
+                throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
+                        new com.suzzxl.framework.common.exception.ErrorCode(1012001009, "IP 记录不存在"));
+            }
+            count++;
+        }
+        return count;
+    }
+
     @TenantIgnore
     @Transactional(rollbackFor = Exception.class)
     public void insertAutomatic(Long tenantId, List<IpAreaRuleSaveVO> rules) {

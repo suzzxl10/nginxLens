@@ -4,6 +4,11 @@ import com.suzzxl.framework.apilog.core.annotation.ApiAccessLog;
 import com.suzzxl.framework.common.pojo.CommonResult;
 import com.suzzxl.framework.common.pojo.PageResult;
 import com.suzzxl.framework.common.pojo.PageParam;
+import com.suzzxl.framework.excel.core.util.ExcelUtils;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.IOException;
+import java.util.List;
 import com.suzzxl.nginxlens.request.controller.admin.vo.RequestPageReqVO;
 import com.suzzxl.nginxlens.request.controller.admin.vo.RequestRespVO;
 import com.suzzxl.nginxlens.request.controller.admin.vo.RequestPolicyRespVO;
@@ -21,7 +26,9 @@ import static com.suzzxl.framework.common.pojo.CommonResult.success;
 @RequestMapping("/nginxlens/requests")
 @Validated
 public class RequestDetailController {
-    public record IpAreaRow(String ip, String country, String area) {}
+    public record IpAreaRow(String ip, String country, String area, Boolean isNormal, String reason) {}
+    public record IpClassification(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 45) String ip,
+                                   Boolean isNormal, @jakarta.validation.constraints.Size(max = 500) String reason) {}
     private final RequestDetailService service;
     private final SettingsService settings;
     private final IpAreaRuleService ipRules;
@@ -44,7 +51,36 @@ public class RequestDetailController {
             @Valid PageParam page, @RequestParam(required = false) String ip) {
         var result = ipRules.page(page, ip);
         return success(new PageResult<>(result.getList().stream()
-                .map(row -> new IpAreaRow(row.getIp(), row.getCountry(), row.getArea())).toList(), result.getTotal()));
+                .map(row -> new IpAreaRow(row.getIp(), row.getCountry(), row.getArea(),
+                        row.getIsNormal(), row.getReason())).toList(), result.getTotal()));
+    }
+
+    @PutMapping("/ip-area/classification")
+    @PreAuthorize("@ss.hasPermission('nginxlens:settings:update')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<Boolean> classifyIp(@Valid @RequestBody IpClassification request) {
+        ipRules.classify(request.ip(), request.isNormal(), request.reason());
+        return success(true);
+    }
+
+    @GetMapping("/ip-area/excel")
+    @PreAuthorize("@ss.hasPermission('nginxlens:settings:query')")
+    @ApiAccessLog(enable = false)
+    public void exportIpAreas(HttpServletResponse response) throws IOException {
+        var rows = ipRules.list(com.suzzxl.nginxlens.settings.service.SettingsServiceImpl.currentTenantId());
+        List<List<String>> headers = List.of(List.of("IP"), List.of("国家或地区"), List.of("完整归属地"),
+                List.of("状态"), List.of("原因"));
+        List<List<Object>> values = rows.stream().map(row -> List.<Object>of(row.getIp(), row.getCountry(),
+                row.getArea(), row.getIsNormal() == null ? "未标记" : row.getIsNormal() ? "正常" : "异常",
+                row.getReason() == null ? "" : row.getReason())).toList();
+        ExcelUtils.write(response, "ip-areas.xlsx", "IP归属地", headers, values);
+    }
+
+    @PostMapping("/ip-area/excel")
+    @PreAuthorize("@ss.hasPermission('nginxlens:settings:update')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<Integer> importIpAreas(@RequestParam("file") MultipartFile file) throws IOException {
+        return success(ipRules.importRows(ExcelUtils.read(file)));
     }
 
     @GetMapping("/policy")

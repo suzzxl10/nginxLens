@@ -1,5 +1,16 @@
 export default {
   ipAreas: {
+    export: '导出 Excel',
+    import: '导入 Excel',
+    importSuccess: '导入完成',
+    excelHint:
+      '先导出表格，按 IP 修改国家、归属地、状态和原因后导入。状态填写正常、异常或未标记，导入会覆盖表格中的对应字段。',
+    status: '状态',
+    reason: '原因',
+    classify: '标记状态',
+    unmarked: '未标记',
+    normal: '正常',
+    abnormal: '异常',
     title: 'IP 归属地',
     country: '国家或地区',
     area: '完整归属地',

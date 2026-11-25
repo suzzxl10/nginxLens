@@ -35,11 +35,30 @@ export const getRequest = (id: string) =>
 export const saveIpArea = (data: { ip: string; country: string; area: string }) =>
   request.put<boolean>({ url: '/nginxlens/requests/ip-area', data })
 
+export interface IpAreaRow {
+  ip: string
+  country: string
+  area: string
+  isNormal: boolean | null
+  reason: string
+}
+
 export const getIpAreaPage = (params: { pageNo: number; pageSize: number; ip?: string }) =>
-  request.get<{ list: { ip: string; country: string; area: string }[]; total: number }>({
+  request.get<{ list: IpAreaRow[]; total: number }>({
     url: '/nginxlens/requests/ip-area/page',
     params
   })
+
+export const classifyIp = (data: { ip: string; isNormal: boolean | null; reason: string }) =>
+  request.put<boolean>({ url: '/nginxlens/requests/ip-area/classification', data })
+
+export const exportIpAreas = () =>
+  request.download<Blob>({ url: '/nginxlens/requests/ip-area/excel' })
+export const importIpAreas = (file: File) => {
+  const data = new FormData()
+  data.append('file', file)
+  return request.upload({ url: '/nginxlens/requests/ip-area/excel', data })
+}
 
 export const clearRequests = (siteId: string) =>
   request.delete<number>({ url: '/nginxlens/requests/clear', params: { siteId } })

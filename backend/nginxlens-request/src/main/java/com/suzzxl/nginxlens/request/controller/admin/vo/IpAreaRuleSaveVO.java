@@ -14,4 +14,7 @@ public class IpAreaRuleSaveVO {
     private String country;
     @NotBlank @Size(max = 256)
     private String area;
+    private Boolean isNormal;
+    @Size(max = 500)
+    private String reason;
 }

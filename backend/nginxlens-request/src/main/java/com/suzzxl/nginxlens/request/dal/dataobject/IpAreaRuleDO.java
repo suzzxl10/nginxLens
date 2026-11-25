@@ -16,4 +16,6 @@ public class IpAreaRuleDO extends TenantBaseDO {
     private String ip;
     private String country;
     private String area;
+    private Boolean isNormal;
+    private String reason;
 }
