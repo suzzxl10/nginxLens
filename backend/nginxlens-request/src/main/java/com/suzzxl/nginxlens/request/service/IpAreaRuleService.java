@@ -68,11 +68,11 @@ public class IpAreaRuleService {
         java.util.Set<String> seen = new java.util.HashSet<>();
         int count = 0;
         for (var row : rows) {
-            String ip = RequestDetailServiceImpl.normalizeIp(row.getOrDefault(0, "").trim());
-            String country = row.getOrDefault(1, "").trim();
-            String area = row.getOrDefault(2, "").trim();
-            String status = row.getOrDefault(3, "").trim();
-            String reason = row.getOrDefault(4, "").trim();
+            String ip = RequestDetailServiceImpl.normalizeIp(java.util.Objects.toString(row.get(0), "").trim());
+            String country = java.util.Objects.toString(row.get(1), "").trim();
+            String area = java.util.Objects.toString(row.get(2), "").trim();
+            String status = java.util.Objects.toString(row.get(3), "").trim();
+            String reason = java.util.Objects.toString(row.get(4), "").trim();
             if (!seen.add(ip) || country.length() > 80 || area.length() > 256 || reason.length() > 500
                     || !country.isEmpty() && !country.matches("^[\\p{L}][\\p{L}\\p{M}\\p{N} .()·'_-]{0,79}$")
                     || !List.of("", "正常", "异常", "未标记").contains(status)) {
