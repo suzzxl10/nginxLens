@@ -13,6 +13,20 @@
       :total="loading || loadError ? undefined : total"
       :servers="servers"
     />
+    <section class="wb-panel wb-onboard"
+      ><header
+        ><h2>{{ t('workbench.onboard') }}</h2></header
+      >
+      <ol
+        ><li v-for="(step, i) in ['credential', 'deploy', 'heartbeat', 'associate']" :key="step"
+          ><b>{{ i + 1 }}</b
+          ><div
+            ><strong>{{ t('workbench.' + step) }}</strong
+            ><p>{{ t('workbench.' + step + 'Hint') }}</p></div
+          ></li
+        ></ol
+      ></section
+    >
     <section class="resource-list">
       <el-form :inline="true" @submit.prevent="search">
         <el-form-item :label="t('server.name')">
@@ -79,20 +93,6 @@
         @pagination="loadServers"
       />
     </section>
-    <section class="wb-panel wb-onboard"
-      ><header
-        ><h2>{{ t('workbench.onboard') }}</h2></header
-      >
-      <ol
-        ><li v-for="(step, i) in ['credential', 'deploy', 'heartbeat', 'associate']" :key="step"
-          ><b>{{ i + 1 }}</b
-          ><div
-            ><strong>{{ t('workbench.' + step) }}</strong
-            ><p>{{ t('workbench.' + step + 'Hint') }}</p></div
-          ></li
-        ></ol
-      ></section
-    >
     <Dialog
       v-model="dialogVisible"
       :title="t(editId ? 'server.editTitle' : 'server.add')"
@@ -239,6 +239,10 @@ const save = async () => {
 onMounted(loadServers)
 </script>
 <style scoped lang="scss">
+.wb-onboard {
+  margin: 0 0 18px;
+}
+
 .server-error {
   padding: 24px 0;
   color: var(--el-color-danger);
