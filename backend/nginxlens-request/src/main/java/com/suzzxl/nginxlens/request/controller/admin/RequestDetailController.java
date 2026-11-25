@@ -36,6 +36,14 @@ public class RequestDetailController {
         this.service = service; this.settings = settings; this.ipRules = ipRules;
     }
 
+    @PostMapping("/ip-area")
+    @PreAuthorize("@ss.hasPermission('nginxlens:settings:update')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<Boolean> createIpArea(@Valid @RequestBody IpAreaRuleSaveVO request) {
+        ipRules.create(request);
+        return success(true);
+    }
+
     @PutMapping("/ip-area")
     @PreAuthorize("@ss.hasPermission('nginxlens:settings:update')")
     @ApiAccessLog(enable = false)

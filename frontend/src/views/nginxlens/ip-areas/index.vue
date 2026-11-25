@@ -26,6 +26,9 @@
           </el-form-item>
         </el-form>
         <div class="ip-excel">
+          <el-button v-hasPermi="['nginxlens:settings:update']" type="primary" @click="add">
+            {{ t('ipAreas.add') }}
+          </el-button>
           <el-button
             v-hasPermi="['nginxlens:settings:query']"
             :loading="exporting"
@@ -103,9 +106,16 @@
         @pagination="load"
       />
     </ContentWrap>
-    <Dialog v-model="visible" :title="t('ipAreas.edit')" width="480" :close-on-click-modal="false">
+    <Dialog
+      v-model="visible"
+      :title="t(creating ? 'ipAreas.add' : 'ipAreas.edit')"
+      width="480"
+      :close-on-click-modal="false"
+    >
       <el-form label-position="top" @submit.prevent="save">
-        <el-form-item label="IP"><el-input :model-value="form.ip" disabled /></el-form-item>
+        <el-form-item label="IP" required
+          ><el-input v-model="form.ip" :disabled="!creating" maxlength="45"
+        /></el-form-item>
         <el-form-item :label="t('ipAreas.country')" required
           ><el-input v-model="form.country" maxlength="80"
         /></el-form-item>
@@ -118,7 +128,7 @@
         <el-button
           type="primary"
           :loading="saving"
-          :disabled="!form.country.trim() || !form.area.trim()"
+          :disabled="!form.ip.trim() || !form.country.trim() || !form.area.trim()"
           @click="save"
         >
           {{ t('common.save') }}
@@ -180,6 +190,7 @@ const total = ref(0)
 const loading = ref(false)
 const failed = ref(false)
 const visible = ref(false)
+const creating = ref(false)
 const saving = ref(false)
 const exporting = ref(false)
 const importing = ref(false)
@@ -247,7 +258,13 @@ const importExcel = async (event: Event) => {
     importing.value = false
   }
 }
+const add = () => {
+  creating.value = true
+  Object.assign(form, { ip: '', country: '', area: '' })
+  visible.value = true
+}
 const edit = (ip: string, country: string, area: string) => {
+  creating.value = false
   Object.assign(form, { ip, country, area })
   visible.value = true
 }
@@ -276,11 +293,13 @@ const saveClassification = async () => {
   }
 }
 const save = async () => {
-  if (saving.value || !form.country.trim() || !form.area.trim()) return
+  if (saving.value || !form.ip.trim() || !form.country.trim() || !form.area.trim()) return
   saving.value = true
   try {
-    await api.saveIpArea({ ip: form.ip, country: form.country.trim(), area: form.area.trim() })
-    message.success(t('common.updateSuccess'))
+    const data = { ip: form.ip.trim(), country: form.country.trim(), area: form.area.trim() }
+    if (creating.value) await api.createIpArea(data)
+    else await api.saveIpArea(data)
+    message.success(t(creating.value ? 'common.createSuccess' : 'common.updateSuccess'))
     visible.value = false
     await load()
   } finally {

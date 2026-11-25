@@ -97,10 +97,7 @@ public class IpAreaRuleService {
                         new com.suzzxl.framework.common.exception.ErrorCode(1012001010, "Excel 数据无效或 IP 重复"));
             }
             Boolean normal = status.equals("正常") ? Boolean.TRUE : status.equals("异常") ? Boolean.FALSE : null;
-            if (mapper.updateFromExcel(tenantId, ip, country, area, normal, reason) != 1) {
-                throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
-                        new com.suzzxl.framework.common.exception.ErrorCode(1012001009, "IP 记录不存在"));
-            }
+            mapper.saveFromExcel(tenantId, ip, country, area, normal, reason);
             count++;
         }
         return count;
@@ -112,6 +109,19 @@ public class IpAreaRuleService {
         for (IpAreaRuleSaveVO rule : rules) {
             mapper.insertAutomatic(tenantId, RequestDetailServiceImpl.normalizeIp(rule.getIp().trim()),
                     rule.getCountry().trim(), rule.getArea().trim());
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void create(IpAreaRuleSaveVO request) {
+        String ip = RequestDetailServiceImpl.normalizeIp(request.getIp().trim());
+        Long tenantId = SettingsServiceImpl.currentTenantId();
+        settings.lockForTenant(tenantId);
+        try {
+            mapper.insertManual(tenantId, ip, request.getCountry().trim(), request.getArea().trim());
+        } catch (org.springframework.dao.DuplicateKeyException ex) {
+            throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
+                    new com.suzzxl.framework.common.exception.ErrorCode(1012001012, "IP 记录已存在"));
         }
     }
 

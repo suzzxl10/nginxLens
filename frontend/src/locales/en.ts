@@ -13,6 +13,7 @@ export default {
     title: 'IP locations',
     country: 'Country or region',
     area: 'Location',
+    add: 'Add IP',
     edit: 'Edit IP location'
   },
   workbench: {

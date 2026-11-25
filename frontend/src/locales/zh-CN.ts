@@ -13,6 +13,7 @@ export default {
     title: 'IP 归属地',
     country: '国家或地区',
     area: '完整归属地',
+    add: '新增 IP',
     edit: '编辑 IP 归属地'
   },
   workbench: {

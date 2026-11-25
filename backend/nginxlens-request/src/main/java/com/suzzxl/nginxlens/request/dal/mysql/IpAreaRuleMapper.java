@@ -9,11 +9,20 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface IpAreaRuleMapper extends BaseMapperX<IpAreaRuleDO> {
-    @Update("""
-            UPDATE nl_ip_area_rule SET country = #{country}, area = #{area}, is_normal = #{normal}, reason = #{reason}
-            WHERE tenant_id = #{tenantId} AND ip = #{ip} AND deleted = b'0'
+    @Insert("""
+            INSERT INTO nl_ip_area_rule (tenant_id, ip, country, area)
+            VALUES (#{tenantId}, #{ip}, #{country}, #{area})
             """)
-    int updateFromExcel(@Param("tenantId") Long tenantId, @Param("ip") String ip,
+    int insertManual(@Param("tenantId") Long tenantId, @Param("ip") String ip,
+                     @Param("country") String country, @Param("area") String area);
+
+    @Insert("""
+            INSERT INTO nl_ip_area_rule (tenant_id, ip, country, area, is_normal, reason)
+            VALUES (#{tenantId}, #{ip}, #{country}, #{area}, #{normal}, #{reason})
+            ON DUPLICATE KEY UPDATE country = VALUES(country), area = VALUES(area),
+                is_normal = VALUES(is_normal), reason = VALUES(reason), deleted = b'0'
+            """)
+    int saveFromExcel(@Param("tenantId") Long tenantId, @Param("ip") String ip,
                         @Param("country") String country, @Param("area") String area,
                         @Param("normal") Boolean normal, @Param("reason") String reason);
     @Update("""
