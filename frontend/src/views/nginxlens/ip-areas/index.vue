@@ -9,6 +9,18 @@
           <el-form-item label="IP">
             <el-input v-model="query.ip" clearable @keyup.enter="search" />
           </el-form-item>
+          <el-form-item :label="t('ipAreas.status')">
+            <el-select
+              v-model="query.status"
+              clearable
+              :placeholder="t('ipAreas.allStatuses')"
+              class="ip-status"
+            >
+              <el-option :label="t('ipAreas.normal')" value="normal" />
+              <el-option :label="t('ipAreas.abnormal')" value="abnormal" />
+              <el-option :label="t('ipAreas.unmarked')" value="unmarked" />
+            </el-select>
+          </el-form-item>
           <el-form-item>
             <el-button native-type="submit">{{ t('common.query') }}</el-button>
           </el-form-item>
@@ -155,7 +167,12 @@ import download from '@/utils/download'
 defineOptions({ name: 'NginxLensIpAreas' })
 const { t } = useI18n()
 const message = useMessage()
-const query = reactive({ ip: '', pageNo: 1, pageSize: 10 })
+const query = reactive<{
+  ip: string
+  status: 'normal' | 'abnormal' | 'unmarked' | ''
+  pageNo: number
+  pageSize: number
+}>({ ip: '', status: '', pageNo: 1, pageSize: 10 })
 const rows = ref<api.IpAreaRow[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -181,7 +198,11 @@ const load = async () => {
   const current = ++version
   loading.value = true
   try {
-    const result = await api.getIpAreaPage({ ...query, ip: query.ip.trim() || undefined })
+    const result = await api.getIpAreaPage({
+      ...query,
+      ip: query.ip.trim() || undefined,
+      status: query.status || undefined
+    })
     if (current !== version) return
     rows.value = result.list
     total.value = result.total
@@ -199,7 +220,13 @@ const search = () => {
 const exportExcel = async () => {
   exporting.value = true
   try {
-    download.excel(await api.exportIpAreas(), 'ip-areas.xlsx')
+    download.excel(
+      await api.exportIpAreas({
+        ip: query.ip.trim() || undefined,
+        status: query.status || undefined
+      }),
+      'ip-areas.xlsx'
+    )
   } finally {
     exporting.value = false
   }
@@ -272,6 +299,10 @@ onMounted(load)
 
 .ip-search :deep(.el-form-item) {
   margin-bottom: 0;
+}
+
+.ip-status {
+  width: 140px;
 }
 
 .ip-excel {

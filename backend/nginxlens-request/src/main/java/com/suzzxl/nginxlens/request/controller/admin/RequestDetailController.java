@@ -48,8 +48,9 @@ public class RequestDetailController {
     @PreAuthorize("@ss.hasPermission('nginxlens:settings:query')")
     @ApiAccessLog(enable = false)
     public CommonResult<PageResult<IpAreaRow>> ipAreas(
-            @Valid PageParam page, @RequestParam(required = false) String ip) {
-        var result = ipRules.page(page, ip);
+            @Valid PageParam page, @RequestParam(required = false) String ip,
+            @RequestParam(required = false) String status) {
+        var result = ipRules.page(page, ip, status);
         return success(new PageResult<>(result.getList().stream()
                 .map(row -> new IpAreaRow(row.getIp(), row.getCountry(), row.getArea(),
                         row.getIsNormal(), row.getReason())).toList(), result.getTotal()));
@@ -66,8 +67,9 @@ public class RequestDetailController {
     @GetMapping("/ip-area/excel")
     @PreAuthorize("@ss.hasPermission('nginxlens:settings:query')")
     @ApiAccessLog(enable = false)
-    public void exportIpAreas(HttpServletResponse response) throws IOException {
-        var rows = ipRules.list(com.suzzxl.nginxlens.settings.service.SettingsServiceImpl.currentTenantId());
+    public void exportIpAreas(HttpServletResponse response, @RequestParam(required = false) String ip,
+                              @RequestParam(required = false) String status) throws IOException {
+        var rows = ipRules.listFiltered(ip, status);
         List<List<String>> headers = List.of(List.of("IP"), List.of("国家或地区"), List.of("完整归属地"),
                 List.of("状态"), List.of("原因"));
         List<List<Object>> values = rows.stream().map(row -> List.<Object>of(row.getIp(), row.getCountry(),

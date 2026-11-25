@@ -1,5 +1,6 @@
 export default {
   ipAreas: {
+    allStatuses: '全部状态',
     export: '导出 Excel',
     import: '导入 Excel',
     importSuccess: '导入完成',

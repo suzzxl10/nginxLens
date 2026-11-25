@@ -1,5 +1,6 @@
 export default {
   ipAreas: {
+    allStatuses: 'All statuses',
     export: 'Export Excel',
     import: 'Import Excel',
     importSuccess: 'Import complete',
