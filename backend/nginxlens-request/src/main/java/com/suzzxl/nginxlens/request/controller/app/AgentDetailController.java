@@ -15,13 +15,21 @@ import com.suzzxl.nginxlens.settings.service.SettingsService;
 import jakarta.annotation.security.PermitAll;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import com.suzzxl.nginxlens.request.controller.admin.vo.IpAreaRuleSaveVO;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Size;
+import org.springframework.validation.annotation.Validated;
+import java.util.List;
 import org.springframework.web.bind.annotation.*;
 import static com.suzzxl.framework.common.pojo.CommonResult.error;
 import static com.suzzxl.framework.common.pojo.CommonResult.success;
 
 @RestController
+@Validated
 @RequestMapping("/nginxlens/agent")
 public class AgentDetailController {
+    public record IpQuery(@NotEmpty @Size(max = 100) List<@jakarta.validation.constraints.NotBlank String> ips) {}
+    public record IpResults(@NotEmpty @Size(max = 100) List<@jakarta.validation.constraints.NotNull @Valid IpAreaRuleSaveVO> entries) {}
     private final AgentCredentialService credentials;
     private final SettingsService settings;
     private final RequestDetailService details;
@@ -50,8 +58,7 @@ public class AgentDetailController {
         result.setDetailRetentionDays(policy.getDetailRetentionDays());
         result.setTimezone(policy.getTimezone());
         result.setVisitorHashKey(policy.getVisitorHashKey());
-        result.setIpAreaRules(ipRules.list(agent.getTenantId()).stream()
-                .map(row -> java.util.Map.of("ip", row.getIp(), "country", row.getCountry())).toList());
+
         return success(result);
     }
 
@@ -65,5 +72,38 @@ public class AgentDetailController {
         response.setHeader("Cache-Control", "no-store");
         AgentDetailBatchRespVO result = details.ingest(serverId, credential, request);
         return result == null ? error(401, "Agent 认证失败") : success(result);
+    }
+
+    @PostMapping("/ip-areas/query")
+    @PermitAll
+    @TenantIgnore
+    @ApiAccessLog(enable = false)
+    public CommonResult<List<IpAreaRuleSaveVO>> queryIpAreas(@RequestHeader("X-Agent-Id") Long serverId,
+            @RequestHeader("X-Agent-Token") String credential, @Valid @RequestBody IpQuery request,
+            HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        AgentDO agent = credentials.authenticate(serverId, credential);
+        if (agent == null) return error(401, "Agent 认证失败");
+        return success(ipRules.find(agent.getTenantId(), request.ips()).stream().map(row -> {
+            IpAreaRuleSaveVO result = new IpAreaRuleSaveVO();
+            result.setIp(row.getIp());
+            result.setCountry(row.getCountry());
+            result.setArea(row.getArea());
+            return result;
+        }).toList());
+    }
+
+    @PostMapping("/ip-areas")
+    @PermitAll
+    @TenantIgnore
+    @ApiAccessLog(enable = false)
+    public CommonResult<Boolean> saveIpAreas(@RequestHeader("X-Agent-Id") Long serverId,
+            @RequestHeader("X-Agent-Token") String credential, @Valid @RequestBody IpResults request,
+            HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        AgentDO agent = credentials.authenticate(serverId, credential);
+        if (agent == null) return error(401, "Agent 认证失败");
+        ipRules.insertAutomatic(agent.getTenantId(), request.entries());
+        return success(true);
     }
 }

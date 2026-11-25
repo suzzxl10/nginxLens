@@ -7,6 +7,7 @@ export const progressStates = [
   'pending_batch',
   'send_failed',
   'send_backoff',
+  'ip_area_cache_unavailable',
   'source_unreadable',
   'source_not_regular',
   'overlapping_source',

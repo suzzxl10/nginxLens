@@ -370,6 +370,7 @@ export default {
         pending_batch: 'Awaiting batch ACK',
         send_failed: 'Aggregate send failed',
         send_backoff: 'Send backoff',
+        ip_area_cache_unavailable: 'IP location cache unavailable, waiting to retry',
         source_unreadable: 'Source unreadable',
         source_not_regular: 'Not a regular file',
         overlapping_source: 'Overlapping source',

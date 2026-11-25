@@ -252,6 +252,9 @@ func (r *runner) flush(ctx context.Context, id string) string {
 	return ""
 }
 func (r *runner) collect(src source) ([]logRecord, error) {
+	return r.collectWithContext(context.Background(), src)
+}
+func (r *runner) collectWithContext(ctx context.Context, src source) ([]logRecord, error) {
 	r.more = false
 	key := src.checkpointKey()
 	cp := r.state.Checkpoints[key]
@@ -397,6 +400,9 @@ func (r *runner) collect(src source) ([]logRecord, error) {
 		hashKey, err := base64.StdEncoding.DecodeString(r.state.Policy.VisitorHashKey)
 		if err != nil {
 			return nil, errors.New("policy_invalid")
+		}
+		if err := r.resolveGeo(ctx, rows); err != nil {
+			return nil, errors.New("ip_area_cache_unavailable")
 		}
 		batchID, err := batchID()
 		if err != nil {
@@ -605,7 +611,7 @@ func (r *runner) tick(ctx context.Context) bool {
 			continue
 		}
 		delete(r.errors, key)
-		rows, err := r.collect(src)
+		rows, err := r.collectWithContext(ctx, src)
 		if err != nil {
 			r.errors[key] = err.Error()
 			log.Printf("来源 %s 暂停: %s", src.ID, err.Error())

@@ -87,3 +87,30 @@ func (g visitorGeo) region(raw string) string {
 	}
 	return country
 }
+
+func (g visitorGeo) localEntry(ip netip.Addr) geoEntry {
+	searcher := g.v6
+	if ip.Is4() {
+		searcher = g.v4
+	}
+	if searcher == nil {
+		return geoEntry{}
+	}
+	result, err := searcher.Search(ip.AsSlice())
+	if err != nil {
+		return geoEntry{}
+	}
+	fields := strings.Split(result, "|")
+	country := strings.TrimSpace(fields[0])
+	if !countryLabel.MatchString(country) {
+		return geoEntry{}
+	}
+	parts := []string{country}
+	for _, value := range fields[1:min(len(fields), 3)] {
+		value = strings.TrimSpace(value)
+		if value != "" && value != "0" && value != country {
+			parts = append(parts, value)
+		}
+	}
+	return geoEntry{IP: ip.String(), Country: country, Area: strings.Join(parts, " / ")}
+}

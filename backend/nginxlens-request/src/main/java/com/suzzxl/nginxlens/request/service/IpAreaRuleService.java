@@ -27,21 +27,28 @@ public class IpAreaRuleService {
                 .eq(IpAreaRuleDO::getTenantId, tenantId).orderByAsc(IpAreaRuleDO::getId));
     }
 
+    @TenantIgnore
+    public List<IpAreaRuleDO> find(Long tenantId, List<String> addresses) {
+        if (addresses.isEmpty()) return List.of();
+        List<String> normalized = addresses.stream().map(RequestDetailServiceImpl::normalizeIp).distinct().toList();
+        return mapper.selectList(new LambdaQueryWrapperX<IpAreaRuleDO>()
+                .eq(IpAreaRuleDO::getTenantId, tenantId).in(IpAreaRuleDO::getIp, normalized));
+    }
+
+    @TenantIgnore
+    @Transactional(rollbackFor = Exception.class)
+    public void insertAutomatic(Long tenantId, List<IpAreaRuleSaveVO> rules) {
+        for (IpAreaRuleSaveVO rule : rules) {
+            mapper.insertAutomatic(tenantId, RequestDetailServiceImpl.normalizeIp(rule.getIp().trim()),
+                    rule.getCountry().trim(), rule.getArea().trim());
+        }
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public void save(IpAreaRuleSaveVO request) {
         String ip = RequestDetailServiceImpl.normalizeIp(request.getIp().trim());
         Long tenantId = SettingsServiceImpl.currentTenantId();
         settings.lockForTenant(tenantId);
-        IpAreaRuleDO existing = mapper.selectOne(new LambdaQueryWrapperX<IpAreaRuleDO>()
-                .eq(IpAreaRuleDO::getIp, ip).eq(IpAreaRuleDO::getTenantId, tenantId));
-        if (existing == null) {
-            existing = new IpAreaRuleDO();
-            existing.setTenantId(tenantId);
-            existing.setIp(ip);
-        }
-        existing.setCountry(request.getCountry().trim());
-        existing.setArea(request.getArea().trim());
-        if (existing.getId() == null) mapper.insert(existing);
-        else mapper.updateById(existing);
+        mapper.saveManual(tenantId, ip, request.getCountry().trim(), request.getArea().trim());
     }
 }

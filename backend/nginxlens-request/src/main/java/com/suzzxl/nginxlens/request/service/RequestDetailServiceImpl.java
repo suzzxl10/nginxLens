@@ -50,19 +50,17 @@ public class RequestDetailServiceImpl implements RequestDetailService {
     private final RequestDetailMapper details;
     private final DetailBatchMapper batches;
     private final SiteService sites;
-    private final RequestIpLookup ipArea;
     private final IpAreaRuleService ipRules;
 
     public RequestDetailServiceImpl(SettingsService settings, AgentCredentialService credentials,
             LogSourceMapper sources, RequestDetailMapper details, DetailBatchMapper batches, SiteService sites,
-            RequestIpLookup ipArea, IpAreaRuleService ipRules) {
+            IpAreaRuleService ipRules) {
         this.settings = settings;
         this.credentials = credentials;
         this.sources = sources;
         this.details = details;
         this.batches = batches;
         this.sites = sites;
-        this.ipArea = ipArea;
         this.ipRules = ipRules;
     }
 
@@ -119,7 +117,6 @@ public class RequestDetailServiceImpl implements RequestDetailService {
             record.setSiteId(source.getSiteId());
         }
         if (!retained.isEmpty()) details.insertDetails(retained);
-        ipArea.warmAfterCommit(retained.stream().map(RequestDetailDO::getClientIp).distinct().toList());
         return new AgentDetailBatchRespVO(request.getBatchId(), false, retained.size());
     }
 
@@ -155,7 +152,7 @@ public class RequestDetailServiceImpl implements RequestDetailService {
                 .orderByDesc(RequestDetailDO::getTimestampEpochMillis).orderByDesc(RequestDetailDO::getId);
         if (family != null) query.between(RequestDetailDO::getStatus, family * 100, family * 100 + 99);
         PageResult<RequestDetailDO> result = details.selectPage(request, query);
-        var rules = ipRules.list(SettingsServiceImpl.currentTenantId()).stream()
+        var rules = ipRules.find(SettingsServiceImpl.currentTenantId(), result.getList().stream().map(RequestDetailDO::getClientIp).distinct().toList()).stream()
                 .collect(java.util.stream.Collectors.toMap(rule -> rule.getIp(), rule -> rule.getArea()));
         return new PageResult<>(result.getList().stream().map(row -> toResponse(row, rules)).toList(), result.getTotal());
     }
@@ -168,7 +165,7 @@ public class RequestDetailServiceImpl implements RequestDetailService {
                 .eq(RequestDetailDO::getTenantId, SettingsServiceImpl.currentTenantId()).eq(RequestDetailDO::getId, id));
         if (row == null || row.getTimestampEpochMillis() < System.currentTimeMillis()
                 - Duration.ofDays(policy.getDetailRetentionDays()).toMillis()) throw exception(NOT_FOUND);
-        var rules = ipRules.list(SettingsServiceImpl.currentTenantId()).stream()
+        var rules = ipRules.find(SettingsServiceImpl.currentTenantId(), java.util.List.of(row.getClientIp())).stream()
                 .collect(java.util.stream.Collectors.toMap(rule -> rule.getIp(), rule -> rule.getArea()));
         return toResponse(row, rules);
     }
@@ -289,7 +286,7 @@ public class RequestDetailServiceImpl implements RequestDetailService {
         InetAddress address = parseIpLiteral(row.getClientIp());
         if (address != null) {
             String manual = rules.get(address.getHostAddress());
-            result.setClientIpArea(manual != null ? manual : ipArea.lookup(address));
+            result.setClientIpArea(manual);
         }
         result.setRequestTimeMillis(row.getRequestTimeMillis());
         return result;

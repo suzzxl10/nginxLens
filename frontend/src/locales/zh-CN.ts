@@ -353,6 +353,7 @@ export default {
         pending_batch: '汇总待确认',
         send_failed: '汇总发送失败',
         send_backoff: '发送退避等待',
+        ip_area_cache_unavailable: 'IP 归属地缓存不可用，等待重试',
         source_unreadable: '无法读取来源',
         source_not_regular: '来源不是普通文件',
         overlapping_source: '来源文件重叠',
