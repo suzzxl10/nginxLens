@@ -103,6 +103,9 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
             return replay(concurrent, hash);
         }
         analytics.ingest(toCommand(agent.getTenantId(), serverId, source, request, sortedBuckets));
+        if (request.getIpCounts() != null && !request.getIpCounts().isEmpty()) {
+            batches.addIpCounts(agent.getTenantId(), request.getIpCounts());
+        }
         return new AgentAggregateBatchRespVO(request.getBatchId(), false);
     }
 
@@ -149,6 +152,29 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
             }
             validatePaths(bucket);
             validateVisitors(bucket);
+        }
+        if (request.getIpCounts() != null) {
+            if (request.getIpCounts().size() > 2000) throw exception(INVALID_BATCH);
+            var normalized = new TreeMap<String, Long>();
+            long total = 0;
+            for (var entry : request.getIpCounts().entrySet()) {
+                String ip = entry.getKey();
+                Long count = entry.getValue();
+                if (ip == null || ip.length() > 45 || !ip.matches("[0-9A-Fa-f:.]+")
+                        || !ip.contains(":") && !ip.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")
+                        || count == null || count < 1 || count > 2000) throw exception(INVALID_BATCH);
+                try {
+                    ip = java.net.InetAddress.getByName(ip).getHostAddress();
+                } catch (java.net.UnknownHostException ex) {
+                    throw exception(INVALID_BATCH);
+                }
+                if (normalized.put(ip, count) != null) throw exception(INVALID_BATCH);
+                total += count;
+            }
+            if (total != result.stream().mapToLong(AgentMetricBucketReqVO::getRequestCount).sum()) {
+                throw exception(INVALID_BATCH);
+            }
+            request.setIpCounts(normalized);
         }
         return result;
     }
@@ -248,6 +274,11 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
                             value.append(',').append(label.length()).append(':').append(label).append('=').append(count));
                 });
             }
+        }
+        if (request.getIpCounts() != null) {
+            value.append(";ipCounts");
+            new TreeMap<>(request.getIpCounts()).forEach((ip, count) ->
+                    value.append(';').append(ip).append('=').append(count));
         }
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")

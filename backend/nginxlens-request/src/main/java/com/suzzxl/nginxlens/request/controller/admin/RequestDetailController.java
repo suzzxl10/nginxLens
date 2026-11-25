@@ -26,7 +26,9 @@ import static com.suzzxl.framework.common.pojo.CommonResult.success;
 @RequestMapping("/nginxlens/requests")
 @Validated
 public class RequestDetailController {
-    public record IpAreaRow(String ip, String country, String area, Boolean isNormal, String reason) {}
+    public record IpAreaRow(String ip, String country, String area, Boolean isNormal, String reason,
+                            @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = com.fasterxml.jackson.databind.ser.std.ToStringSerializer.class)
+                            Long requestCount) {}
     public record IpClassification(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 45) String ip,
                                    Boolean isNormal, @jakarta.validation.constraints.Size(max = 500) String reason) {}
     private final RequestDetailService service;
@@ -61,7 +63,7 @@ public class RequestDetailController {
         var result = ipRules.page(page, ip, status);
         return success(new PageResult<>(result.getList().stream()
                 .map(row -> new IpAreaRow(row.getIp(), row.getCountry(), row.getArea(),
-                        row.getIsNormal(), row.getReason())).toList(), result.getTotal()));
+                        row.getIsNormal(), row.getReason(), row.getRequestCount())).toList(), result.getTotal()));
     }
 
     @PutMapping("/ip-area/classification")

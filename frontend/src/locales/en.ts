@@ -6,6 +6,7 @@ export default {
     importSuccess: 'Import complete',
     status: 'Status',
     reason: 'Reason',
+    requestCount: 'Requests',
     classify: 'Set status',
     unmarked: 'Unmarked',
     normal: 'Normal',

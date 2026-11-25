@@ -37,11 +37,12 @@ type metricBucket struct {
 	paths         map[string]*pathMetric
 }
 type aggregateBatch struct {
-	ID            string          `json:"batchId"`
-	SourceID      string          `json:"sourceId"`
-	ConfigVersion int             `json:"sourceConfigVersion"`
-	RuleVersion   int             `json:"ruleVersion"`
-	Buckets       []*metricBucket `json:"buckets"`
+	ID            string           `json:"batchId"`
+	SourceID      string           `json:"sourceId"`
+	ConfigVersion int              `json:"sourceConfigVersion"`
+	RuleVersion   int              `json:"ruleVersion"`
+	Buckets       []*metricBucket  `json:"buckets"`
+	IPCounts      map[string]int64 `json:"ipCounts,omitempty"`
 }
 
 func batchID() (string, error) {

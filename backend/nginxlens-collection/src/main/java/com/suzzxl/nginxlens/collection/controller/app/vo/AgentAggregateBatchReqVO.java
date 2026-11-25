@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import java.util.List;
+import java.util.Map;
 
 @Data
 public class AgentAggregateBatchReqVO {
@@ -31,4 +32,6 @@ public class AgentAggregateBatchReqVO {
     @Size(max = 720)
     @Valid
     private List<AgentMetricBucketReqVO> buckets;
+    @Size(max = 2000)
+    private Map<String, Long> ipCounts;
 }

@@ -5,6 +5,8 @@ import com.suzzxl.framework.mybatis.core.mapper.BaseMapperX;
 import com.suzzxl.nginxlens.collection.dal.dataobject.AggregateBatchDO;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import java.util.Map;
 
 @Mapper
 public interface AggregateBatchMapper extends BaseMapperX<AggregateBatchDO> {
@@ -17,6 +19,17 @@ public interface AggregateBatchMapper extends BaseMapperX<AggregateBatchDO> {
                #{bucketCount}, #{tenantId}, '', CURRENT_TIMESTAMP, '', CURRENT_TIMESTAMP, b'0')
             """)
     int insertIgnore(AggregateBatchDO batch);
+
+    @Insert("""
+            <script>
+            INSERT INTO nl_ip_area_rule (tenant_id, ip, country, area, request_count) VALUES
+            <foreach collection="counts" index="ip" item="count" separator=",">
+                (#{tenantId}, #{ip}, '', '', #{count})
+            </foreach>
+            ON DUPLICATE KEY UPDATE request_count = request_count + VALUES(request_count)
+            </script>
+            """)
+    int addIpCounts(@Param("tenantId") Long tenantId, @Param("counts") Map<String, Long> counts);
 
     default AggregateBatchDO selectByIdentity(Long tenantId, Long serverId, String batchId) {
         return selectOne(new LambdaQueryWrapperX<AggregateBatchDO>()

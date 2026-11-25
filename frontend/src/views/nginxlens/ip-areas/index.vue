@@ -65,6 +65,7 @@
             }}
           </template>
         </el-table-column>
+        <el-table-column prop="requestCount" :label="t('ipAreas.requestCount')" width="120" />
         <el-table-column :label="t('ipAreas.reason')" min-width="240">
           <template #default="{ row }">
             <el-popover v-if="row.reason" trigger="click" placement="top" :width="360">

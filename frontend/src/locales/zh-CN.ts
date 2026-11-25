@@ -6,6 +6,7 @@ export default {
     importSuccess: '导入完成',
     status: '状态',
     reason: '原因',
+    requestCount: '请求次数',
     classify: '标记状态',
     unmarked: '未标记',
     normal: '正常',

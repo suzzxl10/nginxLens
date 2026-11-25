@@ -44,6 +44,7 @@ export interface IpAreaRow {
   area: string
   isNormal: boolean | null
   reason: string
+  requestCount: string
 }
 
 export const getIpAreaPage = (params: {
