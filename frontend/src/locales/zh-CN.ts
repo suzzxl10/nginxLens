@@ -105,7 +105,7 @@ export default {
       },
       sources: '来源覆盖 {covered}/{total}',
       through: '共同确认至 {time}',
-      refreshError: '自动刷新失败，正在显示上次加载的结果。'
+      refreshError: '刷新失败，正在显示已加载的数据。'
     },
     updatedAt: '汇总最近更新：{time}',
     days: '天',
@@ -117,6 +117,8 @@ export default {
     siteLoadError: '站点加载失败，请重试。',
     loadError: '数据加载失败，请重试。',
     noSite: '还没有可分析的站点',
+    distinctUnavailable: '暂无去重数据',
+    noSiteContact: '请联系管理员添加站点。',
     noSiteHint: '请先创建站点并关联日志来源。',
     waitingData: '等待数据',
     noData: '暂无数据',

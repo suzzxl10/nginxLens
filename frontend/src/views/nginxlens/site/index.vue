@@ -124,7 +124,8 @@
 <script setup lang="ts">
 import WorkbenchCollectionMetrics from '../analytics/components/WorkbenchCollectionMetrics.vue'
 import type { FormInstance } from 'element-plus'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { hasPermission } from '@/directives/permission/hasPermi'
 import { formatDate } from '@/utils/formatTime'
 import * as SiteApi from '@/api/nginxlens/site'
 
@@ -132,6 +133,7 @@ defineOptions({ name: 'NginxLensSite' })
 const { t } = useI18n()
 const message = useMessage()
 const router = useRouter()
+const route = useRoute()
 const loading = ref(false)
 const loadError = ref(false)
 const sites = ref<SiteApi.SiteVO[]>([])
@@ -223,7 +225,14 @@ const save = async () => {
     saving.value = false
   }
 }
-onMounted(loadSites)
+onMounted(() => {
+  void loadSites()
+  if (route.query.create === '1' && hasPermission(['nginxlens:site:create'])) {
+    openCreate()
+    const { create: _create, ...query } = route.query
+    void router.replace({ query })
+  }
+})
 </script>
 <style scoped lang="scss">
 .site-error {

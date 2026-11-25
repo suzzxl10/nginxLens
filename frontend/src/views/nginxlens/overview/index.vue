@@ -210,7 +210,7 @@ const hourMs = 3600000
 const offline = computed(() =>
   servers.value.filter(
     (server) =>
-      server.agentStatus?.status === 'offline' && (!serverId.value || server.id === serverId.value)
+      serverId.value && server.agentStatus?.status === 'offline' && server.id === serverId.value
   )
 )
 const canProgress = hasPermission(['nginxlens:source:query', 'nginxlens:server:query'])
@@ -449,7 +449,7 @@ const metrics = computed(() => [
       delta('visitorCount') ??
       t(
         data.value && !data.value.distinctComplete
-          ? 'analytics.distinctIncomplete'
+          ? 'analytics.distinctUnavailable'
           : 'analytics.overview.uvHint'
       )
   },
@@ -457,7 +457,13 @@ const metrics = computed(() => [
     icon: 'ep:location',
     label: t('analytics.metrics.uniqueIp'),
     value: metricData.value?.distinctComplete ? number(metricData.value.uniqueIpCount) : '—',
-    hint: delta('uniqueIpCount') ?? t('analytics.overview.ipHint')
+    hint:
+      delta('uniqueIpCount') ??
+      t(
+        data.value && !data.value.distinctComplete
+          ? 'analytics.distinctUnavailable'
+          : 'analytics.overview.ipHint'
+      )
   },
   {
     icon: 'ep:data-line',

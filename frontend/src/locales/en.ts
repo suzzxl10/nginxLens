@@ -107,7 +107,7 @@ export default {
       },
       sources: '{covered}/{total} sources covered',
       through: 'Confirmed through {time}',
-      refreshError: 'Automatic refresh failed. Showing the last loaded results.'
+      refreshError: 'Refresh failed. Showing available data.'
     },
     updatedAt: 'Aggregates last updated: {time}',
     days: 'days',
@@ -119,6 +119,8 @@ export default {
     siteLoadError: 'Unable to load sites.',
     loadError: 'Unable to load data.',
     noSite: 'No site is ready for analysis',
+    distinctUnavailable: 'Distinct data unavailable',
+    noSiteContact: 'Contact an administrator to add a site.',
     noSiteHint: 'Create a site and connect a log source first.',
     waitingData: 'Waiting for data',
     noData: 'No data',

@@ -45,7 +45,68 @@
         >{{ t(lastLoaded ? 'analytics.coverage.refreshError' : 'analytics.loadError') }}
         <el-button link @click="load">{{ t('analytics.retry') }}</el-button></div
       >
+      <div v-if="lastLoaded || !error" class="progress-mobile" v-loading="loading && !lastLoaded">
+        <p v-if="!records.length">{{ t('analytics.collection.noProgress') }}</p>
+        <details v-for="row in records" :key="row.sourceId" class="progress-card">
+          <summary>
+            <strong>{{ row.sourcePath || '—' }}</strong>
+            <el-tag :type="progressState(row, now) === 'ready' ? 'success' : 'warning'">
+              {{ t(`analytics.collection.states.${progressState(row, now)}`) }}
+            </el-tag>
+            <span
+              >{{ t('analytics.collection.reportedAt') }} ·
+              {{
+                row.reportedAtEpochMillis
+                  ? new Date(row.reportedAtEpochMillis).toLocaleString()
+                  : '—'
+              }}</span
+            >
+          </summary>
+          <dl>
+            <dt>{{ t('source.server') }}</dt
+            ><dd>{{ row.serverName || '—' }}</dd> <dt>{{ t('source.configVersion') }}</dt
+            ><dd>{{ row.configVersion }}</dd> <dt>{{ t('analytics.collection.offset') }}</dt
+            ><dd>{{ formatCount(row.readOffset ?? undefined) }}</dd>
+            <dt>{{ t('analytics.collection.parseFailures') }}</dt
+            ><dd>{{ formatCount(row.parseFailures ?? undefined) }}</dd>
+            <dt>{{ t('analytics.collection.gaps') }}</dt
+            ><dd>{{ formatCount(row.gapCount ?? undefined) }}</dd>
+            <dt>{{ t('analytics.collection.droppedDetails') }}</dt
+            ><dd>{{ formatCount(row.droppedDetails ?? undefined) }}</dd>
+            <dt>{{ t('analytics.collection.pending') }}</dt
+            ><dd>{{ formatCount(row.pendingBatches ?? undefined) }}</dd>
+            <dt>{{ t('analytics.collection.lastSuccess') }}</dt
+            ><dd>{{
+              row.lastSuccessEpochMillis
+                ? new Date(row.lastSuccessEpochMillis).toLocaleString()
+                : '—'
+            }}</dd>
+            <dt>{{ t('analytics.collection.coverageEnd') }}</dt
+            ><dd>{{
+              row.coverageEndEpochMillis
+                ? new Date(row.coverageEndEpochMillis).toLocaleString()
+                : '—'
+            }}</dd>
+          </dl>
+          <router-link
+            v-if="canReadSource && row.sourcePath"
+            :to="{
+              path: '/nginxlens/collection',
+              query: { tab: 'sources', sourceId: row.sourceId }
+            }"
+            >{{ row.sourcePath }}</router-link
+          >
+          <el-button
+            v-if="canReadServer && row.serverName"
+            link
+            type="primary"
+            @click="agentPanel?.open(row.serverId, row.serverName || '')"
+            >{{ row.serverName }}</el-button
+          >
+        </details>
+      </div>
       <el-table
+        class="progress-desktop"
         v-if="lastLoaded || !error"
         v-loading="loading && !lastLoaded"
         :data="records"
@@ -97,25 +158,27 @@
         <el-table-column prop="configVersion" :label="t('source.configVersion')" width="110" />
         <el-table-column :label="t('analytics.collection.offset')" min-width="140"
           ><template #default="{ row }">{{
-            formatCount(row.readOffset)
+            formatCount(row.readOffset ?? undefined)
           }}</template></el-table-column
         >
         <el-table-column :label="t('analytics.collection.parseFailures')" min-width="120"
           ><template #default="{ row }">{{
-            formatCount(row.parseFailures)
+            formatCount(row.parseFailures ?? undefined)
           }}</template></el-table-column
         >
         <el-table-column :label="t('analytics.collection.gaps')" min-width="120"
-          ><template #default="{ row }">{{ formatCount(row.gapCount) }}</template></el-table-column
+          ><template #default="{ row }">{{
+            formatCount(row.gapCount ?? undefined)
+          }}</template></el-table-column
         >
         <el-table-column :label="t('analytics.collection.droppedDetails')" min-width="130"
           ><template #default="{ row }">{{
-            formatCount(row.droppedDetails)
+            formatCount(row.droppedDetails ?? undefined)
           }}</template></el-table-column
         >
         <el-table-column :label="t('analytics.collection.pending')" min-width="110"
           ><template #default="{ row }">{{
-            formatCount(row.pendingBatches)
+            formatCount(row.pendingBatches ?? undefined)
           }}</template></el-table-column
         >
         <el-table-column :label="t('analytics.collection.lastSuccess')" min-width="190"
@@ -269,6 +332,39 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.progress-mobile {
+  display: none;
+}
+.progress-card {
+  padding: 14px;
+  border-bottom: 1px solid var(--workspace-line);
+}
+.progress-card summary {
+  display: grid;
+  gap: 8px;
+  cursor: pointer;
+}
+.progress-card summary strong {
+  overflow-wrap: anywhere;
+}
+.progress-card dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.progress-card dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+@media (width <= 767px) {
+  .progress-desktop {
+    display: none;
+  }
+  .progress-mobile {
+    display: block;
+  }
+}
 .progress-error {
   padding: 24px 0;
 }

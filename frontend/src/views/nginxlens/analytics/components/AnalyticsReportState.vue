@@ -32,7 +32,10 @@
     </div>
     <div v-else-if="!siteId && sitesLoaded && !siteError" class="report-state">
       <strong>{{ t('analytics.noSite') }}</strong>
-      <p>{{ t('analytics.noSiteHint') }}</p>
+      <p>{{ t(canCreateSite ? 'analytics.noSiteHint' : 'analytics.noSiteContact') }}</p>
+      <el-button v-if="canCreateSite" type="primary" @click="createSite">{{
+        t('site.add')
+      }}</el-button>
     </div>
     <template v-else-if="siteId">
       <el-alert v-if="error" class="report-alert" type="warning" :closable="false" show-icon>
@@ -47,6 +50,7 @@
 </template>
 
 <script setup lang="ts">
+import { hasPermission } from '@/directives/permission/hasPermi'
 import type { AnalyticsCoverage } from '@/api/nginxlens/analytics'
 
 const props = defineProps<{
@@ -62,6 +66,11 @@ const props = defineProps<{
 }>()
 defineEmits<{ (event: 'retry'): void }>()
 const { t } = useI18n()
+const router = useRouter()
+const canCreateSite =
+  hasPermission(['nginxlens:site:create']) && router.hasRoute('NginxLensCollection')
+const createSite = () =>
+  router.push({ path: '/nginxlens/collection', query: { tab: 'sites', create: '1' } })
 const collectedThrough = computed(() => {
   const time = props.coverage?.collectedThroughEpochMillis
   if (!time) return undefined

@@ -157,6 +157,8 @@ export const useAnalyticsReport = (
         range.value = selectedRange
         return
       }
+      data.value = report
+      range.value = selectedRange
       const [points, ranking, visitors, nodes] = await Promise.all([
         AnalyticsApi.getSeries({
           ...params,
@@ -191,8 +193,8 @@ export const useAnalyticsReport = (
     }
   }
 
-  const load = () => refreshReport(false)
-  watch([siteId, serverId, period, date], () => void load())
+  const load = () => refreshReport(true)
+  watch([siteId, serverId, period, date], () => void refreshReport(false))
   const stopTimer = () => {
     if (timer !== undefined) clearInterval(timer)
     timer = undefined
