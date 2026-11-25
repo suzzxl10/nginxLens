@@ -16,13 +16,8 @@
 
 | 目标 | 入口 |
 | --- | --- |
-| 了解文档结构与当前边界 | [文档导航](doc/README.md) |
-| 查看产品范围与隐私要求 | [产品设计](doc/product-design.md) |
+| 查看产品、运行、部署与维护说明 | [项目文档](doc/README.md) |
 | 查看历史交互原型 | [工作台 UX](doc/pulse-prototype/index.html) · [登录 UX](doc/pulse-prototype/login.html) |
-| 查看视觉设计规范 | [设计系统](doc/design-system.md) · [设计资源](doc/design-assets.md) |
-| 配置并启动现有项目 | [本地开发指南](doc/local-development.md) |
-| 开始开发业务 | [开发计划](doc/development-plan.md) · [框架复用](doc/product-design.md#framework-boundaries) |
-| 查看原型演示的验收记录 | [UX 验收](doc/development-plan.md#ux-acceptance) |
 
 ## 项目目录
 
@@ -45,7 +40,7 @@ Start-Process doc/pulse-prototype/login.html
 
 无需运行前后端。所有数据和操作均为本地演示，不要输入真实凭据或日志。
 
-实际应用启动需要 Node.js、JDK、Maven，以及 ZXL 依赖、数据库初始化和 Redis 环境，见[本地开发指南](doc/local-development.md)。当前配置中，前端默认端口为 80，后端 local 端口为 18080；端口以实际配置和启动输出为准。
+实际应用启动需要 Node.js、JDK、Maven，以及 ZXL 依赖、数据库初始化和 Redis 环境，见[项目文档](doc/README.md)。当前配置中，前端默认端口为 80，后端 local 端口为 18080；端口以实际配置和启动输出为准。
 
 ## 协作与验证
 
