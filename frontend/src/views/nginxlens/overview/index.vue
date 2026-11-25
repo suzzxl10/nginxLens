@@ -1,53 +1,65 @@
 <template>
   <AnalyticsPageShell eyebrow="" :title="t('analytics.overview.title')">
-    <template #filters>
-      <AnalyticsReportFilters
-        v-bind="filterProps"
-        v-model:site-id="siteId"
-        v-model:server-id="serverId"
-      />
-      <router-link
-        v-if="offline.length && router.hasRoute('NginxLensServer')"
-        class="wb-offline"
-        to="/nginxlens/server"
-      >
-        <Icon icon="ep:warning" />{{ t('workbench.offlineCount', { count: offline.length }) }}
-      </router-link>
-    </template>
     <template #actions>
-      <span v-if="data?.updatedAtEpochMillis" class="overview-updated">{{
-        t('analytics.updatedAt', { time: updatedAt })
-      }}</span>
-      <el-select v-model="period" class="wb-period" :aria-label="t('workbench.period')">
-        <template #prefix><Icon icon="ep:calendar" /></template>
-        <template #label="{ label }"
-          >{{ label
-          }}{{
-            period === 'today' && range
-              ? ' ' +
-                hourLabel(range.startEpochMillis) +
-                ' — ' +
-                hourLabel(Math.min(Date.now(), range.endEpochMillis))
-              : ''
-          }}</template
-        >
-        <el-option
-          v-for="option in periodOptions"
-          :key="option.value"
-          :value="option.value"
-          :label="option.label"
+      <div class="overview-filters">
+        <AnalyticsReportFilters
+          v-bind="filterProps"
+          v-model:site-id="siteId"
+          v-model:server-id="serverId"
         />
-      </el-select>
-      <el-button
-        circle
-        :loading="loading"
-        :aria-label="t('analytics.refresh')"
-        :title="t('analytics.refresh')"
-        @click="load"
-        ><Icon icon="ep:refresh"
-      /></el-button>
+        <router-link
+          v-if="offline.length && router.hasRoute('NginxLensServer')"
+          class="wb-offline"
+          to="/nginxlens/server"
+        >
+          <Icon icon="ep:warning" />{{ t('workbench.offlineCount', { count: offline.length }) }}
+        </router-link>
+        <span v-if="data?.updatedAtEpochMillis" class="overview-updated">{{
+          t('analytics.updatedAt', { time: updatedAt })
+        }}</span>
+        <el-select v-model="period" class="wb-period" :aria-label="t('workbench.period')">
+          <template #prefix><Icon icon="ep:calendar" /></template>
+          <template #label="{ label }"
+            >{{ label
+            }}{{
+              period === 'today' && range
+                ? ' ' +
+                  hourLabel(range.startEpochMillis) +
+                  ' — ' +
+                  hourLabel(Math.min(Date.now(), range.endEpochMillis))
+                : ''
+            }}</template
+          >
+          <el-option
+            v-for="option in periodOptions"
+            :key="option.value"
+            :value="option.value"
+            :label="option.label"
+          />
+        </el-select>
+        <el-button
+          circle
+          :loading="loading"
+          :aria-label="t('analytics.refresh')"
+          :title="t('analytics.refresh')"
+          @click="load"
+          ><Icon icon="ep:refresh"
+        /></el-button>
+      </div>
     </template>
     <AnalyticsReportState compact v-bind="stateProps" @retry="load">
+      <div
+        v-if="data?.coverage && ['partial', 'missing'].includes(data.coverage.state)"
+        class="coverage-notice"
+        role="status"
+      >
+        <Icon icon="ep:warning" />
+        <span>{{ t('analytics.coverage.states.' + data.coverage.state) }}</span>
+        <a href="#overview-coverage">{{ t('workbench.viewCoverage') }}</a>
+      </div>
+      <a v-if="issues.length" href="#overview-issues" class="mobile-issues">{{
+        t('workbench.attentionCount', { count: issues.length })
+      }}</a>
       <AnalyticsMetricGrid :items="metrics" />
       <div class="wb-grid overview-grid">
         <section class="wb-panel wb-wide wb-trend">
@@ -70,9 +82,9 @@
             height="370px"
             not-merge
           />
-          <el-empty v-else :description="t('analytics.noData')" :image-size="72" />
+          <el-empty v-else :description="t('workbench.noTrend')" :image-size="72" />
         </section>
-        <section class="wb-panel">
+        <section id="overview-issues" class="wb-panel">
           <header
             ><div
               ><h2>{{ t('workbench.todo') }}</h2
@@ -158,6 +170,7 @@
           >
         </section>
         <WorkbenchCoverage
+          id="overview-coverage"
           v-if="range"
           :site-id="siteId"
           :server-id="serverId"
@@ -400,7 +413,8 @@ const trendChart = computed<EChartsOption>(() => {
         type: 'line',
         name: t(today ? 'analytics.period.today' : 'analytics.metrics.pv'),
         smooth: true,
-        showSymbol: false,
+        showSymbol: true,
+        symbolSize: 6,
         areaStyle: { opacity: 0.14 },
         lineStyle: { width: 3 },
         markPoint: current.size
@@ -421,7 +435,8 @@ const trendChart = computed<EChartsOption>(() => {
               type: 'line' as const,
               name: t('workbench.yesterday'),
               smooth: true,
-              showSymbol: false,
+              showSymbol: true,
+              symbolSize: 6,
               lineStyle: { type: 'dashed' as const },
               data: ticks.map((time) =>
                 old.has(hourLabel(time)) ? String(old.get(hourLabel(time))) : null
@@ -517,12 +532,84 @@ const updatedAt = computed(() =>
 </script>
 
 <style scoped>
+.overview-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.coverage-notice {
+  display: flex;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  color: var(--workspace-ink);
+  background: var(--el-color-warning-light-9);
+  border: 1px solid var(--el-color-warning-light-7);
+  border-radius: 10px;
+  align-items: center;
+  gap: 8px;
+}
+
+.coverage-notice a,
+.mobile-issues {
+  font-weight: 600;
+  color: var(--workspace-accent);
+}
+
+.mobile-issues {
+  display: none;
+}
+
+@media (width <= 767px) {
+  .mobile-issues {
+    display: inline-flex;
+    margin-bottom: 12px;
+  }
+}
+
 .overview-updated {
   font-size: 13px;
   color: var(--workspace-muted);
 }
 
 @media (width <= 640px) {
+  @media (width <= 767px) {
+    .mobile-issues {
+      display: inline-flex;
+      margin-bottom: 12px;
+    }
+  }
+
+  .overview-filters {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .coverage-notice {
+    display: flex;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    color: var(--workspace-ink);
+    background: var(--el-color-warning-light-9);
+    border: 1px solid var(--el-color-warning-light-7);
+    border-radius: 10px;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .coverage-notice a,
+  .mobile-issues {
+    font-weight: 600;
+    color: var(--workspace-accent);
+  }
+
+  .mobile-issues {
+    display: none;
+  }
+
   .overview-updated {
     flex-basis: 100%;
   }
