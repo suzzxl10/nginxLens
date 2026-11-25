@@ -6,9 +6,6 @@
         v-model:site-id="siteId"
         v-model:server-id="serverId"
       />
-      <span v-if="data?.updatedAtEpochMillis" class="wb-fresh">{{
-        t('analytics.updatedAt', { time: updatedAt })
-      }}</span>
       <router-link
         v-if="offline.length && router.hasRoute('NginxLensServer')"
         class="wb-offline"
@@ -18,6 +15,9 @@
       </router-link>
     </template>
     <template #actions>
+      <span v-if="data?.updatedAtEpochMillis" class="overview-updated">{{
+        t('analytics.updatedAt', { time: updatedAt })
+      }}</span>
       <el-select v-model="period" class="wb-period" :aria-label="t('workbench.period')">
         <template #prefix><Icon icon="ep:calendar" /></template>
         <template #label="{ label }"
@@ -59,8 +59,13 @@
               }}</p></div
             ></header
           >
+          <ReportPanelRetry
+            v-if="panelRetries.series"
+            :busy="panelRetries.series.busy"
+            @retry="panelRetries.series.retry()"
+          />
           <Echart
-            v-if="series.length || previousSeries.length"
+            v-else-if="series.length || previousSeries.length"
             :options="trendChart"
             height="370px"
             not-merge
@@ -98,8 +103,13 @@
               ><p>{{ t('workbench.pathsHint') }}</p></div
             ></header
           >
+          <ReportPanelRetry
+            v-if="panelRetries.paths"
+            :busy="panelRetries.paths.busy"
+            @retry="panelRetries.paths.retry()"
+          />
           <WorkbenchRanking
-            v-if="pathRows.length"
+            v-else-if="pathRows.length"
             :rows="pathRows"
             :total="data?.requestCount || 0"
             ordered
@@ -113,7 +123,17 @@
               ><p>{{ t('analytics.overview.visitorScope') }}</p></div
             ></header
           >
-          <WorkbenchDonut :rows="referrers" :unit="t('workbench.requests')" :empty="visitorEmpty" />
+          <ReportPanelRetry
+            v-if="panelRetries.visitors"
+            :busy="panelRetries.visitors.busy"
+            @retry="panelRetries.visitors.retry()"
+          />
+          <WorkbenchDonut
+            v-else
+            :rows="referrers"
+            :unit="t('workbench.requests')"
+            :empty="visitorEmpty"
+          />
         </section>
         <section class="wb-panel region-panel"
           ><header
@@ -122,7 +142,16 @@
               ><p>{{ t('workbench.regionsHint') }}</p></div
             ></header
           >
-          <WorkbenchRanking v-if="regions.length" :rows="regions" :total="refTotal.toString()" />
+          <ReportPanelRetry
+            v-if="panelRetries.visitors"
+            :busy="panelRetries.visitors.busy"
+            @retry="panelRetries.visitors.retry()"
+          />
+          <WorkbenchRanking
+            v-else-if="regions.length"
+            :rows="regions"
+            :total="refTotal.toString()"
+          />
           <el-empty v-else :description="visitorEmpty" :image-size="64" />
           <router-link class="wb-link" :to="{ path: '/nginxlens/visitors', query: reportQuery }"
             >{{ t('workbench.seeVisitors') }} →</router-link
@@ -138,7 +167,6 @@
           :coverage="data?.coverage"
         />
       </div>
-      <p class="updated-at">{{ t('analytics.updatedAt', { time: updatedAt }) }}</p>
     </AnalyticsReportState>
   </AnalyticsPageShell>
 </template>
@@ -148,6 +176,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import type { EChartsOption } from 'echarts'
 import { brandColor } from '@/config/theme'
 import { Echart } from '@/components/Echart'
+import ReportPanelRetry from '../analytics/components/ReportPanelRetry.vue'
 import AnalyticsMetricGrid from '../analytics/components/AnalyticsMetricGrid.vue'
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
 import WorkbenchDonut from '../analytics/components/WorkbenchDonut.vue'
@@ -171,6 +200,7 @@ defineOptions({ name: 'NginxLensOverview' })
 const { t } = useI18n()
 const router = useRouter()
 const {
+  panelRetries,
   filterProps,
   stateProps,
   siteId,
@@ -485,3 +515,16 @@ const updatedAt = computed(() =>
     : t('analytics.waitingData')
 )
 </script>
+
+<style scoped>
+.overview-updated {
+  font-size: 13px;
+  color: var(--workspace-muted);
+}
+
+@media (width <= 640px) {
+  .overview-updated {
+    flex-basis: 100%;
+  }
+}
+</style>

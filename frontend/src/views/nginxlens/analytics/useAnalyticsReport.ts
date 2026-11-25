@@ -5,6 +5,9 @@ import * as ServerApi from '@/api/nginxlens/server'
 import { hasPermission } from '@/directives/permission/hasPermi'
 import { dailyRange, dateInTimezone, periodRange } from './timeRange'
 
+type OverviewPanel = 'series' | 'paths' | 'visitors'
+type PanelRetry = { busy: boolean; retry: () => Promise<void> }
+
 type ReportScope = { siteId: string; serverId: string; period: 'today' | 'week' | 'month' }
 
 export const readReportScope = (query: LocationQuery): ReportScope | undefined => {
@@ -54,6 +57,7 @@ export const useAnalyticsReport = (
     }
     return undefined
   })
+  const panelRetries = ref<Partial<Record<OverviewPanel, PanelRetry>>>({})
   let requestVersion = 0
   let siteVersion = 0
   let serverVersion = 0
@@ -109,6 +113,7 @@ export const useAnalyticsReport = (
 
   const refreshReport = async (keepVisible: boolean): Promise<void> => {
     const version = ++requestVersion
+    panelRetries.value = {}
     if (!keepVisible || !siteId.value) {
       data.value = undefined
       series.value = []
@@ -159,20 +164,55 @@ export const useAnalyticsReport = (
       }
       data.value = report
       range.value = selectedRange
-      const [points, ranking, visitors, nodes] = await Promise.all([
+      const fetchSeries = () =>
         AnalyticsApi.getSeries({
           ...params,
           startEpochMillis:
             mode === 'realtime' ? params.endEpochMillis - 30 * 60000 : params.startEpochMillis,
           granularity: mode === 'realtime' ? 'minute' : 'hour',
-          timezone: timezone.value
-        }),
-        mode === 'overview' || mode === 'realtime'
-          ? AnalyticsApi.getPaths({ ...params, sort: 'requests' })
-          : [],
-        mode === 'overview'
-          ? AnalyticsApi.getVisitorStats(params).catch(() => undefined)
-          : undefined,
+          timezone: report.timezone || timezone.value
+        })
+      const fetchPaths = () => AnalyticsApi.getPaths({ ...params, sort: 'requests' })
+      if (mode === 'overview') {
+        const loadPanel = async <T>(
+          key: OverviewPanel,
+          fetch: () => Promise<T>,
+          apply: (result: T) => void
+        ) => {
+          if (version !== requestVersion || disposed || panelRetries.value[key]?.busy) return
+          const previous = panelRetries.value[key]
+          if (previous) previous.busy = true
+          try {
+            const result = await fetch()
+            if (version !== requestVersion || disposed) return
+            apply(result)
+            delete panelRetries.value[key]
+          } catch {
+            if (version === requestVersion && !disposed) {
+              panelRetries.value[key] = { busy: false, retry: () => loadPanel(key, fetch, apply) }
+            }
+          }
+        }
+        await Promise.all([
+          loadPanel('series', fetchSeries, (rows) => {
+            series.value = rows
+          }),
+          loadPanel('paths', fetchPaths, (rows) => {
+            paths.value = rows
+          }),
+          loadPanel(
+            'visitors',
+            () => AnalyticsApi.getVisitorStats(params),
+            (result) => {
+              visitorRows.value = result.rows
+            }
+          )
+        ])
+        return
+      }
+      const [points, ranking, nodes] = await Promise.all([
+        fetchSeries(),
+        mode === 'realtime' ? fetchPaths() : [],
         mode === 'errors' || mode === 'realtime'
           ? AnalyticsApi.getServerMetrics({ ...params, errors: mode === 'errors' }).catch(
               () => undefined
@@ -180,12 +220,9 @@ export const useAnalyticsReport = (
           : undefined
       ])
       if (version !== requestVersion || disposed) return
-      data.value = report
       series.value = points
-      visitorRows.value = visitors?.rows
       paths.value = ranking
       serverMetrics.value = nodes
-      range.value = selectedRange
     } catch {
       if (version === requestVersion && !disposed) error.value = true
     } finally {
@@ -286,6 +323,7 @@ export const useAnalyticsReport = (
     timezone: timezone.value
   }))
   return {
+    panelRetries,
     filterProps,
     stateProps,
     sites,
