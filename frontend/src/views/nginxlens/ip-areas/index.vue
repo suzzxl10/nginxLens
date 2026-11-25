@@ -173,12 +173,14 @@
 </template>
 
 <script setup lang="ts">
+import { useRoute } from 'vue-router'
 import * as api from '@/api/nginxlens/request'
 import download from '@/utils/download'
 
 defineOptions({ name: 'NginxLensIpAreas' })
 const { t } = useI18n()
 const message = useMessage()
+const route = useRoute()
 const query = reactive<{
   ip: string
   status: 'normal' | 'abnormal' | 'unmarked' | ''
@@ -306,7 +308,19 @@ const save = async () => {
     saving.value = false
   }
 }
-onMounted(load)
+watch(
+  () => [route.path, route.query.ip],
+  ([path, ip]) => {
+    if (path !== '/nginxlens/ip-areas') return
+    if (typeof ip === 'string' && ip.trim()) {
+      query.ip = ip.trim()
+      query.status = ''
+      query.pageNo = 1
+    }
+    void load()
+  },
+  { immediate: true }
+)
 </script>
 <style scoped>
 .ip-toolbar {

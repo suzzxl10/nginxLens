@@ -205,7 +205,19 @@
             </el-button>
           </template>
         </el-table-column>
-        <el-table-column prop="clientIp" label="IP" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="clientIp" label="IP" min-width="180" show-overflow-tooltip>
+          <template #default="{ row }">
+            <el-button
+              v-if="canViewIpAreas && row.clientIp"
+              link
+              type="primary"
+              @click="openIpArea(row.clientIp)"
+            >
+              {{ row.clientIp }}
+            </el-button>
+            <span v-else>{{ row.clientIp || '—' }}</span>
+          </template>
+        </el-table-column>
         <el-table-column
           :label="t('analytics.request.ipArea')"
           min-width="260"
@@ -274,7 +286,17 @@
           <el-descriptions-item :label="t('analytics.request.server')">{{
             detail.serverId
           }}</el-descriptions-item>
-          <el-descriptions-item label="IP">{{ detail.clientIp }}</el-descriptions-item>
+          <el-descriptions-item label="IP">
+            <el-button
+              v-if="canViewIpAreas && detail.clientIp"
+              link
+              type="primary"
+              @click="openIpArea(detail.clientIp)"
+            >
+              {{ detail.clientIp }}
+            </el-button>
+            <span v-else>{{ detail.clientIp || '—' }}</span>
+          </el-descriptions-item>
           <el-descriptions-item :label="t('analytics.request.ipArea')">
             {{ detail.clientIpArea || t('analytics.visitors.labels._unknown') }}
             <el-button
@@ -352,6 +374,12 @@ const router = useRouter()
 const scope = readRequestScope(router.currentRoute.value.query)
 const message = useMessage()
 const canEditIpArea = hasPermission(['nginxlens:settings:update'])
+const canViewIpAreas =
+  hasPermission(['nginxlens:settings:query']) &&
+  router.getRoutes().some((route) => route.path === '/nginxlens/ip-areas')
+const openIpArea = (ip: string) => {
+  void router.push({ path: '/nginxlens/ip-areas', query: { ip } })
+}
 const areaVisible = ref(false)
 const areaCountry = ref('')
 const areaName = ref('')
