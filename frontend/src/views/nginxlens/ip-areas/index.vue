@@ -4,30 +4,33 @@
       ><h1>{{ t('ipAreas.title') }}</h1></header
     >
     <ContentWrap>
-      <div class="ip-excel">
-        <el-button
-          v-hasPermi="['nginxlens:settings:query']"
-          :loading="exporting"
-          @click="exportExcel"
-        >
-          {{ t('ipAreas.export') }}
-        </el-button>
-        <el-button
-          v-hasPermi="['nginxlens:settings:update']"
-          :loading="importing"
-          @click="fileInput?.click()"
-        >
-          {{ t('ipAreas.import') }}
-        </el-button>
-        <input ref="fileInput" type="file" accept=".xlsx,.xls" hidden @change="importExcel" />
+      <div class="ip-toolbar">
+        <el-form :inline="true" class="ip-search" @submit.prevent="search">
+          <el-form-item label="IP">
+            <el-input v-model="query.ip" clearable @keyup.enter="search" />
+          </el-form-item>
+          <el-form-item>
+            <el-button native-type="submit">{{ t('common.query') }}</el-button>
+          </el-form-item>
+        </el-form>
+        <div class="ip-excel">
+          <el-button
+            v-hasPermi="['nginxlens:settings:query']"
+            :loading="exporting"
+            @click="exportExcel"
+          >
+            {{ t('ipAreas.export') }}
+          </el-button>
+          <el-button
+            v-hasPermi="['nginxlens:settings:update']"
+            :loading="importing"
+            @click="fileInput?.click()"
+          >
+            {{ t('ipAreas.import') }}
+          </el-button>
+          <input ref="fileInput" type="file" accept=".xlsx,.xls" hidden @change="importExcel" />
+        </div>
       </div>
-      <p>{{ t('ipAreas.excelHint') }}</p>
-      <el-form :inline="true" @submit.prevent="search">
-        <el-form-item label="IP">
-          <el-input v-model="query.ip" clearable @keyup.enter="search" />
-        </el-form-item>
-        <el-button native-type="submit">{{ t('common.query') }}</el-button>
-      </el-form>
       <div v-if="failed" role="alert">
         {{ t('analytics.loadError') }}
         <el-button link type="primary" @click="load">{{ t('analytics.retry') }}</el-button>
@@ -59,7 +62,7 @@
         <el-table-column :label="t('ipAreas.area')" min-width="180">
           <template #default="{ row }">{{ row.area || '—' }}</template>
         </el-table-column>
-        <el-table-column :label="t('common.action')" width="150">
+        <el-table-column :label="t('table.action')" width="150">
           <template #default="{ row }">
             <el-button
               v-hasPermi="['nginxlens:settings:update']"
@@ -258,10 +261,22 @@ const save = async () => {
 onMounted(load)
 </script>
 <style scoped>
+.ip-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.ip-search :deep(.el-form-item) {
+  margin-bottom: 0;
+}
+
 .ip-excel {
   display: flex;
   gap: 8px;
-  margin-bottom: 16px;
 }
 
 .ip-excel :deep(.el-button + .el-button) {

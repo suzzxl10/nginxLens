@@ -3,8 +3,6 @@ export default {
     export: 'Export Excel',
     import: 'Import Excel',
     importSuccess: 'Import complete',
-    excelHint:
-      'Export the spreadsheet, edit the existing IP rows and import it to replace their location, status and reason.',
     status: 'Status',
     reason: 'Reason',
     classify: 'Set status',
