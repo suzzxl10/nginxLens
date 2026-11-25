@@ -2,13 +2,10 @@
   <section class="analytics-page" :aria-labelledby="titleId">
     <header class="workspace-page-heading">
       <div>
-        <span class="analytics-page__eyebrow">{{ eyebrow }}</span>
         <h1 :id="titleId">{{ title }}</h1>
       </div>
       <div v-if="$slots.actions || $slots.filters" class="analytics-page__actions">
-        <Teleport v-if="active && $slots.filters" :to="toolbar || 'body'" :disabled="!toolbar"
-          ><slot name="filters"></slot
-        ></Teleport>
+        <slot name="filters"></slot>
         <slot name="actions"></slot>
       </div>
     </header>
@@ -19,14 +16,6 @@
 </template>
 
 <script setup lang="ts">
-const toolbar = inject<Ref<HTMLElement | null> | null>('workbenchToolbar', null)
-const active = ref(true)
-onActivated(() => {
-  active.value = true
-})
-onDeactivated(() => {
-  active.value = false
-})
 withDefaults(
   defineProps<{
     titleId?: string
@@ -50,11 +39,9 @@ const { t } = useI18n()
   color: var(--workspace-ink);
   background: transparent;
 }
-.analytics-page__eyebrow {
-  display: none;
-}
 .analytics-page__actions {
   display: flex;
+  width: 100%;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
@@ -75,10 +62,5 @@ const { t } = useI18n()
   color: var(--workspace-ink);
   background: var(--workspace-accent-bg);
   border-radius: 8px;
-}
-@media (width <= 767px) {
-  .analytics-page__actions {
-    width: 100%;
-  }
 }
 </style>

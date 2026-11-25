@@ -10,7 +10,6 @@
         @click="appStore.setCollapse(!appStore.getCollapse)"
         ><Icon :icon="appStore.getCollapse ? 'ep:expand' : 'ep:fold'" :size="19"
       /></el-button>
-      <div ref="toolbar" class="console-shell__filters"></div>
       <Breadcrumb class="console-shell__breadcrumb" />
       <div class="console-shell__account">
         <TenantVisit v-if="canVisitTenant" />
@@ -70,8 +69,6 @@ import { useMediaQuery } from '@vueuse/core'
 defineOptions({ name: 'ConsoleShell' })
 const appStore = useAppStore()
 const compact = useMediaQuery('(max-width: 860px)')
-const toolbar = ref<HTMLElement | null>(null)
-provide('workbenchToolbar', toolbar)
 const canVisitTenant = computed(
   () => import.meta.env.VITE_APP_TENANT_ENABLE === 'true' && checkPermi(['system:tenant:visit'])
 )
@@ -96,19 +93,6 @@ const canVisitTenant = computed(
     min-width: 0;
     background: var(--workspace-surface);
     border-bottom: 1px solid var(--workspace-line);
-  }
-  &__filters {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    min-width: 0;
-  }
-  &__filters:empty {
-    display: none;
-  }
-  &__header:has(&__filters:not(:empty)) &__breadcrumb {
-    display: none;
   }
   &__account {
     display: flex;
@@ -274,14 +258,6 @@ const canVisitTenant = computed(
     }
     &__main {
       grid-area: 3/1;
-    }
-    &__filters {
-      width: 100%;
-    }
-    &__filters :deep(.site-filter),
-    &__filters :deep(.server-filter) {
-      flex: 1 1 120px;
-      width: auto;
     }
     &__nav-toggle,
     &__breadcrumb {

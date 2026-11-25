@@ -102,12 +102,15 @@ a:focus-visible,
   margin: 0 0 20px;
 
   h1 {
-    margin: 0;
-    font-size: clamp(24px, 2.2vw, 28px);
-    font-weight: 800;
-    line-height: 1.2;
-    letter-spacing: -0.03em;
-    color: var(--workspace-ink);
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+    border: 0;
   }
 
   p {
@@ -116,6 +119,11 @@ a:focus-visible,
     line-height: 1.7;
     color: var(--workspace-muted);
   }
+}
+
+.workspace-page-heading:has(> h1:only-child),
+.workspace-page-heading:has(> div:only-child > h1:only-child) {
+  margin-bottom: 0;
 }
 
 .v-layout {
