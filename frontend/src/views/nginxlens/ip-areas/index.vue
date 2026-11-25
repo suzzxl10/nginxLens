@@ -48,8 +48,8 @@
         <el-button link type="primary" @click="load">{{ t('analytics.retry') }}</el-button>
       </div>
       <el-table v-else v-loading="loading" :data="rows" row-key="ip">
-        <el-table-column prop="ip" label="IP" min-width="180" />
-        <el-table-column :label="t('ipAreas.status')" min-width="110">
+        <el-table-column prop="ip" label="IP" width="175" show-overflow-tooltip />
+        <el-table-column :label="t('ipAreas.status')" width="95">
           <template #default="{ row }">
             {{
               t(
@@ -62,19 +62,21 @@
             }}
           </template>
         </el-table-column>
-        <el-table-column
-          prop="reason"
-          :label="t('ipAreas.reason')"
-          min-width="160"
-          show-overflow-tooltip
-        />
-        <el-table-column :label="t('ipAreas.country')" min-width="140">
-          <template #default="{ row }">{{ row.country || '—' }}</template>
+        <el-table-column :label="t('ipAreas.reason')" min-width="240">
+          <template #default="{ row }">
+            <el-popover v-if="row.reason" trigger="click" placement="top" :width="360">
+              <div class="ip-reason-content">{{ row.reason }}</div>
+              <template #reference>
+                <button type="button" class="ip-reason">{{ row.reason }}</button>
+              </template>
+            </el-popover>
+            <span v-else>—</span>
+          </template>
         </el-table-column>
-        <el-table-column :label="t('ipAreas.area')" min-width="180">
+        <el-table-column :label="t('ipAreas.area')" width="180" show-overflow-tooltip>
           <template #default="{ row }">{{ row.area || '—' }}</template>
         </el-table-column>
-        <el-table-column :label="t('table.action')" width="150">
+        <el-table-column :label="t('table.action')" width="135">
           <template #default="{ row }">
             <el-button
               v-hasPermi="['nginxlens:settings:update']"
@@ -303,6 +305,25 @@ onMounted(load)
 
 .ip-status {
   width: 140px;
+}
+
+.ip-reason {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+.ip-reason-content {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .ip-excel {
