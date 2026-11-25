@@ -155,17 +155,8 @@
             placeholder="4xx / 5xx"
           >
             <el-option label="4xx" :value="4" />
-            <el-option label="5xx" :value="5" />
-          </el-select>
-          <el-input-number
-            v-if="!filters.statusClass"
-            v-model="filters.status"
-            :min="100"
-            :max="599"
-            :precision="0"
-            :controls="false"
-            :placeholder="t('analytics.request.exactCode')"
-        /></el-form-item>
+            <el-option label="5xx" :value="5" /> </el-select
+        ></el-form-item>
         <el-form-item :label="t('analytics.request.timeRange')"
           ><el-date-picker
             v-model="dates"
@@ -413,7 +404,7 @@ const serverError = ref(false)
 const canListServers = hasPermission(['nginxlens:server:query'])
 const policy = ref<Awaited<ReturnType<typeof RequestApi.getRequestPolicy>>>()
 const policyError = ref(false)
-const filters = reactive<{ path: string; clientIp: string; status?: number; statusClass?: 4 | 5 }>({
+const filters = reactive<{ path: string; clientIp: string; statusClass?: 4 | 5 }>({
   path: scope?.path || '',
   statusClass: scope?.statusClass,
   clientIp: ''
@@ -560,13 +551,12 @@ const search = () => {
     endEpochMillis: end,
     path: filters.path.trim() || undefined,
     clientIp: filters.clientIp.trim() || undefined,
-    status: filters.statusClass ? undefined : filters.status,
     statusClass: filters.statusClass || undefined
   }
   void load()
 }
 const reset = () => {
-  Object.assign(filters, { path: '', clientIp: '', status: undefined, statusClass: undefined })
+  Object.assign(filters, { path: '', clientIp: '', statusClass: undefined })
   dates.value = initialDates()
   search()
 }
