@@ -21,6 +21,9 @@
               <el-option :label="t('ipAreas.unmarked')" value="unmarked" />
             </el-select>
           </el-form-item>
+          <el-form-item :label="t('ipAreas.reason')">
+            <el-input v-model="query.reason" maxlength="500" clearable @keyup.enter="search" />
+          </el-form-item>
           <el-form-item>
             <el-button native-type="submit">{{ t('common.query') }}</el-button>
           </el-form-item>
@@ -184,10 +187,11 @@ const message = useMessage()
 const route = useRoute()
 const query = reactive<{
   ip: string
+  reason: string
   status: 'normal' | 'abnormal' | 'unmarked' | ''
   pageNo: number
   pageSize: number
-}>({ ip: '', status: '', pageNo: 1, pageSize: 10 })
+}>({ ip: '', reason: '', status: '', pageNo: 1, pageSize: 10 })
 const rows = ref<api.IpAreaRow[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -217,6 +221,7 @@ const load = async () => {
     const result = await api.getIpAreaPage({
       ...query,
       ip: query.ip.trim() || undefined,
+      reason: query.reason.trim() || undefined,
       status: query.status || undefined
     })
     if (current !== version) return
@@ -239,6 +244,7 @@ const exportExcel = async () => {
     download.excel(
       await api.exportIpAreas({
         ip: query.ip.trim() || undefined,
+        reason: query.reason.trim() || undefined,
         status: query.status || undefined
       }),
       'ip-areas.xlsx'
@@ -316,6 +322,7 @@ watch(
     if (typeof ip === 'string' && ip.trim()) {
       query.ip = ip.trim()
       query.status = ''
+      query.reason = ''
       query.pageNo = 1
     }
     void load()

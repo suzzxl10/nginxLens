@@ -44,22 +44,23 @@ public class IpAreaRuleService {
                 .forEach(ip -> mapper.insertPending(tenantId, ip));
     }
 
-    public PageResult<IpAreaRuleDO> page(PageParam page, String ip, String status) {
-        return mapper.selectPage(page, filter(ip, status));
+    public PageResult<IpAreaRuleDO> page(PageParam page, String ip, String status, String reason) {
+        return mapper.selectPage(page, filter(ip, status, reason));
     }
 
-    public List<IpAreaRuleDO> listFiltered(String ip, String status) {
-        return mapper.selectList(filter(ip, status));
+    public List<IpAreaRuleDO> listFiltered(String ip, String status, String reason) {
+        return mapper.selectList(filter(ip, status, reason));
     }
 
-    private LambdaQueryWrapperX<IpAreaRuleDO> filter(String ip, String status) {
+    private LambdaQueryWrapperX<IpAreaRuleDO> filter(String ip, String status, String reason) {
         if (status != null && !List.of("normal", "abnormal", "unmarked").contains(status)) {
             throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
                     new com.suzzxl.framework.common.exception.ErrorCode(1012001011, "IP 状态筛选条件无效"));
         }
         var query = new LambdaQueryWrapperX<IpAreaRuleDO>()
                 .eq(IpAreaRuleDO::getTenantId, SettingsServiceImpl.currentTenantId())
-                .likeIfPresent(IpAreaRuleDO::getIp, ip);
+                .likeIfPresent(IpAreaRuleDO::getIp, ip)
+                .likeIfPresent(IpAreaRuleDO::getReason, reason == null ? null : reason.trim());
         if ("unmarked".equals(status)) query.isNull(IpAreaRuleDO::getIsNormal);
         if ("normal".equals(status)) query.eq(IpAreaRuleDO::getIsNormal, true);
         if ("abnormal".equals(status)) query.eq(IpAreaRuleDO::getIsNormal, false);

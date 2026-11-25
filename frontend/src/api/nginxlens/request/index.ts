@@ -52,6 +52,7 @@ export const getIpAreaPage = (params: {
   pageSize: number
   ip?: string
   status?: 'normal' | 'abnormal' | 'unmarked'
+  reason?: string
 }) =>
   request.get<{ list: IpAreaRow[]; total: number }>({
     url: '/nginxlens/requests/ip-area/page',
@@ -64,6 +65,7 @@ export const classifyIp = (data: { ip: string; isNormal: boolean | null; reason:
 export const exportIpAreas = (params: {
   ip?: string
   status?: 'normal' | 'abnormal' | 'unmarked'
+  reason?: string
 }) => request.download<Blob>({ url: '/nginxlens/requests/ip-area/excel', params })
 export const importIpAreas = (file: File) => {
   const data = new FormData()
