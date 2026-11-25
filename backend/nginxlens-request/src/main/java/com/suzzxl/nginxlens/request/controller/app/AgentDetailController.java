@@ -93,6 +93,20 @@ public class AgentDetailController {
         }).toList());
     }
 
+    @PostMapping("/ip-areas/register")
+    @PermitAll
+    @TenantIgnore
+    @ApiAccessLog(enable = false)
+    public CommonResult<Boolean> registerIpAreas(@RequestHeader("X-Agent-Id") Long serverId,
+            @RequestHeader("X-Agent-Token") String credential, @Valid @RequestBody IpQuery request,
+            HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        AgentDO agent = credentials.authenticate(serverId, credential);
+        if (agent == null) return error(401, "Agent 认证失败");
+        ipRules.register(agent.getTenantId(), request.ips());
+        return success(true);
+    }
+
     @PostMapping("/ip-areas")
     @PermitAll
     @TenantIgnore

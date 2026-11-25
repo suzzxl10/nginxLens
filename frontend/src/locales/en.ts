@@ -1,4 +1,10 @@
 export default {
+  ipAreas: {
+    title: 'IP locations',
+    country: 'Country or region',
+    area: 'Location',
+    edit: 'Edit IP location'
+  },
   workbench: {
     retentionHeading: 'Data retention',
     serverHeading: 'Servers and Agents',

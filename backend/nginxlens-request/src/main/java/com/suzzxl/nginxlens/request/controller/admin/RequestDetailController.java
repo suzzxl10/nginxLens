@@ -3,6 +3,7 @@ package com.suzzxl.nginxlens.request.controller.admin;
 import com.suzzxl.framework.apilog.core.annotation.ApiAccessLog;
 import com.suzzxl.framework.common.pojo.CommonResult;
 import com.suzzxl.framework.common.pojo.PageResult;
+import com.suzzxl.framework.common.pojo.PageParam;
 import com.suzzxl.nginxlens.request.controller.admin.vo.RequestPageReqVO;
 import com.suzzxl.nginxlens.request.controller.admin.vo.RequestRespVO;
 import com.suzzxl.nginxlens.request.controller.admin.vo.RequestPolicyRespVO;
@@ -20,6 +21,7 @@ import static com.suzzxl.framework.common.pojo.CommonResult.success;
 @RequestMapping("/nginxlens/requests")
 @Validated
 public class RequestDetailController {
+    public record IpAreaRow(String ip, String country, String area) {}
     private final RequestDetailService service;
     private final SettingsService settings;
     private final IpAreaRuleService ipRules;
@@ -33,6 +35,16 @@ public class RequestDetailController {
     public CommonResult<Boolean> saveIpArea(@Valid @RequestBody IpAreaRuleSaveVO request) {
         ipRules.save(request);
         return success(true);
+    }
+
+    @GetMapping("/ip-area/page")
+    @PreAuthorize("@ss.hasPermission('nginxlens:settings:query')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<PageResult<IpAreaRow>> ipAreas(
+            @Valid PageParam page, @RequestParam(required = false) String ip) {
+        var result = ipRules.page(page, ip);
+        return success(new PageResult<>(result.getList().stream()
+                .map(row -> new IpAreaRow(row.getIp(), row.getCountry(), row.getArea())).toList(), result.getTotal()));
     }
 
     @GetMapping("/policy")

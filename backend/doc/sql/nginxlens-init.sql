@@ -526,6 +526,11 @@ CREATE TABLE IF NOT EXISTS nl_ip_area_rule (
   UNIQUE KEY uk_nl_ip_area_rule (tenant_id, ip)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户维护的 IP 归属地规则';
 
+-- ===== 028-ip-area-menu.sql =====
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show)
+SELECT 'IP 归属地', '', 2, 10, 0, '/nginxlens/ip-areas', 'ep:location', 'nginxlens/ip-areas/index', 'NginxLensIpAreas', 0, b'1', b'1', b'1'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE component = 'nginxlens/ip-areas/index' AND deleted = b'0');
+
 -- ===== 014-flatten-business-menus.sql =====
 -- 在 002、004、007、009 和 012 完成后执行。执行前备份并核对重复菜单和角色授权。
 -- 原菜单 ID 和按钮子节点保持不变；仅移动本产品已知页面，路由地址保持不变。

@@ -10,6 +10,11 @@ import org.apache.ibatis.annotations.Param;
 public interface IpAreaRuleMapper extends BaseMapperX<IpAreaRuleDO> {
     @Insert("""
             INSERT IGNORE INTO nl_ip_area_rule (tenant_id, ip, country, area)
+            VALUES (#{tenantId}, #{ip}, '', '')
+            """)
+    int insertPending(@Param("tenantId") Long tenantId, @Param("ip") String ip);
+    @Insert("""
+            INSERT IGNORE INTO nl_ip_area_rule (tenant_id, ip, country, area)
             VALUES (#{tenantId}, #{ip}, #{country}, #{area})
             """)
     int insertAutomatic(@Param("tenantId") Long tenantId, @Param("ip") String ip,

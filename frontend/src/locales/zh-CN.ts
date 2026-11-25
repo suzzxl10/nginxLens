@@ -1,4 +1,10 @@
 export default {
+  ipAreas: {
+    title: 'IP 归属地',
+    country: '国家或地区',
+    area: '完整归属地',
+    edit: '编辑 IP 归属地'
+  },
   workbench: {
     retentionHeading: '数据保留',
     serverHeading: '服务器与 Agent',

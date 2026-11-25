@@ -10,6 +10,8 @@ import com.suzzxl.nginxlens.settings.service.SettingsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
+import com.suzzxl.framework.common.pojo.PageParam;
+import com.suzzxl.framework.common.pojo.PageResult;
 
 @Service
 public class IpAreaRuleService {
@@ -33,6 +35,19 @@ public class IpAreaRuleService {
         List<String> normalized = addresses.stream().map(RequestDetailServiceImpl::normalizeIp).distinct().toList();
         return mapper.selectList(new LambdaQueryWrapperX<IpAreaRuleDO>()
                 .eq(IpAreaRuleDO::getTenantId, tenantId).in(IpAreaRuleDO::getIp, normalized));
+    }
+
+    @TenantIgnore
+    @Transactional(rollbackFor = Exception.class)
+    public void register(Long tenantId, List<String> addresses) {
+        addresses.stream().map(RequestDetailServiceImpl::normalizeIp).distinct()
+                .forEach(ip -> mapper.insertPending(tenantId, ip));
+    }
+
+    public PageResult<IpAreaRuleDO> page(PageParam page, String ip) {
+        return mapper.selectPage(page, new LambdaQueryWrapperX<IpAreaRuleDO>()
+                .eq(IpAreaRuleDO::getTenantId, SettingsServiceImpl.currentTenantId())
+                .likeIfPresent(IpAreaRuleDO::getIp, ip).orderByDesc(IpAreaRuleDO::getId));
     }
 
     @TenantIgnore
