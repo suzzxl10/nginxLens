@@ -1,6 +1,6 @@
 <template>
   <AnalyticsPageShell eyebrow="" :title="t('analytics.overview.title')">
-    <template #actions>
+    <template #filters>
       <div class="overview-filters">
         <AnalyticsReportFilters
           v-bind="filterProps"

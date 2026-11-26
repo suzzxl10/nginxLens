@@ -4,7 +4,11 @@
       <div>
         <h1 :id="titleId">{{ title }}</h1>
       </div>
-      <div v-if="$slots.actions || $slots.filters" class="analytics-page__actions">
+      <div
+        v-if="$slots.actions || $slots.filters"
+        class="analytics-page__actions"
+        :class="{ 'analytics-page__filters': $slots.filters }"
+      >
         <slot name="filters"></slot>
         <slot name="actions"></slot>
       </div>
@@ -45,6 +49,20 @@ const { t } = useI18n()
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+.analytics-page__filters {
+  min-width: 0;
+  padding: 10px 14px;
+  background: var(--workspace-surface);
+  border: 1px solid var(--workspace-line);
+  border-radius: var(--workspace-panel-radius);
+}
+.analytics-page__filters :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+.analytics-page__filters :deep(.el-date-editor.el-input) {
+  width: 156px;
+  max-width: 100%;
 }
 .analytics-page__notice {
   padding: 15px 18px;
