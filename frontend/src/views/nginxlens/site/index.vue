@@ -4,25 +4,27 @@
       <div
         ><h1>{{ t('workbench.sitesHeading') }}</h1></div
       >
-      <el-button type="primary" v-hasPermi="['nginxlens:site:create']" @click="openCreate">
-        <Icon icon="ep:plus" class="mr-5px" />{{ t('site.add') }}
-      </el-button>
     </header>
     <WorkbenchCollectionMetrics kind="sites" :total="loading || loadError ? undefined : total" />
     <section class="resource-list">
-      <el-form :inline="true" @submit.prevent="search">
-        <el-form-item :label="t('site.name')">
-          <el-input
-            v-model="query.name"
-            :placeholder="t('site.searchPlaceholder')"
-            clearable
-            @keyup.enter="search"
-          />
-        </el-form-item>
-        <el-form-item
-          ><el-button native-type="submit">{{ t('common.query') }}</el-button></el-form-item
-        >
-      </el-form>
+      <div class="site-toolbar">
+        <el-form :inline="true" @submit.prevent="search">
+          <el-form-item :label="t('site.name')">
+            <el-input
+              v-model="query.name"
+              :placeholder="t('site.searchPlaceholder')"
+              clearable
+              @keyup.enter="search"
+            />
+          </el-form-item>
+          <el-form-item
+            ><el-button native-type="submit">{{ t('common.query') }}</el-button></el-form-item
+          >
+        </el-form>
+        <el-button type="primary" v-hasPermi="['nginxlens:site:create']" @click="openCreate">
+          <Icon icon="ep:plus" class="mr-5px" />{{ t('site.add') }}
+        </el-button>
+      </div>
       <div v-if="loadError" class="site-error" role="alert">
         {{ t('site.loadError') }}
         <el-button link type="primary" @click="loadSites">{{ t('site.retry') }}</el-button>
@@ -235,6 +237,14 @@ onMounted(() => {
 })
 </script>
 <style scoped lang="scss">
+.site-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .site-error {
   padding: 24px 0;
   color: var(--el-color-danger);
