@@ -37,8 +37,20 @@ export const useTagsViewStore = defineStore('tagsView', {
     },
     // 新增tag
     addVisitedView(view: RouteLocationNormalizedLoaded) {
-      if (this.visitedViews.some((v) => v.fullPath === view.fullPath)) return
       if (view.meta?.noTagsView) return
+      if (view.path === '/nginxlens/collection') {
+        const tab = view.query.tab
+        const section = tab === 'sources' || tab === 'formats' || tab === 'progress' ? tab : 'sites'
+        const title = `analytics.collection.${section}`
+        const existing = this.visitedViews.findIndex(
+          (item) => item.path === view.path && item.meta.title === title
+        )
+        const entry = { ...view, meta: { ...view.meta, title, titleSuffix: undefined } }
+        if (existing === -1) this.visitedViews.push(entry)
+        else this.visitedViews.splice(existing, 1, entry)
+        return
+      }
+      if (this.visitedViews.some((v) => v.fullPath === view.fullPath)) return
       const visitedView = Object.assign({}, view, { title: view.meta?.title || 'no-name' })
 
       if (visitedView.meta) {
