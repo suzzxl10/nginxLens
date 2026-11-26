@@ -18,7 +18,7 @@ nginxLens 是一个自托管的 Nginx 访问日志分析项目，支持在一个
 仓库的 [deploy/compose.yaml](deploy/compose.yaml) 可启动前端、后端、MySQL 和 Redis。Agent 需在能读取 Nginx 日志的服务器单独部署。
 
 1. 准备 Docker Compose、Java 21、Maven、Node.js 和 npm，并确保 Maven 可获取项目所需的 ZXL 依赖。
-2. 将 [deploy/.env.example](deploy/.env.example) 复制为 `deploy/.env`，填写数据库及 Redis 密码、持久化加密密钥和外部 `PUBLIC_URL` 等配置。首次创建数据库时，Compose 按顺序执行仓库内的框架、文件存储和业务初始化脚本。
+2. 将 [deploy/.env.example](deploy/.env.example) 复制为 `deploy/.env`，填写数据库及 Redis 密码、持久化加密密钥和外部 `PUBLIC_URL` 等配置。首次创建数据库时，Compose 执行包含框架、文件存储和业务数据的初始化总脚本。
 3. 在仓库根目录构建后端 JAR 和同源前端产物：
 
    ```sh
@@ -54,7 +54,7 @@ The project consists of a Vue 3 frontend, a Java 21 / Spring Boot central servic
 [deploy/compose.yaml](deploy/compose.yaml) starts the frontend, backend, MySQL, and Redis. Deploy the agent separately on a server with access to the Nginx logs.
 
 1. Install Docker Compose, Java 21, Maven, Node.js, and npm. Ensure Maven can resolve the required ZXL dependencies.
-2. Copy [deploy/.env.example](deploy/.env.example) to `deploy/.env` and configure database and Redis passwords, the persistent encryption key, and the external `PUBLIC_URL`. On first database creation, Compose runs the bundled framework, file storage, and business initialization scripts in order.
+2. Copy [deploy/.env.example](deploy/.env.example) to `deploy/.env` and configure database and Redis passwords, the persistent encryption key, and the external `PUBLIC_URL`. On first database creation, Compose runs the bundled initialization script containing framework, file storage, and business data.
 3. Build the backend JAR and same-origin frontend assets from the repository root:
 
    ```sh
