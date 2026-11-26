@@ -215,6 +215,7 @@
               {{ row.clientIp }}
             </el-button>
             <span v-else-if="row.clientIp">{{ row.clientIp }}</span>
+            <CopyValueButton :value="row.clientIp" />
           </template>
         </el-table-column>
         <el-table-column
@@ -293,6 +294,7 @@
               {{ detail.clientIp }}
             </el-button>
             <span v-else>{{ detail.clientIp }}</span>
+            <CopyValueButton :value="detail.clientIp" />
           </el-descriptions-item>
           <el-descriptions-item
             v-if="detail.clientIpArea || (detail.clientIp && canEditIpArea)"
@@ -365,6 +367,7 @@ import * as ServerApi from '@/api/nginxlens/server'
 import { hasPermission } from '@/directives/permission/hasPermi'
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
 import AnalyticsSiteFilter from '../analytics/components/AnalyticsSiteFilter.vue'
+import CopyValueButton from '../analytics/components/CopyValueButton.vue'
 import { useSiteOptions } from '../analytics/useSiteOptions'
 import { readRequestScope } from '../analytics/requestDrilldown'
 

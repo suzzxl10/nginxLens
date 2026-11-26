@@ -81,7 +81,12 @@
         @selection-change="(items) => (selectedIps = items.map((item: api.IpAreaRow) => item.ip))"
       >
         <el-table-column v-if="canUpdate" type="selection" width="46" />
-        <el-table-column prop="ip" label="IP" width="175" show-overflow-tooltip />
+        <el-table-column prop="ip" label="IP" min-width="180" show-overflow-tooltip>
+          <template #default="{ row }">
+            {{ row.ip }}
+            <CopyValueButton :value="row.ip" />
+          </template>
+        </el-table-column>
         <el-table-column :label="t('ipAreas.status')" width="95">
           <template #default="{ row }">
             {{
@@ -273,6 +278,7 @@
 import { useRoute } from 'vue-router'
 import * as api from '@/api/nginxlens/request'
 import download from '@/utils/download'
+import CopyValueButton from '../analytics/components/CopyValueButton.vue'
 import { hasPermission } from '@/directives/permission/hasPermi'
 
 defineOptions({ name: 'NginxLensIpAreas' })

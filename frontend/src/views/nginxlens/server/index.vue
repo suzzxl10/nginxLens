@@ -50,7 +50,8 @@
       </div>
       <div v-else v-loading="loading" class="wb-resources">
         <article v-for="row in servers" :key="row.id" class="wb-panel wb-resource">
-          <div class="wb-resource-icon"><Icon icon="ep:monitor" /></div><h2>{{ row.name }}</h2
+          <div class="wb-resource-icon"><Icon icon="ep:monitor" /></div
+          ><h2>{{ row.name }} <CopyValueButton :value="row.name" /></h2
           ><p v-if="row.description?.trim()">{{ row.description }}</p
           ><el-tag v-if="row.agentStatus" :type="statusTag(row.agentStatus.status)">{{
             t('agent.states.' + row.agentStatus.status)
@@ -134,6 +135,7 @@
 </template>
 <script setup lang="ts">
 import WorkbenchCollectionMetrics from '../analytics/components/WorkbenchCollectionMetrics.vue'
+import CopyValueButton from '../analytics/components/CopyValueButton.vue'
 import type { FormInstance } from 'element-plus'
 import { formatDate } from '@/utils/formatTime'
 import * as ServerApi from '@/api/nginxlens/server'
