@@ -539,6 +539,10 @@ ALTER TABLE nl_ip_area_rule
 ALTER TABLE nl_ip_area_rule
   ADD COLUMN nginx_blocked BIT(1) NOT NULL DEFAULT b'0' COMMENT '手工标记 Nginx 拉黑状态，1 为已拉黑，0 为未拉黑';
 
+-- ===== 034-ip-general-status.sql =====
+ALTER TABLE nl_ip_area_rule
+  ADD COLUMN is_general BIT(1) NOT NULL DEFAULT b'0' COMMENT '用户标记一般状态，1 为一般，0 为其他状态';
+
 -- ===== 033-ip-behavior-tags.sql =====
 ALTER TABLE nl_ip_area_rule
   ADD COLUMN behavior_tags VARCHAR(128) NOT NULL DEFAULT '' COMMENT '手工标记的异常行为代码，以逗号分隔';

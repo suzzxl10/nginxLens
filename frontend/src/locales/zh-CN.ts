@@ -24,6 +24,7 @@ export default {
     },
     unmarked: '未标记',
     normal: '正常',
+    general: '一般',
     abnormal: '异常',
     title: 'IP 归属地',
     country: '国家或地区',

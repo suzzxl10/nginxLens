@@ -17,6 +17,7 @@
               class="ip-status"
             >
               <el-option :label="t('ipAreas.normal')" value="normal" />
+              <el-option :label="t('ipAreas.general')" value="general" />
               <el-option :label="t('ipAreas.abnormal')" value="abnormal" />
               <el-option :label="t('ipAreas.unmarked')" value="unmarked" />
             </el-select>
@@ -90,23 +91,15 @@
         <el-table-column :label="t('ipAreas.status')" width="95">
           <template #default="{ row }">
             {{
-              t(
-                row.isNormal === null
-                  ? 'ipAreas.unmarked'
-                  : row.isNormal
-                    ? 'ipAreas.normal'
-                    : 'ipAreas.abnormal'
-              )
+              row.isGeneral
+                ? t('ipAreas.general')
+                : row.isNormal === null
+                  ? ''
+                  : t(row.isNormal ? 'ipAreas.normal' : 'ipAreas.abnormal')
             }}
           </template>
         </el-table-column>
         <el-table-column prop="requestCount" :label="t('ipAreas.requestCount')" width="120" />
-        <el-table-column :label="t('ipAreas.nginxBlocked')" min-width="120">
-          <template #default="{ row }">
-            <el-tag v-if="row.nginxBlocked" type="danger">{{ t('ipAreas.blocked') }}</el-tag>
-            <span v-else>{{ t('ipAreas.notBlocked') }}</span>
-          </template>
-        </el-table-column>
         <el-table-column :label="t('ipAreas.behaviorTags')" min-width="190">
           <template #default="{ row }">
             <el-space wrap :size="4">
@@ -128,6 +121,11 @@
         </el-table-column>
         <el-table-column :label="t('ipAreas.area')" width="180" show-overflow-tooltip>
           <template #default="{ row }">{{ row.area }}</template>
+        </el-table-column>
+        <el-table-column :label="t('ipAreas.nginxBlocked')" min-width="120">
+          <template #default="{ row }">
+            <el-tag v-if="row.nginxBlocked" type="danger">{{ t('ipAreas.blocked') }}</el-tag>
+          </template>
         </el-table-column>
         <el-table-column :label="t('table.action')" width="135">
           <template #default="{ row }">
@@ -199,6 +197,7 @@
           <el-radio-group v-model="classification.status">
             <el-radio value="unmarked">{{ t('ipAreas.unmarked') }}</el-radio>
             <el-radio value="normal">{{ t('ipAreas.normal') }}</el-radio>
+            <el-radio value="general">{{ t('ipAreas.general') }}</el-radio>
             <el-radio value="abnormal">{{ t('ipAreas.abnormal') }}</el-radio>
           </el-radio-group>
         </el-form-item>
@@ -312,7 +311,7 @@ const query = reactive<{
   ip: string
   reason: string
   behaviorTag?: string
-  status: 'normal' | 'abnormal' | 'unmarked' | ''
+  status: 'normal' | 'abnormal' | 'general' | 'unmarked' | ''
   pageNo: number
   pageSize: number
 }>({ ip: '', reason: '', status: '', pageNo: 1, pageSize: 10 })
@@ -340,7 +339,7 @@ const classification = reactive<{
   nginxBlocked: boolean
   behaviorTags: string[]
   ip: string
-  status: 'unmarked' | 'normal' | 'abnormal'
+  status: 'unmarked' | 'normal' | 'abnormal' | 'general'
   reason: string
 }>({
   ip: '',
@@ -419,10 +418,23 @@ const edit = (ip: string, country: string, area: string) => {
   Object.assign(form, { ip, country, area })
   visible.value = true
 }
-const classify = ({ ip, isNormal, reason, nginxBlocked, behaviorTags }: api.IpAreaRow) => {
+const classify = ({
+  ip,
+  isNormal,
+  isGeneral,
+  reason,
+  nginxBlocked,
+  behaviorTags
+}: api.IpAreaRow) => {
   Object.assign(classification, {
     ip,
-    status: isNormal === null ? 'unmarked' : isNormal ? 'normal' : 'abnormal',
+    status: isGeneral
+      ? 'general'
+      : isNormal === null
+        ? 'unmarked'
+        : isNormal
+          ? 'normal'
+          : 'abnormal',
     reason: reason || '',
     nginxBlocked: nginxBlocked === true,
     behaviorTags: [...(behaviorTags ?? [])]
@@ -435,7 +447,10 @@ const saveClassification = async () => {
   try {
     await api.classifyIp({
       ip: classification.ip,
-      isNormal: classification.status === 'unmarked' ? null : classification.status === 'normal',
+      isNormal: ['unmarked', 'general'].includes(classification.status)
+        ? null
+        : classification.status === 'normal',
+      isGeneral: classification.status === 'general',
       reason: classification.reason,
       nginxBlocked: classification.nginxBlocked,
       behaviorTags: classification.behaviorTags

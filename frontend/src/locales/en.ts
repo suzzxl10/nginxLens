@@ -24,6 +24,7 @@ export default {
     },
     unmarked: 'Unmarked',
     normal: 'Normal',
+    general: 'General',
     abnormal: 'Abnormal',
     title: 'IP locations',
     country: 'Country or region',

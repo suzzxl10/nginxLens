@@ -55,7 +55,7 @@ public class IpAreaRuleService {
     }
 
     private LambdaQueryWrapperX<IpAreaRuleDO> filter(String ip, String status, String reason, String behaviorTag) {
-        if (status != null && !List.of("normal", "abnormal", "unmarked").contains(status)) {
+        if (status != null && !List.of("normal", "abnormal", "general", "unmarked").contains(status)) {
             throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
                     new com.suzzxl.framework.common.exception.ErrorCode(1012001011, "IP 状态筛选条件无效"));
         }
@@ -63,7 +63,8 @@ public class IpAreaRuleService {
                 .eq(IpAreaRuleDO::getTenantId, SettingsServiceImpl.currentTenantId())
                 .likeIfPresent(IpAreaRuleDO::getIp, ip)
                 .likeIfPresent(IpAreaRuleDO::getReason, reason == null ? null : reason.trim());
-        if ("unmarked".equals(status)) query.isNull(IpAreaRuleDO::getIsNormal);
+        if ("unmarked".equals(status)) query.isNull(IpAreaRuleDO::getIsNormal).eq(IpAreaRuleDO::getIsGeneral, false);
+        if ("general".equals(status)) query.eq(IpAreaRuleDO::getIsGeneral, true);
         if (behaviorTag != null && !behaviorTag.isBlank()) {
             validateBehaviorTag(behaviorTag);
             query.apply("FIND_IN_SET({0}, behavior_tags) > 0", behaviorTag);
@@ -75,7 +76,11 @@ public class IpAreaRuleService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public void classify(String ip, Boolean isNormal, String reason, Boolean nginxBlocked, List<String> behaviorTags) {
+    public void classify(String ip, Boolean isNormal, Boolean isGeneral, String reason, Boolean nginxBlocked, List<String> behaviorTags) {
+        if (Boolean.TRUE.equals(isGeneral) && isNormal != null) {
+            throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
+                    new com.suzzxl.framework.common.exception.ErrorCode(1012001011, "IP 状态筛选条件无效"));
+        }
         String storedTags = null;
         if (behaviorTags != null) {
             behaviorTags.forEach(IpAreaRuleService::validateBehaviorTag);
@@ -84,7 +89,7 @@ public class IpAreaRuleService {
         String normalized = RequestDetailServiceImpl.normalizeIp(ip.trim());
         Long tenantId = SettingsServiceImpl.currentTenantId();
         settings.lockForTenant(tenantId);
-        if (mapper.updateClassification(tenantId, normalized, isNormal, reason == null ? "" : reason.trim(),
+        if (mapper.updateClassification(tenantId, normalized, isNormal, Boolean.TRUE.equals(isGeneral), reason == null ? "" : reason.trim(),
                 nginxBlocked, storedTags) != 1) {
             throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
                     new com.suzzxl.framework.common.exception.ErrorCode(1012001009, "IP 记录不存在"));
@@ -138,12 +143,12 @@ public class IpAreaRuleService {
             String reason = java.util.Objects.toString(row.get(4), "").trim();
             if (!seen.add(ip) || country.length() > 80 || area.length() > 256 || reason.length() > 500
                     || !country.isEmpty() && !country.matches("^[\\p{L}][\\p{L}\\p{M}\\p{N} .()·'_-]{0,79}$")
-                    || !List.of("", "正常", "异常", "未标记").contains(status)) {
+                    || !List.of("", "正常", "异常", "一般", "未标记").contains(status)) {
                 throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
                         new com.suzzxl.framework.common.exception.ErrorCode(1012001010, "Excel 数据无效或 IP 重复"));
             }
             Boolean normal = status.equals("正常") ? Boolean.TRUE : status.equals("异常") ? Boolean.FALSE : null;
-            mapper.saveFromExcel(tenantId, ip, country, area, normal, reason);
+            mapper.saveFromExcel(tenantId, ip, country, area, normal, status.equals("一般"), reason);
             count++;
         }
         return count;
