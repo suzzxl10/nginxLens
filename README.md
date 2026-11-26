@@ -11,6 +11,20 @@ nginxLens 是一个自托管的 Nginx 访问日志分析项目，可在一个工
 - 支持维护 IP 归属地，以及通过 Excel 导入导出。
 - 默认保存汇总数据，请求明细需显式开启并可设置保留期限。
 
+### 工作原理
+
+```mermaid
+flowchart LR
+    Logs["Nginx 访问日志"] --> Agent["Agent<br/>读取与汇总"]
+    XDB["ip2region 数据文件<br/>可选"] -.-> Agent
+    Agent -->|"HTTPS 上报"| Server["中央服务"]
+    UI["Web 管理前端"] -->|"查询与管理"| Server
+    Server --> MySQL[("MySQL")]
+    Server --> Redis[("Redis")]
+```
+
+Agent 在日志服务器运行，中央服务负责接收汇总并提供查询接口。多个 Agent 可连接同一中央服务。
+
 ### Docker Compose 部署
 
 [后端 Compose](deploy/compose.yaml) 启动后端、MySQL 和 Redis。首次创建数据库时自动执行 [初始化 SQL](deploy/nginxlens-init.sql)。Agent 需在能读取 Nginx 日志的服务器单独运行，前端单独构建并发布。
@@ -54,6 +68,20 @@ nginxLens is a self-hosted Nginx access log analytics project for monitoring tra
 - Collect and aggregate logs on each server with an agent.
 - Manage IP locations and import or export them with Excel.
 - Store aggregates by default, with optional request details and configurable retention.
+
+### How it works
+
+```mermaid
+flowchart LR
+    Logs["Nginx access logs"] --> Agent["Agent<br/>Read and aggregate"]
+    XDB["ip2region data file<br/>Optional"] -.-> Agent
+    Agent -->|"HTTPS upload"| Server["Central service"]
+    UI["Web frontend"] -->|"Query and manage"| Server
+    Server --> MySQL[("MySQL")]
+    Server --> Redis[("Redis")]
+```
+
+Agents run on log servers and send aggregates to the central service. Multiple agents can connect to the same service.
 
 ### Docker Compose deployment
 
