@@ -4,9 +4,6 @@
       <div
         ><h1>{{ t('workbench.serverHeading') }}</h1></div
       >
-      <el-button type="primary" v-hasPermi="['nginxlens:server:create']" @click="openCreate">
-        <Icon icon="ep:plus" class="mr-5px" />{{ t('server.add') }}
-      </el-button>
     </header>
     <WorkbenchCollectionMetrics
       kind="servers"
@@ -28,22 +25,27 @@
       ></section
     >
     <section class="resource-list">
-      <el-form :inline="true" @submit.prevent="search">
-        <el-form-item :label="t('server.name')">
-          <el-input
-            v-model="query.name"
-            :placeholder="t('server.searchPlaceholder')"
-            clearable
-            @keyup.enter="search"
-          />
-        </el-form-item>
-        <el-form-item
-          ><el-button native-type="submit">{{ t('common.query') }}</el-button></el-form-item
-        >
-        <el-form-item
-          ><el-button @click="loadServers">{{ t('common.reload') }}</el-button></el-form-item
-        >
-      </el-form>
+      <div class="server-toolbar">
+        <el-form :inline="true" @submit.prevent="search">
+          <el-form-item :label="t('server.name')">
+            <el-input
+              v-model="query.name"
+              :placeholder="t('server.searchPlaceholder')"
+              clearable
+              @keyup.enter="search"
+            />
+          </el-form-item>
+          <el-form-item
+            ><el-button native-type="submit">{{ t('common.query') }}</el-button></el-form-item
+          >
+          <el-form-item
+            ><el-button @click="loadServers">{{ t('common.reload') }}</el-button></el-form-item
+          >
+        </el-form>
+        <el-button type="primary" v-hasPermi="['nginxlens:server:create']" @click="openCreate">
+          <Icon icon="ep:plus" class="mr-5px" />{{ t('server.add') }}
+        </el-button>
+      </div>
       <div v-if="loadError" class="server-error" role="alert">
         {{ t('server.loadError') }}
         <el-button link type="primary" @click="loadServers">{{ t('server.retry') }}</el-button>
@@ -238,6 +240,14 @@ const save = async () => {
 onMounted(loadServers)
 </script>
 <style scoped lang="scss">
+.server-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .wb-onboard {
   margin: 0 0 18px;
 }
