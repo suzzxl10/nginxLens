@@ -1,19 +1,5 @@
 <template>
   <AnalyticsPageShell eyebrow="ANALYTICS SETTINGS" :title="t('analytics.settings.title')">
-    <template #actions>
-      <el-tag v-if="dirty" type="warning">{{ t('analytics.settings.unsaved') }}</el-tag>
-      <el-button :disabled="saving || loading || !saved" @click="reset">{{
-        t('common.reset')
-      }}</el-button>
-      <el-button
-        v-hasPermi="['nginxlens:settings:update']"
-        type="primary"
-        :loading="saving"
-        :disabled="loading || !saved || !dirty"
-        @click="submit"
-        >{{ t('common.save') }}</el-button
-      >
-    </template>
     <div v-if="loadError" class="settings-state" role="alert">
       {{ t('analytics.loadError') }}
       <el-button link @click="load">{{ t('analytics.retry') }}</el-button>
@@ -103,6 +89,20 @@
           <div class="privacy-box">{{ t('analytics.settings.fields') }}</div>
           <p v-if="dirty" class="save-hint">{{ t('analytics.settings.saveHint') }}</p>
         </article>
+      </div>
+      <div class="settings-actions">
+        <el-tag v-if="dirty" type="warning">{{ t('analytics.settings.unsaved') }}</el-tag>
+        <el-button :disabled="saving || loading || !saved" @click="reset">{{
+          t('common.reset')
+        }}</el-button>
+        <el-button
+          v-hasPermi="['nginxlens:settings:update']"
+          type="primary"
+          :loading="saving"
+          :disabled="loading || !saved || !dirty"
+          @click="submit"
+          >{{ t('common.save') }}</el-button
+        >
       </div>
     </el-form>
     <section class="settings-card cleanup-card" :aria-label="t('analytics.settings.cleanup')">
@@ -257,6 +257,18 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
+.settings-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.settings-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
 .settings-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
