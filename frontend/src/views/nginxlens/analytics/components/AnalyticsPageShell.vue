@@ -1,5 +1,6 @@
 <template>
   <section class="analytics-page" :aria-labelledby="titleId">
+    <slot name="before-filters"></slot>
     <header class="workspace-page-heading">
       <div>
         <h1 :id="titleId">{{ title }}</h1>

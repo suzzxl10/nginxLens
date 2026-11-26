@@ -1,5 +1,11 @@
 <template>
   <AnalyticsPageShell eyebrow="" :title="t('analytics.overview.title')">
+    <template #before-filters>
+      <AnalyticsMetricGrid
+        v-if="siteId && (!stateProps.error || stateProps.hasData)"
+        :items="metrics"
+      />
+    </template>
     <template #filters>
       <div class="overview-filters">
         <div class="overview-filter-group">
@@ -65,7 +71,6 @@
       <a v-if="issues.length" href="#overview-issues" class="mobile-issues">{{
         t('workbench.attentionCount', { count: issues.length })
       }}</a>
-      <AnalyticsMetricGrid :items="metrics" />
       <div class="wb-grid overview-grid">
         <section class="wb-panel wb-wide wb-trend">
           <header
