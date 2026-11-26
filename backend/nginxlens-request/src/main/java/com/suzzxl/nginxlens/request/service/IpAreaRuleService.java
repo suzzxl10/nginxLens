@@ -99,6 +99,32 @@ public class IpAreaRuleService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    public void addBehaviorTags(List<String> ips, List<String> tags) {
+        tags.forEach(IpAreaRuleService::validateBehaviorTag);
+        var normalized = ips.stream().map(RequestDetailServiceImpl::normalizeIp).distinct().toList();
+        Long tenantId = SettingsServiceImpl.currentTenantId();
+        settings.lockForTenant(tenantId);
+        var rows = find(tenantId, normalized);
+        if (rows.size() != normalized.size()) {
+            throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
+                    new com.suzzxl.framework.common.exception.ErrorCode(1012001009, "IP 记录不存在"));
+        }
+        for (var row : rows) {
+            var merged = new java.util.TreeSet<>(tags);
+            if (row.getBehaviorTags() != null && !row.getBehaviorTags().isEmpty()) {
+                merged.addAll(List.of(row.getBehaviorTags().split(",")));
+            }
+            String value = String.join(",", merged);
+            if (!value.equals(row.getBehaviorTags())) {
+                mapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<IpAreaRuleDO>()
+                        .eq(IpAreaRuleDO::getTenantId, tenantId)
+                        .eq(IpAreaRuleDO::getId, row.getId())
+                        .set(IpAreaRuleDO::getBehaviorTags, value));
+            }
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
     public int importRows(List<java.util.Map<Integer, String>> rows) {
         Long tenantId = SettingsServiceImpl.currentTenantId();
         settings.lockForTenant(tenantId);

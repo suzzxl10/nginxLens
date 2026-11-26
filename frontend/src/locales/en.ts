@@ -12,6 +12,8 @@ export default {
     blocked: 'Blocked',
     notBlocked: 'Not blocked',
     behaviorTags: 'Suspicious behavior',
+    batchTags: 'Add tags in bulk',
+    batchTagsCount: 'Add behavior tags to {count} IPs',
     tags: {
       malicious_crawler: 'Malicious crawler',
       brute_force: 'Brute force',

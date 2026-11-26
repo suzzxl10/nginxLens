@@ -39,6 +39,13 @@
           </el-form-item>
         </el-form>
         <div class="ip-excel">
+          <el-button
+            v-if="canUpdate"
+            :disabled="loading || !selectedIps.length"
+            @click="openBatchTags"
+          >
+            {{ t('ipAreas.batchTags') }}
+          </el-button>
           <el-button v-hasPermi="['nginxlens:settings:update']" type="primary" @click="add">
             {{ t('ipAreas.add') }}
           </el-button>
@@ -63,7 +70,14 @@
         {{ t('analytics.loadError') }}
         <el-button link type="primary" @click="load">{{ t('analytics.retry') }}</el-button>
       </div>
-      <el-table v-else v-loading="loading" :data="rows" row-key="ip">
+      <el-table
+        v-else
+        v-loading="loading"
+        :data="rows"
+        row-key="ip"
+        @selection-change="(items) => (selectedIps = items.map((item: api.IpAreaRow) => item.ip))"
+      >
+        <el-table-column v-if="canUpdate" type="selection" width="46" />
         <el-table-column prop="ip" label="IP" width="175" show-overflow-tooltip />
         <el-table-column :label="t('ipAreas.status')" width="95">
           <template #default="{ row }">
@@ -215,6 +229,40 @@
         }}</el-button>
       </template>
     </Dialog>
+    <Dialog
+      v-model="batchTagsVisible"
+      :title="t('ipAreas.batchTags')"
+      width="480"
+      :close-on-click-modal="false"
+      :close-on-press-escape="!batchSaving"
+      :show-close="!batchSaving"
+    >
+      <el-form label-position="top" @submit.prevent="saveBatchTags">
+        <el-form-item :label="t('ipAreas.batchTagsCount', { count: batchIps.length })">
+          <el-select v-model="batchTags" multiple clearable :disabled="batchSaving">
+            <el-option
+              v-for="tag in behaviorTags"
+              :key="tag"
+              :label="t('ipAreas.tags.' + tag)"
+              :value="tag"
+            />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button :disabled="batchSaving" @click="batchTagsVisible = false">{{
+          t('common.cancel')
+        }}</el-button>
+        <el-button
+          type="primary"
+          :disabled="!batchTags.length"
+          :loading="batchSaving"
+          @click="saveBatchTags"
+        >
+          {{ t('common.save') }}
+        </el-button>
+      </template>
+    </Dialog>
   </section>
 </template>
 
@@ -222,11 +270,35 @@
 import { useRoute } from 'vue-router'
 import * as api from '@/api/nginxlens/request'
 import download from '@/utils/download'
+import { hasPermission } from '@/directives/permission/hasPermi'
 
 defineOptions({ name: 'NginxLensIpAreas' })
 const { t } = useI18n()
 const message = useMessage()
 const route = useRoute()
+const canUpdate = hasPermission(['nginxlens:settings:update'])
+const selectedIps = ref<string[]>([])
+const batchIps = ref<string[]>([])
+const batchTags = ref<string[]>([])
+const batchTagsVisible = ref(false)
+const batchSaving = ref(false)
+const openBatchTags = () => {
+  batchIps.value = [...selectedIps.value]
+  batchTags.value = []
+  batchTagsVisible.value = true
+}
+const saveBatchTags = async () => {
+  if (batchSaving.value || !batchTags.value.length || !batchIps.value.length) return
+  batchSaving.value = true
+  try {
+    await api.addIpBehaviorTags({ ips: batchIps.value, behaviorTags: batchTags.value })
+    batchTagsVisible.value = false
+    message.success(t('common.updateSuccess'))
+    await load()
+  } finally {
+    batchSaving.value = false
+  }
+}
 const query = reactive<{
   ip: string
   reason: string
@@ -280,6 +352,7 @@ const load = async () => {
       status: query.status || undefined
     })
     if (current !== version) return
+    selectedIps.value = []
     rows.value = result.list
     total.value = result.total
     failed.value = false

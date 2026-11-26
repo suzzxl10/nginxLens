@@ -12,6 +12,8 @@ export default {
     blocked: '已拉黑',
     notBlocked: '未拉黑',
     behaviorTags: '异常行为',
+    batchTags: '批量加标签',
+    batchTagsCount: '为 {count} 个 IP 追加异常行为标签',
     tags: {
       malicious_crawler: '恶意爬虫',
       brute_force: '暴力破解',

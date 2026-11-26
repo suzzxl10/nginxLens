@@ -82,6 +82,20 @@ public class RequestDetailController {
         return success(true);
     }
 
+    public record IpBehaviorTagBatch(
+            @jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(max = 100)
+            java.util.List<@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 45) String> ips,
+            @jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(max = 6)
+            java.util.List<@jakarta.validation.constraints.NotBlank String> behaviorTags) {}
+
+    @PutMapping("/ip-area/behavior-tags")
+    @PreAuthorize("@ss.hasPermission('nginxlens:settings:update')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<Boolean> addIpBehaviorTags(@Valid @RequestBody IpBehaviorTagBatch request) {
+        ipRules.addBehaviorTags(request.ips(), request.behaviorTags());
+        return success(true);
+    }
+
     @GetMapping("/ip-area/excel")
     @PreAuthorize("@ss.hasPermission('nginxlens:settings:query')")
     @ApiAccessLog(enable = false)

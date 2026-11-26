@@ -71,6 +71,9 @@ export const classifyIp = (data: {
   behaviorTags: string[]
 }) => request.put<boolean>({ url: '/nginxlens/requests/ip-area/classification', data })
 
+export const addIpBehaviorTags = (data: { ips: string[]; behaviorTags: string[] }) =>
+  request.put<boolean>({ url: '/nginxlens/requests/ip-area/behavior-tags', data })
+
 export const exportIpAreas = (params: {
   ip?: string
   status?: 'normal' | 'abnormal' | 'unmarked'
