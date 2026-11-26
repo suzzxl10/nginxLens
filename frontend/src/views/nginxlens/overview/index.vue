@@ -2,59 +2,63 @@
   <AnalyticsPageShell eyebrow="" :title="t('analytics.overview.title')">
     <template #filters>
       <div class="overview-filters">
-        <AnalyticsReportFilters
-          v-bind="filterProps"
-          v-model:site-id="siteId"
-          v-model:server-id="serverId"
-        />
-        <router-link
-          v-if="offline.length && router.hasRoute('NginxLensServer')"
-          class="wb-offline"
-          to="/nginxlens/server"
-        >
-          <Icon icon="ep:warning" />{{ t('workbench.offlineCount', { count: offline.length }) }}
-        </router-link>
-        <span v-if="data?.updatedAtEpochMillis" class="overview-updated">{{
-          t('analytics.updatedAt', { time: updatedAt })
-        }}</span>
-        <el-select v-model="period" class="wb-period" :aria-label="t('workbench.period')">
-          <template #prefix><Icon icon="ep:calendar" /></template>
-          <template #label="{ label }"
-            >{{ label
-            }}{{
-              period === 'today' && range
-                ? ' ' +
-                  hourLabel(range.startEpochMillis) +
-                  ' — ' +
-                  hourLabel(Math.min(Date.now(), range.endEpochMillis))
-                : ''
-            }}</template
-          >
-          <el-option
-            v-for="option in periodOptions"
-            :key="option.value"
-            :value="option.value"
-            :label="option.label"
+        <div class="overview-filter-group">
+          <AnalyticsReportFilters
+            v-bind="filterProps"
+            v-model:site-id="siteId"
+            v-model:server-id="serverId"
           />
-        </el-select>
-        <el-button
-          circle
-          :loading="loading"
-          :aria-label="t('analytics.refresh')"
-          :title="t('analytics.refresh')"
-          @click="load"
-          ><Icon icon="ep:refresh"
-        /></el-button>
-        <el-tooltip
-          v-if="data?.coverage && ['partial', 'missing'].includes(data.coverage.state)"
-          :content="t('analytics.coverage.states.' + data.coverage.state)"
-          :trigger="['hover', 'focus']"
-        >
-          <a class="coverage-link" href="#overview-coverage">
-            <Icon icon="ep:warning" aria-hidden="true" />
-            {{ t('workbench.viewCoverage') }}
-          </a>
-        </el-tooltip>
+          <router-link
+            v-if="offline.length && router.hasRoute('NginxLensServer')"
+            class="wb-offline"
+            to="/nginxlens/server"
+          >
+            <Icon icon="ep:warning" />{{ t('workbench.offlineCount', { count: offline.length }) }}
+          </router-link>
+        </div>
+        <div class="overview-filter-group overview-filter-actions">
+          <span v-if="data?.updatedAtEpochMillis" class="overview-updated">{{
+            t('analytics.updatedAt', { time: updatedAt })
+          }}</span>
+          <el-select v-model="period" class="wb-period" :aria-label="t('workbench.period')">
+            <template #prefix><Icon icon="ep:calendar" /></template>
+            <template #label="{ label }"
+              >{{ label
+              }}{{
+                period === 'today' && range
+                  ? ' ' +
+                    hourLabel(range.startEpochMillis) +
+                    ' — ' +
+                    hourLabel(Math.min(Date.now(), range.endEpochMillis))
+                  : ''
+              }}</template
+            >
+            <el-option
+              v-for="option in periodOptions"
+              :key="option.value"
+              :value="option.value"
+              :label="option.label"
+            />
+          </el-select>
+          <el-button
+            circle
+            :loading="loading"
+            :aria-label="t('analytics.refresh')"
+            :title="t('analytics.refresh')"
+            @click="load"
+            ><Icon icon="ep:refresh"
+          /></el-button>
+          <el-tooltip
+            v-if="data?.coverage && ['partial', 'missing'].includes(data.coverage.state)"
+            :content="t('analytics.coverage.states.' + data.coverage.state)"
+            :trigger="['hover', 'focus']"
+          >
+            <a class="coverage-link" href="#overview-coverage">
+              <Icon icon="ep:warning" aria-hidden="true" />
+              {{ t('workbench.viewCoverage') }}
+            </a>
+          </el-tooltip>
+        </div>
       </div>
     </template>
     <AnalyticsReportState compact v-bind="stateProps" @retry="load">
@@ -536,8 +540,22 @@ const updatedAt = computed(() =>
 .overview-filters {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+}
+
+.overview-filter-group {
+  display: flex;
+  align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  min-width: 0;
+}
+
+.overview-filter-actions {
+  justify-content: flex-end;
 }
 
 .coverage-link {
@@ -573,22 +591,8 @@ const updatedAt = computed(() =>
 }
 
 @media (width <= 640px) {
-  @media (width <= 767px) {
-    .mobile-issues {
-      display: inline-flex;
-      margin-bottom: 12px;
-    }
-  }
-
-  .overview-filters {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .mobile-issues {
-    display: none;
+  .overview-filter-actions {
+    justify-content: flex-start;
   }
 
   .overview-updated {

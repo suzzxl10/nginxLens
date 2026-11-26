@@ -48,9 +48,9 @@ const visibleItems = computed(() =>
   align-items: center;
   gap: 2px 12px;
   min-width: 0;
-  padding: 20px 22px;
+  padding: 18px 20px;
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: 16px;
   color: white;
   background: var(--gradient);
   box-shadow: 0 16px 26px -18px var(--shadow);
