@@ -1,36 +1,77 @@
 # 流镜 · nginxLens
 
-自托管的网站访问日志分析项目，目标是在同一工作台查看多台服务器、多个站点的流量与采集状态。默认仅持久化汇总数据，请求明细须显式开启。
+[中文](#中文) | [English](#english)
 
-## 当前进度
+## 中文
 
-当前已补齐首版主要业务源码，进入真实环境联调与发布验收准备阶段：
+nginxLens 是一个自托管的 Nginx 访问日志分析项目，支持在一个工作台查看多个站点和服务器的流量及采集状态。
 
-- 前端沿用 Vue 3 管理框架、登录、权限菜单、系统管理和基础设施；业务概览、日报、实时汇总、异常、采集状态、设置和可选明细已接真实 API。
-- 中央服务实现元数据管理、Agent 认证与心跳、汇总幂等接收、分析查询、版本化设置、明细开关与保留期清理；业务表及权限初始化见 backend/doc/sql/。
-- Go Agent 支持默认 frontend_log / combined 及兼容字段格式、增量读取、本地汇总缓冲、重启恢复和常见轮转检测；默认不落盘原始行或逐条请求。
-- deploy/ 提供 Compose、环境模板、Agent systemd 样例及备份恢复工具。真实 ZXL 初始化、数据库迁移、多机器联调、容量与恢复演练仍须在目标环境完成，不能把单元测试通过当作上线验收。
+- **流量分析**：访问概览、日报、实时访问、访客和异常分析。
+- **分布式采集**：Agent 在日志服务器读取和汇总访问日志，上报至中央服务。
+- **IP 归属地**：集中维护 IP 归属地、状态与备注，支持 Excel 导入导出。
+- **数据管理**：默认保存汇总数据，请求明细须显式开启，可配置留存期限。
 
-## 从哪里开始
+项目由 Vue 3 前端、Java 21 / Spring Boot 中央服务和 Go Agent 组成。更多功能与配置说明见 [项目文档](doc/README.md)。
 
-| 目标 | 入口 |
-| --- | --- |
-| 查看产品、运行、部署与维护说明 | [项目文档](doc/README.md) |
+### Docker Compose 部署
 
-## 项目目录
+仓库的 [deploy/compose.yaml](deploy/compose.yaml) 可启动前端、后端、MySQL 和 Redis。Agent 需在能读取 Nginx 日志的服务器单独部署。
 
-| 目录 | 内容 |
-| --- | --- |
-| [frontend/](frontend/README.md) | Vue 3、TypeScript、Vite、Element Plus 管理前端 |
-| [backend/](backend/README.md) | Java 21、Spring Boot、Maven 多模块中央服务 |
-| [agent/](agent/README.md) | Go 采集程序 |
-| deploy/ | 中央服务与 Agent 部署样例、环境模板和维护工具 |
-| doc/ | 产品、设计、开发与部署文档 |
+1. 准备 Docker Compose、Java 21、Maven、Node.js 和 npm，并确保 Maven 可获取项目所需的 ZXL 依赖。
+2. 准备与后端依赖版本匹配的 ZXL 框架初始化 SQL。首次创建数据库时，Compose 会先执行框架 SQL，再执行项目的 [业务初始化脚本](backend/doc/sql/nginxlens-init.sql)。
+3. 将 [deploy/.env.example](deploy/.env.example) 复制为 `deploy/.env`，填写 `FRAMEWORK_SQL`、数据库及 Redis 密码、持久化加密密钥和外部 `PUBLIC_URL` 等配置。
+4. 在仓库根目录构建后端 JAR 和同源前端产物：
 
-实际应用启动需要 Node.js、JDK、Maven，以及 ZXL 依赖、数据库初始化和 Redis 环境，见[项目文档](doc/README.md)。当前配置中，前端默认端口为 80，后端 local 端口为 18080；端口以实际配置和启动输出为准。
+   ```sh
+   mvn -f backend/pom.xml clean package -Dmaven.test.skip=true
+   cd frontend && npm ci && cd ..
+   node deploy/build-frontend.mjs
+   ```
 
-## 协作与验证
+5. 启动服务：
 
-规则见 [AGENTS.md](AGENTS.md) 及 [frontend/AGENTS.md](frontend/AGENTS.md)。文档和界面默认中文，产品通过语言切换展示英文。保留已有系统模块与无关改动；代码和文档分别说明自己的验证范围。
+   ```sh
+   docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build
+   docker compose --env-file deploy/.env -f deploy/compose.yaml ps
+   ```
 
-真实日志、密码、接入令牌和服务端密钥不得进入示例、截图及源码。前端依赖及许可见 [frontend/README.md](frontend/README.md) 和 [LICENSE](frontend/LICENSE)。
+默认前端监听 `127.0.0.1:8080`，生产环境可通过外部 HTTPS 反向代理访问。`deploy/.env` 默认使用 `frontend/dist-local`；如选择其他构建模式，需同步设置 `FRONTEND_DIST_DIR`。框架账号和角色权限需按实际环境初始化。已有数据库不要直接整份重跑总脚本。
+
+Agent 部署、日志目录权限及独立 Compose 配置见 [Agent 说明](agent/README.md)。也可仅部署 [后端 Compose](backend/nginxlens-server/docker-compose.yml)，连接已有 MySQL 和 Redis。
+
+## English
+
+nginxLens is a self-hosted Nginx access log analytics project for monitoring traffic and collection across multiple sites and servers.
+
+- **Traffic analytics:** overview, daily reports, live traffic, visitors, and errors.
+- **Distributed collection:** agents read and aggregate access logs on log servers and send them to the central service.
+- **IP locations:** manage IP locations, classifications, and notes, with Excel import and export.
+- **Data management:** aggregates are stored by default; request details require explicit enablement and have a configurable retention period.
+
+The project consists of a Vue 3 frontend, a Java 21 / Spring Boot central service, and a Go agent. See the [project documentation](doc/README.md) for configuration and operation details.
+
+### Docker Compose deployment
+
+[deploy/compose.yaml](deploy/compose.yaml) starts the frontend, backend, MySQL, and Redis. Deploy the agent separately on a server with access to the Nginx logs.
+
+1. Install Docker Compose, Java 21, Maven, Node.js, and npm. Ensure Maven can resolve the required ZXL dependencies.
+2. Prepare the ZXL framework initialization SQL matching the backend dependencies. On first database creation, Compose runs the framework SQL followed by the project's [business initialization script](backend/doc/sql/nginxlens-init.sql).
+3. Copy [deploy/.env.example](deploy/.env.example) to `deploy/.env` and configure `FRAMEWORK_SQL`, database and Redis passwords, the persistent encryption key, and the external `PUBLIC_URL`.
+4. Build the backend JAR and same-origin frontend assets from the repository root:
+
+   ```sh
+   mvn -f backend/pom.xml clean package -Dmaven.test.skip=true
+   cd frontend && npm ci && cd ..
+   node deploy/build-frontend.mjs
+   ```
+
+5. Start the services:
+
+   ```sh
+   docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build
+   docker compose --env-file deploy/.env -f deploy/compose.yaml ps
+   ```
+
+The frontend binds to `127.0.0.1:8080` by default; use an external HTTPS reverse proxy for production access. The default asset directory is `frontend/dist-local`; update `FRONTEND_DIST_DIR` if you select another build mode. Initialize framework accounts and role permissions for your environment. Do not rerun the complete initialization script against an existing database.
+
+See the [agent guide](agent/README.md) for agent deployment, log directory permissions, and its standalone Compose configuration. A [backend-only Compose file](backend/nginxlens-server/docker-compose.yml) is also available for existing MySQL and Redis installations.
