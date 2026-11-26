@@ -26,13 +26,12 @@ import static com.suzzxl.framework.common.pojo.CommonResult.success;
 @RequestMapping("/nginxlens/requests")
 @Validated
 public class RequestDetailController {
-    public record IpAreaRow(String ip, String country, String area, Boolean isNormal,
-                            @com.fasterxml.jackson.annotation.JsonProperty("isGeneral") boolean isGeneral, String reason,
+    public record IpAreaRow(String ip, String country, String area, Integer isNormal, String reason,
                             boolean nginxBlocked, java.util.List<String> behaviorTags,
                             @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = com.fasterxml.jackson.databind.ser.std.ToStringSerializer.class)
                             Long requestCount) {}
     public record IpClassification(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 45) String ip,
-                                   Boolean isNormal, @com.fasterxml.jackson.annotation.JsonProperty("isGeneral") Boolean isGeneral,
+                                   Integer isNormal,
                                    @jakarta.validation.constraints.Size(max = 500) String reason,
                                    Boolean nginxBlocked,
                                    @jakarta.validation.constraints.Size(max = 6) java.util.List<String> behaviorTags) {}
@@ -69,7 +68,7 @@ public class RequestDetailController {
         var result = ipRules.page(page, ip, status, reason, behaviorTag);
         return success(new PageResult<>(result.getList().stream()
                 .map(row -> new IpAreaRow(row.getIp(), row.getCountry(), row.getArea(),
-                        row.getIsNormal(), Boolean.TRUE.equals(row.getIsGeneral()), row.getReason(), Boolean.TRUE.equals(row.getNginxBlocked()),
+                        row.getIsNormal(), row.getReason(), Boolean.TRUE.equals(row.getNginxBlocked()),
                         row.getBehaviorTags() == null || row.getBehaviorTags().isEmpty()
                                 ? java.util.List.of() : java.util.List.of(row.getBehaviorTags().split(",")),
                         row.getRequestCount())).toList(), result.getTotal()));
@@ -79,7 +78,7 @@ public class RequestDetailController {
     @PreAuthorize("@ss.hasPermission('nginxlens:settings:update')")
     @ApiAccessLog(enable = false)
     public CommonResult<Boolean> classifyIp(@Valid @RequestBody IpClassification request) {
-        ipRules.classify(request.ip(), request.isNormal(), request.isGeneral(), request.reason(), request.nginxBlocked(),
+        ipRules.classify(request.ip(), request.isNormal(), request.reason(), request.nginxBlocked(),
                 request.behaviorTags());
         return success(true);
     }
@@ -109,7 +108,7 @@ public class RequestDetailController {
         List<List<String>> headers = List.of(List.of("IP"), List.of("国家或地区"), List.of("完整归属地"),
                 List.of("状态"), List.of("原因"));
         List<List<Object>> values = rows.stream().map(row -> List.<Object>of(row.getIp(), row.getCountry(),
-                row.getArea(), Boolean.TRUE.equals(row.getIsGeneral()) ? "一般" : row.getIsNormal() == null ? "" : row.getIsNormal() ? "正常" : "异常",
+                row.getArea(), row.getIsNormal() == null ? "" : row.getIsNormal() == 2 ? "一般" : row.getIsNormal() == 1 ? "正常" : "异常",
                 row.getReason() == null ? "" : row.getReason())).toList();
         ExcelUtils.write(response, "ip-areas.xlsx", "IP归属地", headers, values);
     }

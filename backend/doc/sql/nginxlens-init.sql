@@ -528,7 +528,7 @@ CREATE TABLE IF NOT EXISTS nl_ip_area_rule (
 
 -- ===== 029-ip-area-classification.sql =====
 ALTER TABLE nl_ip_area_rule
-  ADD COLUMN is_normal BIT(1) NULL COMMENT '用户标记状态，1 为正常，0 为异常，NULL 为未标记',
+  ADD COLUMN is_normal TINYINT NULL COMMENT '用户标记状态，1 为正常，0 为异常，2 为一般，NULL 为未标记',
   ADD COLUMN reason VARCHAR(500) NOT NULL DEFAULT '' COMMENT '用户标记原因';
 
 -- ===== 030-ip-request-count.sql =====
@@ -539,9 +539,7 @@ ALTER TABLE nl_ip_area_rule
 ALTER TABLE nl_ip_area_rule
   ADD COLUMN nginx_blocked BIT(1) NOT NULL DEFAULT b'0' COMMENT '手工标记 Nginx 拉黑状态，1 为已拉黑，0 为未拉黑';
 
--- ===== 034-ip-general-status.sql =====
-ALTER TABLE nl_ip_area_rule
-  ADD COLUMN is_general BIT(1) NOT NULL DEFAULT b'0' COMMENT '用户标记一般状态，1 为一般，0 为其他状态';
+-- 已有库执行 034-ip-general-status.sql；新库已设置状态类型。
 
 -- ===== 033-ip-behavior-tags.sql =====
 ALTER TABLE nl_ip_area_rule

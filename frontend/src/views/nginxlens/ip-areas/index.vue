@@ -91,11 +91,15 @@
         <el-table-column :label="t('ipAreas.status')" width="95">
           <template #default="{ row }">
             {{
-              row.isGeneral
-                ? t('ipAreas.general')
-                : row.isNormal === null
-                  ? ''
-                  : t(row.isNormal ? 'ipAreas.normal' : 'ipAreas.abnormal')
+              row.isNormal === null
+                ? ''
+                : t(
+                    row.isNormal === 2
+                      ? 'ipAreas.general'
+                      : row.isNormal === 1
+                        ? 'ipAreas.normal'
+                        : 'ipAreas.abnormal'
+                  )
             }}
           </template>
         </el-table-column>
@@ -418,23 +422,17 @@ const edit = (ip: string, country: string, area: string) => {
   Object.assign(form, { ip, country, area })
   visible.value = true
 }
-const classify = ({
-  ip,
-  isNormal,
-  isGeneral,
-  reason,
-  nginxBlocked,
-  behaviorTags
-}: api.IpAreaRow) => {
+const classify = ({ ip, isNormal, reason, nginxBlocked, behaviorTags }: api.IpAreaRow) => {
   Object.assign(classification, {
     ip,
-    status: isGeneral
-      ? 'general'
-      : isNormal === null
+    status:
+      isNormal === null
         ? 'unmarked'
-        : isNormal
-          ? 'normal'
-          : 'abnormal',
+        : isNormal === 2
+          ? 'general'
+          : isNormal === 1
+            ? 'normal'
+            : 'abnormal',
     reason: reason || '',
     nginxBlocked: nginxBlocked === true,
     behaviorTags: [...(behaviorTags ?? [])]
@@ -447,10 +445,14 @@ const saveClassification = async () => {
   try {
     await api.classifyIp({
       ip: classification.ip,
-      isNormal: ['unmarked', 'general'].includes(classification.status)
-        ? null
-        : classification.status === 'normal',
-      isGeneral: classification.status === 'general',
+      isNormal:
+        classification.status === 'unmarked'
+          ? null
+          : classification.status === 'general'
+            ? 2
+            : classification.status === 'normal'
+              ? 1
+              : 0,
       reason: classification.reason,
       nginxBlocked: classification.nginxBlocked,
       behaviorTags: classification.behaviorTags

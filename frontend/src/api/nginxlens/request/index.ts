@@ -43,8 +43,7 @@ export interface IpAreaRow {
   ip: string
   country: string
   area: string
-  isNormal: boolean | null
-  isGeneral: boolean
+  isNormal: 0 | 1 | 2 | null
   nginxBlocked: boolean
   behaviorTags: string[]
   reason: string
@@ -66,8 +65,7 @@ export const getIpAreaPage = (params: {
 
 export const classifyIp = (data: {
   ip: string
-  isNormal: boolean | null
-  isGeneral: boolean
+  isNormal: 0 | 1 | 2 | null
   reason: string
   nginxBlocked: boolean
   behaviorTags: string[]
