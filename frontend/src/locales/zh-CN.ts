@@ -321,6 +321,9 @@ export default {
       goSettings: '前往统计设置'
     },
     settings: {
+      defaultSite: '默认站点',
+      defaultSiteHint: '管理员统一设置，未设置时自动选择站点。',
+      defaultSiteAuto: '自动选择',
       unsaved: '尚未保存',
       saveHint: '开关和期限为草稿，保存成功后才生效。',
       enableConfirm:

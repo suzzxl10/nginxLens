@@ -334,6 +334,9 @@ export default {
       goSettings: 'Open analytics settings'
     },
     settings: {
+      defaultSite: 'Default site',
+      defaultSiteHint: 'Set by an administrator. A site is selected automatically when unset.',
+      defaultSiteAuto: 'Automatic selection',
       unsaved: 'Unsaved changes',
       saveHint: 'Switches and retention are drafts until saved successfully.',
       enableConfirm:

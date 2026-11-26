@@ -35,4 +35,7 @@ public interface SettingsMapper extends BaseMapperX<SettingsDO> {
             WHERE tenant_id = #{tenantId} AND version = #{version} AND deleted = b'0'
             """)
     int updatePolicy(SettingsDO policy);
+
+    @Update("UPDATE nl_settings SET default_site_id = #{siteId,jdbcType=BIGINT}, update_time = CURRENT_TIMESTAMP WHERE tenant_id = #{tenantId} AND deleted = b'0'")
+    int updateDefaultSite(@Param("tenantId") Long tenantId, @Param("siteId") Long siteId);
 }

@@ -12,6 +12,41 @@
       show-icon
     />
     <AnalyticsMetricGrid :items="metrics" />
+    <section v-if="canChooseSite" class="settings-card personal-site">
+      <div>
+        <strong>{{ t('analytics.settings.defaultSite') }}</strong>
+        <p>{{ t('analytics.settings.defaultSiteHint') }}</p>
+      </div>
+      <el-select
+        v-model="defaultSiteId"
+        filterable
+        remote
+        clearable
+        :remote-method="loadPreferenceSites"
+        :loading="preferenceLoading"
+        :disabled="!canUpdate || preferenceSaving"
+        :placeholder="t('analytics.settings.defaultSiteAuto')"
+        :aria-label="t('analytics.settings.defaultSite')"
+        class="personal-site-select"
+      >
+        <el-option
+          v-for="site in preferenceSites"
+          :key="site.id"
+          :label="site.name"
+          :value="site.id"
+        />
+      </el-select>
+      <el-button
+        type="primary"
+        :loading="preferenceSaving"
+        :disabled="!canUpdate || preferenceLoading || preferenceFailed"
+        @click="savePreference"
+        >{{ t('common.save') }}</el-button
+      >
+      <el-button v-if="preferenceFailed" link @click="loadPreference">{{
+        t('analytics.retry')
+      }}</el-button>
+    </section>
     <el-form
       ref="formRef"
       v-loading="loading"
@@ -142,11 +177,61 @@ import { hasPermission } from '@/directives/permission/hasPermi'
 import { cleanupExpired, getLatestCleanup, type CleanupResult } from '@/api/nginxlens/settings'
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
 import { useAnalyticsSettings } from '../analytics/useAnalyticsSettings'
+import * as SiteApi from '@/api/nginxlens/site'
+import { defaultSiteRevision } from '../analytics/defaultSite'
 
 defineOptions({ name: 'NginxLensSettings' })
 const { t } = useI18n()
 const message = useMessage()
 const canUpdate = hasPermission(['nginxlens:settings:update'])
+const canChooseSite = hasPermission(['nginxlens:site:query'])
+const defaultSiteId = ref<string | undefined>()
+const preferenceSites = ref<SiteApi.SiteVO[]>([])
+const preferenceLoading = ref(false)
+const preferenceSaving = ref(false)
+const preferenceFailed = ref(false)
+let preferenceVersion = 0
+const loadPreferenceSites = async (name = '') => {
+  const version = ++preferenceVersion
+  preferenceLoading.value = true
+  try {
+    const result = await SiteApi.getSitePage({ pageNo: 1, pageSize: 50, name: name.trim() })
+    if (version !== preferenceVersion) return
+    const selected = preferenceSites.value.find((site) => site.id === defaultSiteId.value)
+    preferenceSites.value =
+      selected && !result.list.some((site) => site.id === selected.id)
+        ? [selected, ...result.list]
+        : result.list
+    preferenceFailed.value = false
+  } catch {
+    if (version === preferenceVersion) preferenceFailed.value = true
+  } finally {
+    if (version === preferenceVersion) preferenceLoading.value = false
+  }
+}
+const loadPreference = async () => {
+  preferenceLoading.value = true
+  preferenceFailed.value = false
+  try {
+    defaultSiteId.value = (await SiteApi.getSitePreference()) || undefined
+    if (defaultSiteId.value) preferenceSites.value = [await SiteApi.getSite(defaultSiteId.value)]
+    await loadPreferenceSites()
+  } catch {
+    preferenceFailed.value = true
+    preferenceLoading.value = false
+  }
+}
+const savePreference = async () => {
+  if (preferenceSaving.value) return
+  preferenceSaving.value = true
+  try {
+    await SiteApi.saveSitePreference(defaultSiteId.value || null)
+    defaultSiteRevision.value++
+    message.success(t('common.updateSuccess'))
+  } finally {
+    preferenceSaving.value = false
+  }
+}
 const { form, saved, dirty, loading, saving, loadError, saveError, load, save, reset } =
   useAnalyticsSettings(message.confirm, t)
 const metrics = computed(() => [
@@ -253,10 +338,24 @@ const cleanup = async () => {
 onMounted(() => {
   void load()
   void loadCleanup()
+  if (canChooseSite) void loadPreference()
 })
 </script>
 
 <style scoped lang="scss">
+.personal-site {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.personal-site > div:first-child {
+  flex: 1 1 220px;
+}
+.personal-site-select {
+  width: 240px;
+}
 .settings-actions {
   display: flex;
   align-items: center;

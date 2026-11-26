@@ -1107,6 +1107,7 @@ CREATE TABLE IF NOT EXISTS nl_path_bucket (
 CREATE TABLE IF NOT EXISTS nl_settings (
   id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键 ID',
   tenant_id BIGINT NOT NULL DEFAULT 0 COMMENT '租户 ID，默认租户为 0',
+  default_site_id BIGINT NULL COMMENT '管理员设置的默认站点 ID，空表示自动选择',
   version BIGINT NOT NULL DEFAULT 1 COMMENT '统计策略版本，防止并发覆盖',
   aggregate_retention_days INT NOT NULL DEFAULT 90 COMMENT '汇总数据保留天数',
   detail_retention_days INT NOT NULL DEFAULT 7 COMMENT '请求明细保留天数',

@@ -20,6 +20,7 @@ public class SettingsDO extends TenantBaseDO {
     private Integer detailRetentionDays;
     private Boolean detailsEnabled;
     private String timezone;
+    private Long defaultSiteId;
     @ToString.Exclude
     private String visitorHashKey;
 }

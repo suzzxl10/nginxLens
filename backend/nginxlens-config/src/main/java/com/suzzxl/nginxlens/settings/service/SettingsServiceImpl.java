@@ -35,6 +35,14 @@ public class SettingsServiceImpl implements SettingsService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public void updateDefaultSite(Long siteId) {
+        Long tenantId = currentTenantId();
+        lockForTenant(tenantId);
+        mapper.updateDefaultSite(tenantId, siteId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public SettingsRespVO update(SettingsSaveReqVO request) {
         validate(request);
         SettingsDO policy = getForTenant(currentTenantId());

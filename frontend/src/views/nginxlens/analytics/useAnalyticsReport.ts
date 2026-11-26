@@ -4,6 +4,7 @@ import * as SiteApi from '@/api/nginxlens/site'
 import * as ServerApi from '@/api/nginxlens/server'
 import { hasPermission } from '@/directives/permission/hasPermi'
 import { dailyRange, dateInTimezone, periodRange } from './timeRange'
+import { defaultSiteRevision, resolveDefaultSite } from './defaultSite'
 
 type OverviewPanel = 'series' | 'paths' | 'visitors'
 type PanelRetry = { busy: boolean; retry: () => Promise<void> }
@@ -63,6 +64,7 @@ export const useAnalyticsReport = (
   let serverVersion = 0
   let disposed = false
   let wasDeactivated = false
+  let seenDefaultSiteRevision = defaultSiteRevision.value
   let initialTimezone: Promise<void> | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let nextServerRefresh = 0
@@ -73,6 +75,8 @@ export const useAnalyticsReport = (
     siteError.value = false
     try {
       const result = await SiteApi.getSitePage({ pageNo: 1, pageSize: 50, name: name.trim() })
+      const defaultSite =
+        !siteId.value && !name.trim() ? await resolveDefaultSite(result.list) : undefined
       // 默认站点会触发报表查询，先应用首屏统计时区和日报日期。
       if (initialTimezone) await initialTimezone
       if (version !== siteVersion || disposed) return
@@ -81,8 +85,10 @@ export const useAnalyticsReport = (
         selected && !result.list.some((item) => item.id === selected.id)
           ? [selected, ...result.list]
           : result.list
+      if (defaultSite && !sites.value.some((item) => item.id === defaultSite.id))
+        sites.value.unshift(defaultSite)
       sitesLoaded.value = true
-      if (!siteId.value && result.list.length) siteId.value = result.list[0]!.id
+      if (!siteId.value && defaultSite) siteId.value = defaultSite.id
     } catch {
       if (version === siteVersion && !disposed) siteError.value = true
     } finally {
@@ -280,9 +286,20 @@ export const useAnalyticsReport = (
         entry.serverId !== serverId.value ||
         entry.period !== period.value)
     ) {
+      seenDefaultSiteRevision = defaultSiteRevision.value
       siteId.value = entry.siteId
       serverId.value = entry.serverId
       period.value = entry.period
+      return
+    }
+    if (!entry && seenDefaultSiteRevision !== defaultSiteRevision.value) {
+      seenDefaultSiteRevision = defaultSiteRevision.value
+      void resolveDefaultSite(sites.value).then((site) => {
+        if (disposed || wasDeactivated || !site) return
+        if (!sites.value.some((item) => item.id === site.id)) sites.value.unshift(site)
+        if (siteId.value !== site.id) siteId.value = site.id
+        else void load()
+      })
       return
     }
     if (siteId.value) return load()

@@ -18,7 +18,28 @@ import static com.suzzxl.framework.common.pojo.CommonResult.success;
 @Validated
 public class SiteController {
     private final SiteService service;
-    public SiteController(SiteService service) { this.service = service; }
+    private final com.suzzxl.nginxlens.settings.service.SettingsService settings;
+    public SiteController(SiteService service, com.suzzxl.nginxlens.settings.service.SettingsService settings) {
+        this.service = service;
+        this.settings = settings;
+    }
+
+    public record SitePreference(Long siteId) {}
+
+    @GetMapping("/preference")
+    @PreAuthorize("@ss.hasPermission('nginxlens:site:query')")
+    public CommonResult<String> preference() {
+        Long id = settings.getForTenant(com.suzzxl.nginxlens.settings.service.SettingsServiceImpl.currentTenantId()).getDefaultSiteId();
+        return success(id == null ? null : id.toString());
+    }
+
+    @PutMapping("/preference")
+    @PreAuthorize("@ss.hasPermission('nginxlens:settings:update') and @ss.hasPermission('nginxlens:site:query')")
+    public CommonResult<Boolean> savePreference(@RequestBody SitePreference preference) {
+        if (preference.siteId() != null) service.getSite(preference.siteId());
+        settings.updateDefaultSite(preference.siteId());
+        return success(true);
+    }
 
     @PostMapping("/create")
     @PreAuthorize("@ss.hasPermission('nginxlens:site:create')")
