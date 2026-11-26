@@ -4,3 +4,13 @@
 /agent/data/
 /agent/nginxlens-agent*
 /backend/nginxlens-server/.env
+/AGENTS.md
+/backend/AGENTS.md
+/frontend/AGENTS.md
+/.codex/
+/backend/local.env
+/agent/README.md
+/backend/README.md
+/backend/doc/sql/README.md
+/frontend/README.md
+/doc/README.md

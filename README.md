@@ -64,7 +64,7 @@ Agent 在日志服务器运行，中央服务负责接收汇总并提供查询�
 
 总 SQL 包含初始账号和 OAuth 客户端配置，部署后请修改默认凭据并核查角色权限。初始化脚本仅适用于空库，已有数据库不要整份重跑。生产环境应通过 HTTPS 反向代理访问后端和前端。
 
-更多配置及采集说明见 [项目文档](doc/README.md) 和 [Agent 文档](agent/README.md)。
+Agent 支持通过配置文件设置服务地址、凭据和可选的 ip2region 数据文件。配置模板中的路径需与容器挂载路径一致。
 
 ### 开源许可
 
@@ -132,7 +132,7 @@ The [backend Compose file](deploy/compose.yaml) starts the backend, MySQL, and R
 
 The initialization SQL includes an initial account and OAuth client configuration. Change the default credentials and review role permissions after deployment. Run the initialization script only on an empty database. Use an HTTPS reverse proxy for production access.
 
-See the [project documentation](doc/README.md) and [agent guide](agent/README.md) for configuration and collection details.
+Configure the agent's service URL, credentials, and optional ip2region data files in its configuration. Paths must match the container mounts.
 
 ### License
 
