@@ -27,10 +27,12 @@ import static com.suzzxl.framework.common.pojo.CommonResult.success;
 @Validated
 public class RequestDetailController {
     public record IpAreaRow(String ip, String country, String area, Boolean isNormal, String reason,
+                            boolean nginxBlocked,
                             @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = com.fasterxml.jackson.databind.ser.std.ToStringSerializer.class)
                             Long requestCount) {}
     public record IpClassification(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 45) String ip,
-                                   Boolean isNormal, @jakarta.validation.constraints.Size(max = 500) String reason) {}
+                                   Boolean isNormal, @jakarta.validation.constraints.Size(max = 500) String reason,
+                                   Boolean nginxBlocked) {}
     private final RequestDetailService service;
     private final SettingsService settings;
     private final IpAreaRuleService ipRules;
@@ -63,14 +65,15 @@ public class RequestDetailController {
         var result = ipRules.page(page, ip, status, reason);
         return success(new PageResult<>(result.getList().stream()
                 .map(row -> new IpAreaRow(row.getIp(), row.getCountry(), row.getArea(),
-                        row.getIsNormal(), row.getReason(), row.getRequestCount())).toList(), result.getTotal()));
+                        row.getIsNormal(), row.getReason(), Boolean.TRUE.equals(row.getNginxBlocked()),
+                        row.getRequestCount())).toList(), result.getTotal()));
     }
 
     @PutMapping("/ip-area/classification")
     @PreAuthorize("@ss.hasPermission('nginxlens:settings:update')")
     @ApiAccessLog(enable = false)
     public CommonResult<Boolean> classifyIp(@Valid @RequestBody IpClassification request) {
-        ipRules.classify(request.ip(), request.isNormal(), request.reason());
+        ipRules.classify(request.ip(), request.isNormal(), request.reason(), request.nginxBlocked());
         return success(true);
     }
 

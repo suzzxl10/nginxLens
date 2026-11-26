@@ -44,6 +44,7 @@ export interface IpAreaRow {
   country: string
   area: string
   isNormal: boolean | null
+  nginxBlocked: boolean
   reason: string
   requestCount: string
 }
@@ -60,8 +61,12 @@ export const getIpAreaPage = (params: {
     params
   })
 
-export const classifyIp = (data: { ip: string; isNormal: boolean | null; reason: string }) =>
-  request.put<boolean>({ url: '/nginxlens/requests/ip-area/classification', data })
+export const classifyIp = (data: {
+  ip: string
+  isNormal: boolean | null
+  reason: string
+  nginxBlocked: boolean
+}) => request.put<boolean>({ url: '/nginxlens/requests/ip-area/classification', data })
 
 export const exportIpAreas = (params: {
   ip?: string

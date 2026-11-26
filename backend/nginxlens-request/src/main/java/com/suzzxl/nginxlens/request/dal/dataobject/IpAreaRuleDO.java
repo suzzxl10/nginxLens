@@ -17,6 +17,7 @@ public class IpAreaRuleDO extends TenantBaseDO {
     private String country;
     private String area;
     private Boolean isNormal;
+    private Boolean nginxBlocked;
     private String reason;
     private Long requestCount;
 }

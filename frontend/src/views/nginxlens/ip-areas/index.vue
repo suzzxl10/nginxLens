@@ -69,6 +69,12 @@
           </template>
         </el-table-column>
         <el-table-column prop="requestCount" :label="t('ipAreas.requestCount')" width="120" />
+        <el-table-column :label="t('ipAreas.nginxBlocked')" min-width="120">
+          <template #default="{ row }">
+            <el-tag v-if="row.nginxBlocked" type="danger">{{ t('ipAreas.blocked') }}</el-tag>
+            <span v-else>{{ t('ipAreas.notBlocked') }}</span>
+          </template>
+        </el-table-column>
         <el-table-column :label="t('ipAreas.reason')" min-width="240">
           <template #default="{ row }">
             <el-popover v-if="row.reason" trigger="click" placement="top" :width="360">
@@ -96,7 +102,7 @@
               v-hasPermi="['nginxlens:settings:update']"
               link
               type="primary"
-              @click="classify(row.ip, row.isNormal, row.reason)"
+              @click="classify(row.ip, row.isNormal, row.reason, row.nginxBlocked)"
               >{{ t('ipAreas.classify') }}</el-button
             >
           </template>
@@ -155,6 +161,14 @@
             <el-radio value="abnormal">{{ t('ipAreas.abnormal') }}</el-radio>
           </el-radio-group>
         </el-form-item>
+        <el-form-item :label="t('ipAreas.nginxBlocked')">
+          <el-switch
+            v-model="classification.nginxBlocked"
+            :active-text="t('ipAreas.blocked')"
+            :inactive-text="t('ipAreas.notBlocked')"
+            :aria-label="t('ipAreas.nginxBlocked')"
+          />
+        </el-form-item>
         <el-form-item :label="t('ipAreas.reason')"
           ><el-input
             v-model="classification.reason"
@@ -204,13 +218,15 @@ const fileInput = ref<HTMLInputElement>()
 const form = reactive({ ip: '', country: '', area: '' })
 const classificationVisible = ref(false)
 const classification = reactive<{
+  nginxBlocked: boolean
   ip: string
   status: 'unmarked' | 'normal' | 'abnormal'
   reason: string
 }>({
   ip: '',
   status: 'unmarked',
-  reason: ''
+  reason: '',
+  nginxBlocked: false
 })
 let version = 0
 const load = async () => {
@@ -276,11 +292,12 @@ const edit = (ip: string, country: string, area: string) => {
   Object.assign(form, { ip, country, area })
   visible.value = true
 }
-const classify = (ip: string, isNormal: boolean | null, reason: string) => {
+const classify = (ip: string, isNormal: boolean | null, reason: string, nginxBlocked: boolean) => {
   Object.assign(classification, {
     ip,
     status: isNormal === null ? 'unmarked' : isNormal ? 'normal' : 'abnormal',
-    reason: reason || ''
+    reason: reason || '',
+    nginxBlocked: nginxBlocked === true
   })
   classificationVisible.value = true
 }
@@ -291,7 +308,8 @@ const saveClassification = async () => {
     await api.classifyIp({
       ip: classification.ip,
       isNormal: classification.status === 'unmarked' ? null : classification.status === 'normal',
-      reason: classification.reason
+      reason: classification.reason,
+      nginxBlocked: classification.nginxBlocked
     })
     message.success(t('common.updateSuccess'))
     classificationVisible.value = false

@@ -69,11 +69,12 @@ public class IpAreaRuleService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public void classify(String ip, Boolean isNormal, String reason) {
+    public void classify(String ip, Boolean isNormal, String reason, Boolean nginxBlocked) {
         String normalized = RequestDetailServiceImpl.normalizeIp(ip.trim());
         Long tenantId = SettingsServiceImpl.currentTenantId();
         settings.lockForTenant(tenantId);
-        if (mapper.updateClassification(tenantId, normalized, isNormal, reason == null ? "" : reason.trim()) != 1) {
+        if (mapper.updateClassification(tenantId, normalized, isNormal, reason == null ? "" : reason.trim(),
+                nginxBlocked) != 1) {
             throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
                     new com.suzzxl.framework.common.exception.ErrorCode(1012001009, "IP 记录不存在"));
         }

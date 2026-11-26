@@ -535,6 +535,10 @@ ALTER TABLE nl_ip_area_rule
 ALTER TABLE nl_ip_area_rule
   ADD COLUMN request_count BIGINT NOT NULL DEFAULT 0 COMMENT '该租户所有站点的累计请求次数，单位：次';
 
+-- ===== 032-ip-nginx-blocked.sql =====
+ALTER TABLE nl_ip_area_rule
+  ADD COLUMN nginx_blocked BIT(1) NOT NULL DEFAULT b'0' COMMENT '手工标记 Nginx 拉黑状态，1 为已拉黑，0 为未拉黑';
+
 -- ===== 028-ip-area-menu.sql =====
 INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show)
 SELECT 'IP 归属地', '', 2, 10, 0, '/nginxlens/ip-areas', 'ep:location', 'nginxlens/ip-areas/index', 'NginxLensIpAreas', 0, b'1', b'1', b'1'
