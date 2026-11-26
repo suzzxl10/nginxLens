@@ -1,5 +1,11 @@
 <template>
   <AnalyticsPageShell :eyebrow="kind.toUpperCase()" :title="t(`analytics.${kind}.title`)">
+    <template #before-filters>
+      <AnalyticsMetricGrid
+        v-if="siteId && (!stateProps.error || stateProps.hasData)"
+        :items="metrics"
+      />
+    </template>
     <template #filters>
       <AnalyticsReportFilters
         v-bind="filterProps"
@@ -38,7 +44,6 @@
       <el-button :loading="loading" @click="load">{{ t('analytics.refresh') }}</el-button>
     </template>
     <AnalyticsReportState compact v-bind="stateProps" @retry="load">
-      <AnalyticsMetricGrid :items="metrics" />
       <p v-if="kind === 'errors' && peak" class="wb-banner"
         ><Icon icon="ep:warning-filled" />
         {{

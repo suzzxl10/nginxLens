@@ -1,5 +1,11 @@
 <template>
   <AnalyticsPageShell eyebrow="AUDIENCE INSIGHTS" :title="t('analytics.visitors.title')">
+    <template #before-filters>
+      <AnalyticsMetricGrid
+        v-if="siteId && (!stateProps.error || stateProps.hasData)"
+        :items="metrics"
+      />
+    </template>
     <template #filters>
       <AnalyticsReportFilters
         v-bind="filterProps"
@@ -13,7 +19,6 @@
       <el-button :loading="loading" @click="load">{{ t('analytics.refresh') }}</el-button>
     </template>
     <AnalyticsReportState compact v-bind="stateProps" @retry="load">
-      <AnalyticsMetricGrid :items="metrics" />
       <div class="visitor-grid">
         <section v-for="panel in panels" :key="panel.dimension" class="wb-panel">
           <header
