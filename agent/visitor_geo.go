@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/lionsoul2014/ip2region/binding/golang/xdb"
 )
@@ -12,6 +13,7 @@ import (
 type visitorGeo struct {
 	manual     map[netip.Addr]string
 	ipv4, ipv6 *xdb.Searcher
+	misses     map[netip.Addr]time.Time
 }
 
 var countryLabel = regexp.MustCompile(`^\p{L}[\p{L}\p{M}\p{N} .()·'_-]{0,79}$`)

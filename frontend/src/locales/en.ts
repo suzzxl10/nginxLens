@@ -405,6 +405,7 @@ export default {
         send_failed: 'Aggregate send failed',
         send_backoff: 'Send backoff',
         ip_area_cache_unavailable: 'IP location cache unavailable, waiting to retry',
+        ip_region_lookup_failed: 'ip2region database lookup failed, waiting to retry',
         source_unreadable: 'Source unreadable',
         source_not_regular: 'Not a regular file',
         overlapping_source: 'Overlapping source',

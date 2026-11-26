@@ -406,6 +406,9 @@ func (r *runner) collectWithContext(ctx context.Context, src source) ([]logRecor
 			return nil, errors.New("policy_invalid")
 		}
 		if err := r.resolveGeo(ctx, rows); err != nil {
+			if errors.Is(err, errIP2RegionLookup) {
+				return nil, errIP2RegionLookup
+			}
 			return nil, errors.New("ip_area_cache_unavailable")
 		}
 		batchID, err := batchID()

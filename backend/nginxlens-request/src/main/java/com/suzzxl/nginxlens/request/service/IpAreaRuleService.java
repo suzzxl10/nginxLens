@@ -162,10 +162,14 @@ public class IpAreaRuleService {
     @TenantIgnore
     @Transactional(rollbackFor = Exception.class)
     public void insertAutomatic(Long tenantId, List<IpAreaRuleSaveVO> rules) {
-        for (IpAreaRuleSaveVO rule : rules) {
-            mapper.insertAutomatic(tenantId, RequestDetailServiceImpl.normalizeIp(rule.getIp().trim()),
-                    rule.getCountry().trim(), rule.getArea().trim());
-        }
+        var normalized = rules.stream().map(rule -> {
+            var value = new IpAreaRuleSaveVO();
+            value.setIp(RequestDetailServiceImpl.normalizeIp(rule.getIp().trim()));
+            value.setCountry(rule.getCountry().trim());
+            value.setArea(rule.getArea().trim());
+            return value;
+        }).sorted(java.util.Comparator.comparing(IpAreaRuleSaveVO::getIp)).toList();
+        if (!normalized.isEmpty()) mapper.insertAutomatic(tenantId, normalized);
     }
 
     @Transactional(rollbackFor = Exception.class)

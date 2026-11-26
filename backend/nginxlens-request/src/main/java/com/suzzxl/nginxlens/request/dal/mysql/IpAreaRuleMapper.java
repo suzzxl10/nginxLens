@@ -40,13 +40,18 @@ public interface IpAreaRuleMapper extends BaseMapperX<IpAreaRuleDO> {
             """)
     int insertPending(@Param("tenantId") Long tenantId, @Param("ip") String ip);
     @Insert("""
+            <script>
             INSERT INTO nl_ip_area_rule (tenant_id, ip, country, area)
-            VALUES (#{tenantId}, #{ip}, #{country}, #{area})
+            VALUES
+            <foreach collection="rules" item="rule" separator=",">
+              (#{tenantId}, #{rule.ip}, #{rule.country}, #{rule.area})
+            </foreach>
             ON DUPLICATE KEY UPDATE area = IF(country = '' AND area = '' AND deleted = b'0', VALUES(area), area),
                 country = IF(country = '' AND deleted = b'0', VALUES(country), country)
+            </script>
             """)
-    int insertAutomatic(@Param("tenantId") Long tenantId, @Param("ip") String ip,
-                        @Param("country") String country, @Param("area") String area);
+    int insertAutomatic(@Param("tenantId") Long tenantId,
+                        @Param("rules") java.util.List<com.suzzxl.nginxlens.request.controller.admin.vo.IpAreaRuleSaveVO> rules);
 
     @Insert("""
             INSERT INTO nl_ip_area_rule (tenant_id, ip, country, area)

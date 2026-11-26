@@ -8,6 +8,7 @@ export const progressStates = [
   'send_failed',
   'send_backoff',
   'ip_area_cache_unavailable',
+  'ip_region_lookup_failed',
   'source_unreadable',
   'source_not_regular',
   'overlapping_source',
