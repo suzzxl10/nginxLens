@@ -1,4 +1,4 @@
-# 从 deploy/ 运行。首次启动前准备 .env、框架 SQL、jar、同源构建的前端产物。
+# 从 deploy/ 运行。首次启动前准备 .env、jar 和同源构建的前端产物。
 # 不发布 MySQL、Redis 或 Java 端口；外部 HTTPS 入口反向代理 WEB_BIND_ADDRESS:WEB_PORT。
 name: nginxlens
 services:
@@ -14,12 +14,6 @@ services:
     command: ["--default-time-zone=+00:00"]
     volumes:
       - mysql-data:/var/lib/mysql
-      - type: bind
-        source: ${FRAMEWORK_SQL:?请提供ZXL框架初始化SQL}
-        target: /docker-entrypoint-initdb.d/001-framework.sql
-        read_only: true
-        bind:
-          create_host_path: false
       - type: bind
         source: ../backend/doc/sql
         target: /opt/nginxlens/sql
