@@ -16,6 +16,9 @@ services:
     group_add: ["${AGENT_LOG_GID:-65532}"]
     environment:
       NGINXLENS_DATA_DIR: /app/data
+      NGINXLENS_IP2REGION_ENABLED:
+      NGINXLENS_IP2REGION_IPV4:
+      NGINXLENS_IP2REGION_IPV6:
     volumes:
       - type: bind
         source: ${AGENT_CONFIG_FILE:?请指定Agent配置文件绝对路径}
