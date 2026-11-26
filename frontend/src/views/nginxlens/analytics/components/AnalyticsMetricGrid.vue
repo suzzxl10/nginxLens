@@ -1,6 +1,6 @@
 <template>
   <div class="metric-grid">
-    <article v-for="item in items" :key="item.label" class="metric-card">
+    <article v-for="item in visibleItems" :key="item.label" class="metric-card">
       <span class="metric-label">{{ item.label }}</span>
       <el-tooltip v-if="item.hint" :content="item.hint" :trigger="['hover', 'focus']">
         <button type="button" class="metric-icon" :aria-label="item.hint">
@@ -17,7 +17,7 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{
+const props = defineProps<{
   items: {
     label: string
     value: string
@@ -27,6 +27,9 @@ defineProps<{
     text?: boolean
   }[]
 }>()
+const visibleItems = computed(() =>
+  props.items.filter(({ value }) => value.trim() && value !== '—')
+)
 </script>
 
 <style scoped lang="scss">

@@ -17,10 +17,8 @@
       </p>
       <template v-else-if="status">
         <p>{{ t('agent.status') }}：{{ t('agent.states.' + status.status) }}</p>
-        <p
-          >{{ t('agent.lastHeartbeat') }}：{{
-            status.lastHeartbeat ? formatDate(status.lastHeartbeat) : '—'
-          }}</p
+        <p v-if="status.lastHeartbeat"
+          >{{ t('agent.lastHeartbeat') }}：{{ formatDate(status.lastHeartbeat) }}</p
         >
       </template>
       <div v-if="credential" class="agent-credential">

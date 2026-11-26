@@ -51,15 +51,12 @@
       <div v-else v-loading="loading" class="wb-resources">
         <article v-for="row in servers" :key="row.id" class="wb-panel wb-resource">
           <div class="wb-resource-icon"><Icon icon="ep:monitor" /></div><h2>{{ row.name }}</h2
-          ><p>{{ row.description || '—' }}</p
+          ><p v-if="row.description?.trim()">{{ row.description }}</p
           ><el-tag v-if="row.agentStatus" :type="statusTag(row.agentStatus.status)">{{
             t('agent.states.' + row.agentStatus.status)
           }}</el-tag
-          ><p
-            >{{ t('agent.lastHeartbeat') }} ·
-            {{
-              row.agentStatus?.lastHeartbeat ? formatDate(row.agentStatus.lastHeartbeat) : '—'
-            }}</p
+          ><p v-if="row.agentStatus?.lastHeartbeat"
+            >{{ t('agent.lastHeartbeat') }} · {{ formatDate(row.agentStatus.lastHeartbeat) }}</p
           >
           <p>{{ t('common.createTime') }} · {{ formatDate(row.createTime) }}</p
           ><footer>

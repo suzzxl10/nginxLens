@@ -49,22 +49,25 @@
         <p v-if="!records.length">{{ t('analytics.collection.noProgress') }}</p>
         <details v-for="row in records" :key="row.sourceId" class="progress-card">
           <summary>
-            <strong>{{ row.sourcePath || '—' }}</strong>
+            <strong v-if="row.sourcePath">{{ row.sourcePath }}</strong>
             <el-tag :type="progressState(row, now) === 'ready' ? 'success' : 'warning'">
               {{ t(`analytics.collection.states.${progressState(row, now)}`) }}
             </el-tag>
-            <span
+            <span v-if="row.reportedAtEpochMillis"
               >{{ t('analytics.collection.reportedAt') }} ·
               {{
                 row.reportedAtEpochMillis
                   ? new Date(row.reportedAtEpochMillis).toLocaleString()
-                  : '—'
+                  : ''
               }}</span
             >
           </summary>
           <dl>
-            <dt>{{ t('source.server') }}</dt
-            ><dd>{{ row.serverName || '—' }}</dd> <dt>{{ t('source.configVersion') }}</dt
+            <template v-if="row.serverName">
+              <dt>{{ t('source.server') }}</dt>
+              <dd>{{ row.serverName }}</dd>
+            </template>
+            <dt>{{ t('source.configVersion') }}</dt
             ><dd>{{ row.configVersion }}</dd> <dt>{{ t('analytics.collection.offset') }}</dt
             ><dd>{{ formatCount(row.readOffset ?? undefined) }}</dd>
             <dt>{{ t('analytics.collection.parseFailures') }}</dt
@@ -79,13 +82,13 @@
             ><dd>{{
               row.lastSuccessEpochMillis
                 ? new Date(row.lastSuccessEpochMillis).toLocaleString()
-                : '—'
+                : ''
             }}</dd>
             <dt>{{ t('analytics.collection.coverageEnd') }}</dt
             ><dd>{{
               row.coverageEndEpochMillis
                 ? new Date(row.coverageEndEpochMillis).toLocaleString()
-                : '—'
+                : ''
             }}</dd>
           </dl>
           <router-link
@@ -122,9 +125,9 @@
                 query: { tab: 'sources', sourceId: row.sourceId }
               }"
             >
-              {{ row.sourcePath || '—' }}
+              {{ row.sourcePath }}
             </router-link>
-            <span v-else>{{ row.sourcePath || '—' }}</span>
+            <span v-else-if="row.sourcePath">{{ row.sourcePath }}</span>
           </template>
         </el-table-column>
         <el-table-column :label="t('source.server')" min-width="130">
@@ -134,9 +137,9 @@
               link
               type="primary"
               @click="agentPanel?.open(row.serverId, row.serverName || '')"
-              >{{ row.serverName || '—' }}</el-button
+              >{{ row.serverName }}</el-button
             >
-            <span v-else>{{ row.serverName || '—' }}</span>
+            <span v-else-if="row.serverName">{{ row.serverName }}</span>
           </template>
         </el-table-column>
         <el-table-column :label="t('analytics.collection.state')" min-width="170"
@@ -190,12 +193,12 @@
         >
         <el-table-column :label="t('analytics.collection.reportedAt')" min-width="190"
           ><template #default="{ row }">{{
-            row.reportedAtEpochMillis ? new Date(row.reportedAtEpochMillis).toLocaleString() : '—'
+            row.reportedAtEpochMillis ? new Date(row.reportedAtEpochMillis).toLocaleString() : ''
           }}</template></el-table-column
         >
         <el-table-column :label="t('analytics.collection.coverageEnd')" min-width="190"
           ><template #default="{ row }">{{
-            row.coverageEndEpochMillis ? new Date(row.coverageEndEpochMillis).toLocaleString() : '—'
+            row.coverageEndEpochMillis ? new Date(row.coverageEndEpochMillis).toLocaleString() : ''
           }}</template></el-table-column
         >
       </el-table>
@@ -279,10 +282,9 @@ const load = async () => {
       if (!serverId.value) {
         serverOptions.value = [
           ...new Map(
-            result.map((item) => [
-              item.serverId,
-              { id: item.serverId, name: item.serverName || '—' }
-            ])
+            result.flatMap((item) =>
+              item.serverName ? [[item.serverId, { id: item.serverId, name: item.serverName }]] : []
+            )
           ).values()
         ]
       }
@@ -335,36 +337,44 @@ onBeforeUnmount(() => {
 .progress-mobile {
   display: none;
 }
+
 .progress-card {
   padding: 14px;
   border-bottom: 1px solid var(--workspace-line);
 }
+
 .progress-card summary {
   display: grid;
   gap: 8px;
   cursor: pointer;
 }
+
 .progress-card summary strong {
   overflow-wrap: anywhere;
 }
+
 .progress-card dl {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+
 .progress-card dd {
   margin: 0;
   text-align: right;
   overflow-wrap: anywhere;
 }
+
 @media (width <= 767px) {
   .progress-desktop {
     display: none;
   }
+
   .progress-mobile {
     display: block;
   }
 }
+
 .progress-error {
   padding: 24px 0;
 }

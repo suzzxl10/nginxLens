@@ -63,8 +63,8 @@
           >{{ t('analytics.request.goSettings') }}</el-button
         ></template
       >
-      <template v-else
-        >{{ t('analytics.request.retentionHint', { days: policy?.detailRetentionDays ?? '—' }) }}
+      <template v-else-if="policy"
+        >{{ t('analytics.request.retentionHint', { days: policy.detailRetentionDays }) }}
         {{ t('analytics.request.displayLocal') }}</template
       >
     </template>
@@ -214,7 +214,7 @@
             >
               {{ row.clientIp }}
             </el-button>
-            <span v-else>{{ row.clientIp || '—' }}</span>
+            <span v-else-if="row.clientIp">{{ row.clientIp }}</span>
           </template>
         </el-table-column>
         <el-table-column
@@ -222,9 +222,7 @@
           min-width="260"
           show-overflow-tooltip
         >
-          <template #default="{ row }">{{
-            row.clientIpArea || t('analytics.visitors.labels._unknown')
-          }}</template>
+          <template #default="{ row }">{{ row.clientIpArea }}</template>
         </el-table-column>
         <el-table-column prop="method" :label="t('analytics.request.method')" width="100" />
         <el-table-column
@@ -285,7 +283,7 @@
           <el-descriptions-item :label="t('analytics.request.server')">{{
             detail.serverId
           }}</el-descriptions-item>
-          <el-descriptions-item label="IP">
+          <el-descriptions-item v-if="detail.clientIp" label="IP">
             <el-button
               v-if="canViewIpAreas && detail.clientIp"
               link
@@ -294,10 +292,13 @@
             >
               {{ detail.clientIp }}
             </el-button>
-            <span v-else>{{ detail.clientIp || '—' }}</span>
+            <span v-else>{{ detail.clientIp }}</span>
           </el-descriptions-item>
-          <el-descriptions-item :label="t('analytics.request.ipArea')">
-            {{ detail.clientIpArea || t('analytics.visitors.labels._unknown') }}
+          <el-descriptions-item
+            v-if="detail.clientIpArea || (detail.clientIp && canEditIpArea)"
+            :label="t('analytics.request.ipArea')"
+          >
+            {{ detail.clientIpArea }}
             <el-button
               v-if="!detail.clientIpArea && canEditIpArea"
               link

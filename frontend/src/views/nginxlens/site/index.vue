@@ -31,7 +31,7 @@
         <article v-for="row in sites" :key="row.id" class="wb-panel wb-resource">
           <div class="wb-resource-icon"><Icon icon="ep:office-building" /></div
           ><h2>{{ row.name }}</h2
-          ><p>{{ row.domain || '—' }}</p>
+          ><p v-if="row.domain?.trim()">{{ row.domain }}</p>
           <p>{{ t('common.createTime') }} · {{ formatDate(row.createTime) }}</p
           ><footer>
             <el-button

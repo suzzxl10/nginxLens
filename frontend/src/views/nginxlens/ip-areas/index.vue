@@ -77,11 +77,10 @@
                 <button type="button" class="ip-reason">{{ row.reason }}</button>
               </template>
             </el-popover>
-            <span v-else>—</span>
           </template>
         </el-table-column>
         <el-table-column :label="t('ipAreas.area')" width="180" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.area || '—' }}</template>
+          <template #default="{ row }">{{ row.area }}</template>
         </el-table-column>
         <el-table-column :label="t('table.action')" width="135">
           <template #default="{ row }">
