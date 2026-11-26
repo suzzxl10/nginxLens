@@ -13,7 +13,7 @@ nginxLens 是一个自托管的 Nginx 访问日志分析项目，可在一个工
 
 ### 管理后台示意
 
-![管理后台示意图](doc/images/admin-illustration.png)
+![管理后台示意图](doc/images/admin-overview.svg)
 
 示意图使用虚构数据绘制，实际界面和功能以项目为准。
 
@@ -77,7 +77,7 @@ nginxLens is a self-hosted Nginx access log analytics project for monitoring tra
 
 ### Administration dashboard illustration
 
-![Illustration of an administration dashboard](doc/images/admin-illustration.png)
+![Illustration of an administration dashboard](doc/images/admin-overview.svg)
 
 This illustration uses fictional data. The actual interface and features may differ.
 

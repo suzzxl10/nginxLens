@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="880" viewBox="0 0 1440 880" role="img" aria-labelledby="title desc">
+  <title id="title">流镜访问概览示意图</title>
+  <desc id="desc">展示实际访问概览的指标卡、筛选栏、浏览量趋势、待关注、实时访问、热门页面、访客地区和采集覆盖。</desc>
+  <rect width="1440" height="880" fill="#f3f6f7"/>
+  <rect width="205" height="880" fill="#12383a"/>
+  <g font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+    <text x="28" y="51" fill="#fff" font-size="25" font-weight="700">流镜</text>
+    <text x="28" y="75" fill="#b7d3d2" font-size="14">nginxLens</text>
+    <g fill="#bed4d2" font-size="15">
+      <text x="28" y="127">看数据</text>
+      <text x="42" y="180" fill="#fff" font-weight="700">访问概览</text>
+      <text x="42" y="225">流量日报</text><text x="42" y="270">实时访问</text>
+      <text x="42" y="315">访客分析</text><text x="42" y="360">异常分析</text>
+      <text x="42" y="405">日志明细</text><text x="28" y="467">管采集</text>
+      <text x="42" y="512">站点与采集</text><text x="42" y="557">服务器与 Agent</text>
+      <text x="42" y="602">统计设置</text><text x="42" y="647">IP 归属地</text>
+    </g>
+    <rect x="226" y="20" width="1190" height="58" rx="12" fill="#fff"/>
+    <text x="252" y="56" font-size="17" fill="#20595b" font-weight="700">访问概览</text>
+    <text x="1306" y="56" font-size="14" fill="#718586">界面示意</text>
+    <g font-size="16" fill="#fff" font-weight="700">
+      <rect x="226" y="102" width="278" height="123" rx="18" fill="#307f80"/>
+      <rect x="518" y="102" width="278" height="123" rx="18" fill="#7837b7"/>
+      <rect x="810" y="102" width="278" height="123" rx="18" fill="#c24932"/>
+      <rect x="1102" y="102" width="314" height="123" rx="18" fill="#37866b"/>
+      <text x="250" y="138">浏览量 PV</text><text x="542" y="138">独立访客 UV</text>
+      <text x="834" y="138">独立 IP</text><text x="1126" y="138">请求总数</text>
+      <g font-size="34"><text x="250" y="195">—</text><text x="542" y="195">—</text><text x="834" y="195">—</text><text x="1126" y="195">—</text></g>
+    </g>
+    <rect x="226" y="245" width="1190" height="60" rx="13" fill="#fff" stroke="#dfe9ea"/>
+    <g fill="#738b91" font-size="15"><text x="252" y="282">选择站点</text><text x="480" y="282">全部服务器</text><text x="1175" y="282">时间范围</text><text x="1355" y="282">刷新</text></g>
+    <g fill="#fff" stroke="#e4ebed"><rect x="226" y="325" width="765" height="230" rx="17"/><rect x="1009" y="325" width="407" height="230" rx="17"/><rect x="226" y="575" width="370" height="270" rx="17"/><rect x="614" y="575" width="370" height="270" rx="17"/><rect x="1002" y="575" width="414" height="270" rx="17"/></g>
+    <g fill="#203b46" font-size="18" font-weight="700"><text x="250" y="360">浏览量趋势</text><text x="1033" y="360">待关注</text><text x="250" y="610">实时访问</text><text x="638" y="610">热门页面</text><text x="1026" y="610">访客地区</text></g>
+    <g fill="#8ba0a5" font-size="14"><text x="250" y="390">示意数据</text><text x="1033" y="393">暂无需要关注的问题</text><text x="250" y="640">最近 30 个已结束分钟的请求数</text><text x="638" y="640">按请求数排序</text><text x="1026" y="640">按请求数，前 4 个地区</text></g>
+    <path d="M260 500 L352 477 L444 485 L536 450 L628 466 L720 420 L812 439 L960 405" fill="none" stroke="#078985" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M260 515 H960" stroke="#dce8e9"/><g fill="#148a86"><rect x="255" y="719" width="24" height="80" rx="3"/><rect x="296" y="687" width="24" height="112" rx="3"/><rect x="337" y="734" width="24" height="65" rx="3"/><rect x="378" y="675" width="24" height="124" rx="3"/><rect x="419" y="700" width="24" height="99" rx="3"/></g>
+    <g fill="#bedbd8"><rect x="638" y="678" width="250" height="12" rx="6"/><rect x="638" y="718" width="190" height="12" rx="6"/><rect x="638" y="758" width="150" height="12" rx="6"/><rect x="1026" y="678" width="282" height="12" rx="6"/><rect x="1026" y="718" width="210" height="12" rx="6"/><rect x="1026" y="758" width="150" height="12" rx="6"/></g>
+  </g>
+</svg>
