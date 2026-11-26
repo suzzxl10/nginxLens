@@ -27,12 +27,13 @@ public interface IpAreaRuleMapper extends BaseMapperX<IpAreaRuleDO> {
                         @Param("normal") Boolean normal, @Param("reason") String reason);
     @Update("""
             UPDATE nl_ip_area_rule SET is_normal = #{isNormal}, reason = #{reason},
-              nginx_blocked = COALESCE(#{nginxBlocked,jdbcType=BIT}, nginx_blocked)
+              nginx_blocked = COALESCE(#{nginxBlocked,jdbcType=BIT}, nginx_blocked),
+              behavior_tags = COALESCE(#{behaviorTags,jdbcType=VARCHAR}, behavior_tags)
             WHERE tenant_id = #{tenantId} AND ip = #{ip} AND deleted = b'0'
             """)
     int updateClassification(@Param("tenantId") Long tenantId, @Param("ip") String ip,
                              @Param("isNormal") Boolean isNormal, @Param("reason") String reason,
-                             @Param("nginxBlocked") Boolean nginxBlocked);
+                             @Param("nginxBlocked") Boolean nginxBlocked, @Param("behaviorTags") String behaviorTags);
     @Insert("""
             INSERT IGNORE INTO nl_ip_area_rule (tenant_id, ip, country, area)
             VALUES (#{tenantId}, #{ip}, '', '')

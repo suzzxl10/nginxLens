@@ -21,6 +21,16 @@
               <el-option :label="t('ipAreas.unmarked')" value="unmarked" />
             </el-select>
           </el-form-item>
+          <el-form-item :label="t('ipAreas.behaviorTags')">
+            <el-select v-model="query.behaviorTag" clearable style="width: 160px">
+              <el-option
+                v-for="tag in behaviorTags"
+                :key="tag"
+                :label="t('ipAreas.tags.' + tag)"
+                :value="tag"
+              />
+            </el-select>
+          </el-form-item>
           <el-form-item :label="t('ipAreas.reason')">
             <el-input v-model="query.reason" maxlength="500" clearable @keyup.enter="search" />
           </el-form-item>
@@ -75,6 +85,15 @@
             <span v-else>{{ t('ipAreas.notBlocked') }}</span>
           </template>
         </el-table-column>
+        <el-table-column :label="t('ipAreas.behaviorTags')" min-width="190">
+          <template #default="{ row }">
+            <el-space wrap :size="4">
+              <el-tag v-for="tag in row.behaviorTags" :key="tag" size="small" type="warning">
+                {{ t('ipAreas.tags.' + tag) }}
+              </el-tag>
+            </el-space>
+          </template>
+        </el-table-column>
         <el-table-column :label="t('ipAreas.reason')" min-width="240">
           <template #default="{ row }">
             <el-popover v-if="row.reason" trigger="click" placement="top" :width="360">
@@ -102,7 +121,7 @@
               v-hasPermi="['nginxlens:settings:update']"
               link
               type="primary"
-              @click="classify(row.ip, row.isNormal, row.reason, row.nginxBlocked)"
+              @click="classify(row as api.IpAreaRow)"
               >{{ t('ipAreas.classify') }}</el-button
             >
           </template>
@@ -161,6 +180,16 @@
             <el-radio value="abnormal">{{ t('ipAreas.abnormal') }}</el-radio>
           </el-radio-group>
         </el-form-item>
+        <el-form-item :label="t('ipAreas.behaviorTags')">
+          <el-select v-model="classification.behaviorTags" multiple clearable>
+            <el-option
+              v-for="tag in behaviorTags"
+              :key="tag"
+              :label="t('ipAreas.tags.' + tag)"
+              :value="tag"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item :label="t('ipAreas.nginxBlocked')">
           <el-switch
             v-model="classification.nginxBlocked"
@@ -201,6 +230,7 @@ const route = useRoute()
 const query = reactive<{
   ip: string
   reason: string
+  behaviorTag?: string
   status: 'normal' | 'abnormal' | 'unmarked' | ''
   pageNo: number
   pageSize: number
@@ -217,8 +247,17 @@ const importing = ref(false)
 const fileInput = ref<HTMLInputElement>()
 const form = reactive({ ip: '', country: '', area: '' })
 const classificationVisible = ref(false)
+const behaviorTags = [
+  'malicious_crawler',
+  'brute_force',
+  'vulnerability_scan',
+  'sensitive_path',
+  'request_flood',
+  'other'
+]
 const classification = reactive<{
   nginxBlocked: boolean
+  behaviorTags: string[]
   ip: string
   status: 'unmarked' | 'normal' | 'abnormal'
   reason: string
@@ -226,7 +265,8 @@ const classification = reactive<{
   ip: '',
   status: 'unmarked',
   reason: '',
-  nginxBlocked: false
+  nginxBlocked: false,
+  behaviorTags: []
 })
 let version = 0
 const load = async () => {
@@ -260,7 +300,8 @@ const exportExcel = async () => {
       await api.exportIpAreas({
         ip: query.ip.trim() || undefined,
         reason: query.reason.trim() || undefined,
-        status: query.status || undefined
+        status: query.status || undefined,
+        behaviorTag: query.behaviorTag || undefined
       }),
       'ip-areas.xlsx'
     )
@@ -292,12 +333,13 @@ const edit = (ip: string, country: string, area: string) => {
   Object.assign(form, { ip, country, area })
   visible.value = true
 }
-const classify = (ip: string, isNormal: boolean | null, reason: string, nginxBlocked: boolean) => {
+const classify = ({ ip, isNormal, reason, nginxBlocked, behaviorTags }: api.IpAreaRow) => {
   Object.assign(classification, {
     ip,
     status: isNormal === null ? 'unmarked' : isNormal ? 'normal' : 'abnormal',
     reason: reason || '',
-    nginxBlocked: nginxBlocked === true
+    nginxBlocked: nginxBlocked === true,
+    behaviorTags: [...(behaviorTags ?? [])]
   })
   classificationVisible.value = true
 }
@@ -309,7 +351,8 @@ const saveClassification = async () => {
       ip: classification.ip,
       isNormal: classification.status === 'unmarked' ? null : classification.status === 'normal',
       reason: classification.reason,
-      nginxBlocked: classification.nginxBlocked
+      nginxBlocked: classification.nginxBlocked,
+      behaviorTags: classification.behaviorTags
     })
     message.success(t('common.updateSuccess'))
     classificationVisible.value = false
@@ -339,6 +382,7 @@ watch(
     if (typeof ip === 'string' && ip.trim()) {
       query.ip = ip.trim()
       query.status = ''
+      query.behaviorTag = undefined
       query.reason = ''
       query.pageNo = 1
     }

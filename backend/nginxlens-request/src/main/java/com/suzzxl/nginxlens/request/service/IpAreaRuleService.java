@@ -15,6 +15,8 @@ import com.suzzxl.framework.common.pojo.PageResult;
 
 @Service
 public class IpAreaRuleService {
+    private static final java.util.Set<String> BEHAVIOR_TAGS = java.util.Set.of(
+            "malicious_crawler", "brute_force", "vulnerability_scan", "sensitive_path", "request_flood", "other");
     private final IpAreaRuleMapper mapper;
     private final SettingsService settings;
 
@@ -44,15 +46,15 @@ public class IpAreaRuleService {
                 .forEach(ip -> mapper.insertPending(tenantId, ip));
     }
 
-    public PageResult<IpAreaRuleDO> page(PageParam page, String ip, String status, String reason) {
-        return mapper.selectPage(page, filter(ip, status, reason));
+    public PageResult<IpAreaRuleDO> page(PageParam page, String ip, String status, String reason, String behaviorTag) {
+        return mapper.selectPage(page, filter(ip, status, reason, behaviorTag));
     }
 
-    public List<IpAreaRuleDO> listFiltered(String ip, String status, String reason) {
-        return mapper.selectList(filter(ip, status, reason));
+    public List<IpAreaRuleDO> listFiltered(String ip, String status, String reason, String behaviorTag) {
+        return mapper.selectList(filter(ip, status, reason, behaviorTag));
     }
 
-    private LambdaQueryWrapperX<IpAreaRuleDO> filter(String ip, String status, String reason) {
+    private LambdaQueryWrapperX<IpAreaRuleDO> filter(String ip, String status, String reason, String behaviorTag) {
         if (status != null && !List.of("normal", "abnormal", "unmarked").contains(status)) {
             throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
                     new com.suzzxl.framework.common.exception.ErrorCode(1012001011, "IP 状态筛选条件无效"));
@@ -62,6 +64,10 @@ public class IpAreaRuleService {
                 .likeIfPresent(IpAreaRuleDO::getIp, ip)
                 .likeIfPresent(IpAreaRuleDO::getReason, reason == null ? null : reason.trim());
         if ("unmarked".equals(status)) query.isNull(IpAreaRuleDO::getIsNormal);
+        if (behaviorTag != null && !behaviorTag.isBlank()) {
+            validateBehaviorTag(behaviorTag);
+            query.apply("FIND_IN_SET({0}, behavior_tags) > 0", behaviorTag);
+        }
         if ("normal".equals(status)) query.eq(IpAreaRuleDO::getIsNormal, true);
         if ("abnormal".equals(status)) query.eq(IpAreaRuleDO::getIsNormal, false);
         query.orderByDesc(IpAreaRuleDO::getId);
@@ -69,14 +75,26 @@ public class IpAreaRuleService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public void classify(String ip, Boolean isNormal, String reason, Boolean nginxBlocked) {
+    public void classify(String ip, Boolean isNormal, String reason, Boolean nginxBlocked, List<String> behaviorTags) {
+        String storedTags = null;
+        if (behaviorTags != null) {
+            behaviorTags.forEach(IpAreaRuleService::validateBehaviorTag);
+            storedTags = String.join(",", behaviorTags.stream().distinct().sorted().toList());
+        }
         String normalized = RequestDetailServiceImpl.normalizeIp(ip.trim());
         Long tenantId = SettingsServiceImpl.currentTenantId();
         settings.lockForTenant(tenantId);
         if (mapper.updateClassification(tenantId, normalized, isNormal, reason == null ? "" : reason.trim(),
-                nginxBlocked) != 1) {
+                nginxBlocked, storedTags) != 1) {
             throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
                     new com.suzzxl.framework.common.exception.ErrorCode(1012001009, "IP 记录不存在"));
+        }
+    }
+
+    private static void validateBehaviorTag(String tag) {
+        if (tag == null || !BEHAVIOR_TAGS.contains(tag)) {
+            throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
+                    new com.suzzxl.framework.common.exception.ErrorCode(1012001013, "异常行为标签无效"));
         }
     }
 

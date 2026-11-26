@@ -11,6 +11,15 @@ export default {
     nginxBlocked: 'Nginx 拉黑',
     blocked: '已拉黑',
     notBlocked: '未拉黑',
+    behaviorTags: '异常行为',
+    tags: {
+      malicious_crawler: '恶意爬虫',
+      brute_force: '暴力破解',
+      vulnerability_scan: '漏洞扫描',
+      sensitive_path: '敏感路径探测',
+      request_flood: '恶意请求洪泛',
+      other: '其他异常'
+    },
     unmarked: '未标记',
     normal: '正常',
     abnormal: '异常',

@@ -11,6 +11,15 @@ export default {
     nginxBlocked: 'Nginx block',
     blocked: 'Blocked',
     notBlocked: 'Not blocked',
+    behaviorTags: 'Suspicious behavior',
+    tags: {
+      malicious_crawler: 'Malicious crawler',
+      brute_force: 'Brute force',
+      vulnerability_scan: 'Vulnerability scanning',
+      sensitive_path: 'Sensitive path probing',
+      request_flood: 'Request flooding',
+      other: 'Other suspicious behavior'
+    },
     unmarked: 'Unmarked',
     normal: 'Normal',
     abnormal: 'Abnormal',

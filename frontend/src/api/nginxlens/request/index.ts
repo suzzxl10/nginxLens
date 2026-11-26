@@ -45,6 +45,7 @@ export interface IpAreaRow {
   area: string
   isNormal: boolean | null
   nginxBlocked: boolean
+  behaviorTags: string[]
   reason: string
   requestCount: string
 }
@@ -55,6 +56,7 @@ export const getIpAreaPage = (params: {
   ip?: string
   status?: 'normal' | 'abnormal' | 'unmarked'
   reason?: string
+  behaviorTag?: string
 }) =>
   request.get<{ list: IpAreaRow[]; total: number }>({
     url: '/nginxlens/requests/ip-area/page',
@@ -66,12 +68,14 @@ export const classifyIp = (data: {
   isNormal: boolean | null
   reason: string
   nginxBlocked: boolean
+  behaviorTags: string[]
 }) => request.put<boolean>({ url: '/nginxlens/requests/ip-area/classification', data })
 
 export const exportIpAreas = (params: {
   ip?: string
   status?: 'normal' | 'abnormal' | 'unmarked'
   reason?: string
+  behaviorTag?: string
 }) => request.download<Blob>({ url: '/nginxlens/requests/ip-area/excel', params })
 export const importIpAreas = (file: File) => {
   const data = new FormData()
