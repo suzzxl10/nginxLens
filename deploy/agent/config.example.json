@@ -1,9 +1,0 @@
-{
-  "url": "https://analytics.example.com",
-  "contextPath": "/nginxlens",
-  "agentId": "",
-  "agentToken": "",
-  "dataDir": "/var/lib/nginxlens-agent",
-  "intervalSeconds": 5,
-  "maxBufferBytes": 16777216
-}

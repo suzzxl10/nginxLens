@@ -1,133 +1,61 @@
-# 从 deploy/ 运行。首次启动前准备 .env、jar 和同源构建的前端产物。
-# 不发布 MySQL、Redis 或 Java 端口；外部 HTTPS 入口反向代理 WEB_BIND_ADDRESS:WEB_PORT。
+# 通过同目录 .env 提供镜像和服务配置。
 name: nginxlens
 services:
   mysql:
-    image: ${MYSQL_IMAGE:?请填写已验证的MySQL镜像}
+    image: "${MYSQL_IMAGE:-mysql:8.4}"
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-nginxlens}
-      MYSQL_USER: ${DB_USERNAME:-nginxlens}
-      MYSQL_PASSWORD: ${DB_PASSWORD:?请配置业务数据库密码}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请配置MySQL管理员密码}
+      MYSQL_DATABASE: "${MYSQL_DATABASE:-nginxlens}"
+      MYSQL_USER: "${DB_USERNAME:?请在 .env 配置数据库用户名}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:?请在 .env 配置数据库密码}"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?请在 .env 配置 MySQL 管理员密码}"
       TZ: UTC
     command: ["--default-time-zone=+00:00"]
     volumes:
       - mysql-data:/var/lib/mysql
       - type: bind
-        source: ../backend/doc/sql
-        target: /opt/nginxlens/sql
+        source: ./nginxlens-init.sql
+        target: /docker-entrypoint-initdb.d/001-nginxlens.sql
         read_only: true
-      - type: bind
-        source: ./mysql/init-business.sh
-        target: /docker-entrypoint-initdb.d/099-business.sh
-        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
-      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysql --protocol=socket --user=root --database=\"$$MYSQL_DATABASE\" --execute='SELECT 1' --silent >/dev/null"]
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysql --protocol=tcp --host=127.0.0.1 --user=root --database=\"$$MYSQL_DATABASE\" --execute='SELECT 1' --silent >/dev/null"]
       interval: 10s
       timeout: 5s
       retries: 30
       start_period: 60s
-    networks: [data]
-    logging: &logging
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-
   redis:
-    image: ${REDIS_IMAGE:?请填写已验证的Redis镜像}
+    image: "${REDIS_IMAGE:-redis:7.4-alpine}"
     restart: unless-stopped
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?请配置Redis密码}
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?请在 .env 配置 Redis 密码}"
     command: ["/bin/sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
-    volumes: ["redis-data:/data"]
+    volumes:
+      - redis-data:/data
     healthcheck:
       test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 3s
       retries: 10
-    networks: [data]
-    logging: *logging
-
   server:
-    image: ${SERVER_IMAGE:-nginxlens-server:local}
-    build:
-      context: ../backend
-      dockerfile: nginxlens-server/Dockerfile
-      args:
-        JAVA_RUNTIME_IMAGE: ${JAVA_RUNTIME_IMAGE:-eclipse-temurin:21-jre-alpine}
-        JAR_FILE: ${SERVER_JAR:-nginxlens-server/target/nginxlens-server-0.1.0-SNAPSHOT.jar}
+    image: "${SERVER_IMAGE:?请在 .env 配置后端镜像}"
     restart: unless-stopped
+    env_file:
+      - .env
     environment:
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
-      SERVER_PORT: 18080
-      DB_URL: ${DB_URL:?请配置与MYSQL_DATABASE一致的完整JDBC连接}
-      DB_USERNAME: ${DB_USERNAME:-nginxlens}
-      DB_PASSWORD: ${DB_PASSWORD:?请配置业务数据库密码}
-      DB_POOL_INITIAL_SIZE:
-      DB_POOL_MIN_IDLE:
-      DB_POOL_MAX_ACTIVE: ${DB_POOL_MAX_ACTIVE:-20}
-      DB_POOL_MAX_WAIT_MS:
-      REDIS_HOST:
-      REDIS_PORT:
-      REDIS_DATABASE: ${REDIS_DATABASE:-0}
-      REDIS_TIMEOUT:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?请配置Redis密码}
-      MYBATIS_ENCRYPTOR_PASSWORD: ${MYBATIS_ENCRYPTOR_PASSWORD:?请配置持久化加密密钥}
-      PUBLIC_URL: ${PUBLIC_URL:?请配置外部HTTPS地址}
-      WEBSOCKET_ENABLED:
-      JAVA_TOOL_OPTIONS: "${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError}"
-      TZ: UTC
-    read_only: true
-    tmpfs: ["/tmp:rw,noexec,nosuid,size=128m"]
-    volumes: ["server-logs:/var/log/nginxlens"]
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    mem_limit: 1g
-    pids_limit: 256
+      SERVER_PORT: "${SERVER_PORT:-18080}"
     depends_on:
       mysql:
         condition: service_healthy
       redis:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:18080/nginxlens/app-api/nginxlens/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 60s
-    networks: [data, web]
-    logging: *logging
-
-  frontend:
-    image: ${FRONTEND_IMAGE:-nginxlens-frontend:local}
-    build:
-      context: ..
-      dockerfile: deploy/frontend/Dockerfile
-      args:
-        NGINX_IMAGE: ${NGINX_IMAGE:-nginx:1.28-alpine}
-        DIST_DIR: ${FRONTEND_DIST_DIR:-frontend/dist-local}
-    restart: unless-stopped
-    ports: ["${WEB_BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-8080}:8080"]
-    read_only: true
-    tmpfs: ["/var/cache/nginx:rw,noexec,nosuid,size=64m", "/var/run:rw,noexec,nosuid,size=1m", "/tmp:rw,noexec,nosuid,size=16m"]
-    depends_on:
-      server:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
-      interval: 15s
-      timeout: 3s
-      retries: 5
-    networks: [web]
-    logging: *logging
+    ports:
+      - "${SERVER_BIND_ADDRESS:-127.0.0.1}:${SERVER_PORT:-18080}:${SERVER_PORT:-18080}"
+    volumes:
+      - server-logs:/var/log/nginxlens
 
 volumes:
+  server-logs:
   mysql-data:
   redis-data:
-  server-logs:
-networks:
-  data:
-    internal: true
-  web:

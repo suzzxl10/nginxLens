@@ -1,5 +1,7 @@
 .env
 .env.agent
+/config.json
+/state/
 bootstrap/*.sql
 backups/
 agent/config.json

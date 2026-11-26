@@ -4,21 +4,15 @@
 name: nginxlens-agent
 services:
   agent:
-    image: ${AGENT_IMAGE:?请提供已构建的Agent镜像}
-    build:
-      context: ..
-      dockerfile: deploy/agent/Dockerfile
-      args:
-        GO_BUILD_IMAGE: ${GO_BUILD_IMAGE:-golang:1.27.4-alpine}
+    image: ${AGENT_IMAGE:?请在 .env.agent 配置Agent镜像}
+    env_file:
+      - .env.agent
     restart: unless-stopped
     read_only: true
     user: "65532:65532"
     group_add: ["${AGENT_LOG_GID:-65532}"]
     environment:
       NGINXLENS_DATA_DIR: /app/data
-      NGINXLENS_IP2REGION_ENABLED:
-      NGINXLENS_IP2REGION_IPV4:
-      NGINXLENS_IP2REGION_IPV6:
     volumes:
       - type: bind
         source: ${AGENT_CONFIG_FILE:?请指定Agent配置文件绝对路径}
