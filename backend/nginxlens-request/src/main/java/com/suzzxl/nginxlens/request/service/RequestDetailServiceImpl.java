@@ -151,6 +151,17 @@ public class RequestDetailServiceImpl implements RequestDetailService {
                 .lt(RequestDetailDO::getTimestampEpochMillis, request.getEndEpochMillis())
                 .orderByDesc(RequestDetailDO::getTimestampEpochMillis).orderByDesc(RequestDetailDO::getId);
         if (family != null) query.between(RequestDetailDO::getStatus, family * 100, family * 100 + 99);
+        String area = request.getClientIpArea();
+        if (area != null && !area.isBlank()) {
+            String pattern = "%" + area.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+            query.apply("""
+                    EXISTS (SELECT 1 FROM nl_ip_area_rule ip_area
+                      WHERE ip_area.tenant_id = nl_request_detail.tenant_id
+                        AND ip_area.ip = CONVERT(nl_request_detail.client_ip USING ascii) COLLATE ascii_bin
+                        AND ip_area.deleted = b'0'
+                        AND ip_area.area LIKE {0} ESCAPE '!')
+                    """, pattern);
+        }
         PageResult<RequestDetailDO> result = details.selectPage(request, query);
         var rules = ipRules.find(SettingsServiceImpl.currentTenantId(), result.getList().stream().map(RequestDetailDO::getClientIp).distinct().toList()).stream()
                 .collect(java.util.stream.Collectors.toMap(rule -> rule.getIp(), rule -> rule.getArea()));

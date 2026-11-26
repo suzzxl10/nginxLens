@@ -20,6 +20,8 @@ public class RequestPageReqVO extends PageParam {
     private String path;
     @Size(max = 45)
     private String clientIp;
+    @Size(max = 256)
+    private String clientIpArea;
     @Min(100) @Max(599)
     private Integer status;
     @Min(4) @Max(5)

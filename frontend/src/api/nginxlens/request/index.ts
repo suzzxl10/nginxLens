@@ -22,6 +22,7 @@ export interface RequestPageParams {
   pageSize: number
   path?: string
   clientIp?: string
+  clientIpArea?: string
   status?: number
   statusClass?: 4 | 5
 }

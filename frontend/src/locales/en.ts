@@ -291,6 +291,7 @@ export default {
       path: 'Path',
       exactPath: 'Exact path without query parameters',
       exactIp: 'Exact IP',
+      ipAreaSearch: 'Search by location',
       addIpArea: 'Add IP location',
       country: 'Country or region',
       areaName: 'Full location',

@@ -279,6 +279,7 @@ export default {
       path: '请求路径',
       exactPath: '精确路径（不含查询参数）',
       exactIp: '精确 IP',
+      ipAreaSearch: '输入归属地关键词',
       addIpArea: '手动添加归属地',
       country: '国家或地区',
       areaName: '完整归属地',
