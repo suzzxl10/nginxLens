@@ -35,7 +35,10 @@
             <el-input v-model="query.reason" maxlength="500" clearable @keyup.enter="search" />
           </el-form-item>
           <el-form-item>
-            <el-button native-type="submit">{{ t('common.query') }}</el-button>
+            <el-button type="primary" native-type="submit" :loading="loading">
+              {{ t('common.query') }}
+            </el-button>
+            <el-button @click="resetSearch">{{ t('common.reset') }}</el-button>
           </el-form-item>
         </el-form>
         <div class="ip-excel">
@@ -365,6 +368,10 @@ const load = async () => {
 const search = () => {
   query.pageNo = 1
   void load()
+}
+const resetSearch = () => {
+  Object.assign(query, { ip: '', status: '', behaviorTag: undefined, reason: '' })
+  search()
 }
 const exportExcel = async () => {
   exporting.value = true
