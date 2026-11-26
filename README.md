@@ -23,7 +23,7 @@
 | --- | --- |
 | [frontend/](frontend/README.md) | Vue 3、TypeScript、Vite、Element Plus 管理前端 |
 | [backend/](backend/README.md) | Java 21、Spring Boot、Maven 多模块中央服务 |
-| [agent/](agent/README.md) | Go 采集程序、解析与故障恢复测试 |
+| [agent/](agent/README.md) | Go 采集程序 |
 | deploy/ | 中央服务与 Agent 部署样例、环境模板和维护工具 |
 | doc/ | 产品、设计、开发与部署文档 |
 
