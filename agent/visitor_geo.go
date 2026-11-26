@@ -20,6 +20,15 @@ func (g visitorGeo) region(raw string) string {
 	if country, ok := g.manual[ip]; ok {
 		return country
 	}
+	return defaultRegion(raw)
+}
+
+func defaultRegion(raw string) string {
+	ip, err := netip.ParseAddr(raw)
+	if err != nil {
+		return "_unknown"
+	}
+	ip = ip.Unmap()
 	if ip.IsPrivate() || !ip.IsGlobalUnicast() {
 		return "_local"
 	}

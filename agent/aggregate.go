@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"math/bits"
+	"net/netip"
 	"sort"
 )
 
@@ -81,7 +82,15 @@ func aggregate(rows []logRecord, key []byte, region func(string) string) []*metr
 				counts = map[string]int64{}
 				b.Visitors[dimension] = counts
 			}
-			if counts[label] == 0 && len(counts) >= 63 {
+			if dimension == "region" && len(key) > 0 {
+				if ip, err := netip.ParseAddr(row.ClientIP); err == nil {
+					hash := sha256.New()
+					hash.Write(key)
+					hash.Write([]byte("nginxlens:region:"))
+					hash.Write(ip.Unmap().AsSlice())
+					label = hex.EncodeToString(hash.Sum(nil)) + "|" + label
+				}
+			} else if counts[label] == 0 && len(counts) >= 63 {
 				label = "_other"
 			}
 			counts[label]++

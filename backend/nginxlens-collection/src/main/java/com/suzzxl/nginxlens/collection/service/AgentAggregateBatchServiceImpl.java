@@ -39,6 +39,7 @@ import static com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.ex
 public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchService {
     private static final long BUCKET_MILLIS = 60_000L;
     private static final Pattern VISITOR_REGION = Pattern.compile("^\\p{L}[\\p{L}\\p{M}\\p{N} .()·'_-]{0,79}$");
+    private static final Pattern REGION_KEY = Pattern.compile("[0-9a-f]{64}");
     private static final Map<String, Set<String>> VISITOR_LABELS = Map.of(
             "browser", Set.of("bot", "edge", "opera", "samsung", "firefox", "chrome", "safari"),
             "os", Set.of("ios", "android", "windows", "chromeos", "macos", "linux"),
@@ -225,12 +226,19 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
         if (visitors == null) return;
         if (!visitors.keySet().equals(VISITOR_LABELS.keySet())) throw exception(INVALID_BATCH);
         visitors.forEach((dimension, counts) -> {
-            if (counts == null || counts.isEmpty() || counts.size() > 64) throw exception(INVALID_BATCH);
+            boolean region = "region".equals(dimension);
+            if (counts == null || counts.isEmpty() || counts.size() > (region ? 2000 : 64)) throw exception(INVALID_BATCH);
             long total = 0;
             for (var row : counts.entrySet()) {
                 String label = row.getKey();
                 Long count = row.getValue();
                 if (label == null || !validCount(count) || count == 0) throw exception(INVALID_BATCH);
+                if (region && label.indexOf('|') >= 0) {
+                    if (label.indexOf('|') != 64 || !REGION_KEY.matcher(label.substring(0, 64)).matches()) {
+                        throw exception(INVALID_BATCH);
+                    }
+                    label = label.substring(65);
+                }
                 boolean validLabel = "_unknown".equals(label) || "_other".equals(label)
                         || VISITOR_LABELS.get(dimension).contains(label)
                         || "region".equals(dimension) && VISITOR_REGION.matcher(label).matches();

@@ -467,7 +467,7 @@ UPDATE nl_settings SET aggregate_coverage_floor_millis = FLOOR(UNIX_TIMESTAMP(CU
 CREATE TABLE IF NOT EXISTS nl_visitor_bucket (
   metric_bucket_id BIGINT NOT NULL COMMENT '关联的分钟流量指标桶 ID',
   dimension VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '分类维度，涵盖地域、来源、浏览器、系统和设备',
-  label VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '维度下的分类标识',
+  label VARCHAR(145) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '分类标识，地区分类可含带密钥的 IP 标识',
   request_count BIGINT NOT NULL COMMENT '归入该维度分类的请求数',
   PRIMARY KEY (metric_bucket_id, dimension, label),
   CONSTRAINT fk_nl_visitor_metric FOREIGN KEY (metric_bucket_id) REFERENCES nl_metric_bucket (id) ON DELETE CASCADE

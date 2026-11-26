@@ -412,7 +412,7 @@ func (r *runner) collectWithContext(ctx context.Context, src source) ([]logRecor
 		for _, row := range rows {
 			ipCounts[row.ClientIP]++
 		}
-		next.Pending = &aggregateBatch{ID: batchID, SourceID: src.ID, ConfigVersion: src.ConfigVersion, RuleVersion: 1, Buckets: aggregate(rows, hashKey, r.geo.region), IPCounts: ipCounts}
+		next.Pending = &aggregateBatch{ID: batchID, SourceID: src.ID, ConfigVersion: src.ConfigVersion, RuleVersion: 1, Buckets: aggregate(rows, hashKey, defaultRegion), IPCounts: ipCounts}
 	}
 	if err := r.checkpoint(key, next); err != nil {
 		return nil, err
