@@ -38,12 +38,13 @@ export const useTagsViewStore = defineStore('tagsView', {
     // 新增tag
     addVisitedView(view: RouteLocationNormalizedLoaded) {
       if (view.meta?.noTagsView) return
-      if (view.path === '/nginxlens/collection') {
+      const collection = view.path === '/nginxlens/collection'
+      if (collection || view.path === '/nginxlens/ip-areas') {
         const tab = view.query.tab
         const section = tab === 'sources' || tab === 'formats' || tab === 'progress' ? tab : 'sites'
-        const title = `analytics.collection.${section}`
+        const title = collection ? `analytics.collection.${section}` : view.meta.title
         const existing = this.visitedViews.findIndex(
-          (item) => item.path === view.path && item.meta.title === title
+          (item) => item.path === view.path && (!collection || item.meta.title === title)
         )
         const entry = { ...view, meta: { ...view.meta, title, titleSuffix: undefined } }
         if (existing === -1) this.visitedViews.push(entry)
