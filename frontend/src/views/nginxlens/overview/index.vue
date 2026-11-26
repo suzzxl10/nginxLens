@@ -45,18 +45,19 @@
           @click="load"
           ><Icon icon="ep:refresh"
         /></el-button>
+        <el-tooltip
+          v-if="data?.coverage && ['partial', 'missing'].includes(data.coverage.state)"
+          :content="t('analytics.coverage.states.' + data.coverage.state)"
+          :trigger="['hover', 'focus']"
+        >
+          <a class="coverage-link" href="#overview-coverage">
+            <Icon icon="ep:warning" aria-hidden="true" />
+            {{ t('workbench.viewCoverage') }}
+          </a>
+        </el-tooltip>
       </div>
     </template>
     <AnalyticsReportState compact v-bind="stateProps" @retry="load">
-      <div
-        v-if="data?.coverage && ['partial', 'missing'].includes(data.coverage.state)"
-        class="coverage-notice"
-        role="status"
-      >
-        <Icon icon="ep:warning" />
-        <span>{{ t('analytics.coverage.states.' + data.coverage.state) }}</span>
-        <a href="#overview-coverage">{{ t('workbench.viewCoverage') }}</a>
-      </div>
       <a v-if="issues.length" href="#overview-issues" class="mobile-issues">{{
         t('workbench.attentionCount', { count: issues.length })
       }}</a>
@@ -539,19 +540,17 @@ const updatedAt = computed(() =>
   flex-wrap: wrap;
 }
 
-.coverage-notice {
-  display: flex;
-  padding: 10px 14px;
-  margin-bottom: 12px;
+.coverage-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
   color: var(--workspace-ink);
   background: var(--el-color-warning-light-9);
-  border: 1px solid var(--el-color-warning-light-7);
-  border-radius: 10px;
-  align-items: center;
-  gap: 8px;
+  border-radius: 8px;
 }
 
-.coverage-notice a,
 .mobile-issues {
   font-weight: 600;
   color: var(--workspace-accent);
@@ -586,24 +585,6 @@ const updatedAt = computed(() =>
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
-  }
-
-  .coverage-notice {
-    display: flex;
-    padding: 10px 14px;
-    margin-bottom: 12px;
-    color: var(--workspace-ink);
-    background: var(--el-color-warning-light-9);
-    border: 1px solid var(--el-color-warning-light-7);
-    border-radius: 10px;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .coverage-notice a,
-  .mobile-issues {
-    font-weight: 600;
-    color: var(--workspace-accent);
   }
 
   .mobile-issues {
