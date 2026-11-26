@@ -526,26 +526,24 @@ CREATE TABLE IF NOT EXISTS nl_ip_area_rule (
   UNIQUE KEY uk_nl_ip_area_rule (tenant_id, ip)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户维护的 IP 归属地规则';
 
--- ===== 029-ip-area-classification.sql =====
+-- IP 状态及标记原因。
 ALTER TABLE nl_ip_area_rule
   ADD COLUMN is_normal TINYINT NULL COMMENT '用户标记状态，1 为正常，0 为异常，2 为一般，NULL 为未标记',
   ADD COLUMN reason VARCHAR(500) NOT NULL DEFAULT '' COMMENT '用户标记原因';
 
--- ===== 030-ip-request-count.sql =====
+-- IP 累计请求次数。
 ALTER TABLE nl_ip_area_rule
   ADD COLUMN request_count BIGINT NOT NULL DEFAULT 0 COMMENT '该租户所有站点的累计请求次数，单位：次';
 
--- ===== 032-ip-nginx-blocked.sql =====
+-- IP 拉黑标记。
 ALTER TABLE nl_ip_area_rule
   ADD COLUMN nginx_blocked BIT(1) NOT NULL DEFAULT b'0' COMMENT '手工标记 Nginx 拉黑状态，1 为已拉黑，0 为未拉黑';
 
--- 已有库执行 034-ip-general-status.sql；新库已设置状态类型。
-
--- ===== 033-ip-behavior-tags.sql =====
+-- IP 异常行为标签。
 ALTER TABLE nl_ip_area_rule
   ADD COLUMN behavior_tags VARCHAR(128) NOT NULL DEFAULT '' COMMENT '手工标记的异常行为代码，以逗号分隔';
 
--- ===== 028-ip-area-menu.sql =====
+-- IP 归属地页面菜单。
 INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show)
 SELECT 'IP 归属地', '', 2, 10, 0, '/nginxlens/ip-areas', 'ep:location', 'nginxlens/ip-areas/index', 'NginxLensIpAreas', 0, b'1', b'1', b'1'
 WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE component = 'nginxlens/ip-areas/index' AND deleted = b'0');
