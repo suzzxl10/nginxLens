@@ -38,7 +38,7 @@
       <el-button :loading="loading" @click="load">{{ t('analytics.refresh') }}</el-button>
     </template>
     <AnalyticsReportState compact v-bind="stateProps" @retry="load">
-      <AnalyticsMetricGrid :items="metrics" :compact="kind === 'daily'" />
+      <AnalyticsMetricGrid :items="metrics" />
       <p v-if="kind === 'errors' && peak" class="wb-banner"
         ><Icon icon="ep:warning-filled" />
         {{

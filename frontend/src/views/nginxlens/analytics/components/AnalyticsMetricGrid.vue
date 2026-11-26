@@ -1,15 +1,13 @@
 <template>
   <div class="metric-grid">
-    <article
-      v-for="item in items"
-      :key="item.label"
-      class="metric-card"
-      :title="compact ? item.hint : undefined"
-    >
-      <Icon v-if="item.icon" :icon="item.icon" class="metric-icon" aria-hidden="true" />
-      <span>{{ item.label }}</span
-      ><strong :class="{ 'metric-text': item.text }">{{ item.value }}</strong
-      ><small :class="{ 'sr-only': compact }">{{ item.hint }}</small>
+    <article v-for="item in items" :key="item.label" class="metric-card">
+      <span class="metric-label">{{ item.label }}</span>
+      <el-tooltip v-if="item.hint" :content="item.hint" :trigger="['hover', 'focus']">
+        <button type="button" class="metric-icon" :aria-label="item.hint">
+          <Icon :icon="item.icon || 'ep:info-filled'" aria-hidden="true" />
+        </button>
+      </el-tooltip>
+      <strong :class="{ 'metric-text': item.text }">{{ item.value }}</strong>
       <svg v-if="item.spark" class="metric-spark" viewBox="0 0 100 32" aria-hidden="true">
         <polygon :points="'0,32 ' + item.spark + ' 100,32'" />
         <polyline :points="item.spark" />
@@ -20,7 +18,6 @@
 
 <script setup lang="ts">
 defineProps<{
-  compact?: boolean
   items: {
     label: string
     value: string
@@ -109,7 +106,7 @@ defineProps<{
   background: rgb(8 10 50 / 10%);
   content: '';
 }
-.metric-card span {
+.metric-label {
   grid-area: 1/1;
   font-size: 14px;
   font-weight: 600;
@@ -118,9 +115,19 @@ defineProps<{
   grid-area: 1/2;
   justify-self: end;
   padding: 9px;
-  box-sizing: content-box;
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  color: inherit;
+  border: 0;
+  cursor: help;
   background: rgb(255 255 255 / 20%);
   border-radius: 12px;
+}
+.metric-icon:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 .metric-card strong {
   grid-area: 2/1/3/-1;
@@ -146,16 +153,6 @@ defineProps<{
   fill: rgb(255 255 255 / 22%);
   stroke: none;
 }
-.metric-card small {
-  grid-area: 3/1/4/-1;
-  justify-self: start;
-  margin-top: 6px;
-  padding: 2px 10px;
-  font-size: 12.5px;
-  font-weight: 600;
-  background: rgb(8 10 50 / 28%);
-  border-radius: 10px;
-}
 @media (width <= 1080px) {
   .metric-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -177,7 +174,6 @@ defineProps<{
   .metric-card strong {
     font-size: 22px;
   }
-  .metric-card .metric-icon,
   .metric-spark {
     display: none;
   }
