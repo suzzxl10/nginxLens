@@ -66,6 +66,10 @@ Agent 在日志服务器运行，中央服务负责接收汇总并提供查询�
 
 更多配置及采集说明见 [项目文档](doc/README.md) 和 [Agent 文档](agent/README.md)。
 
+### 开源许可
+
+项目使用 [MIT License](LICENSE)。前端和第三方依赖的原始版权及许可声明分别见 [frontend/LICENSE](frontend/LICENSE) 和 [ip2region 许可证](agent/vendor/github.com/lionsoul2014/ip2region/binding/golang/LICENSE.md)。
+
 ## English
 
 nginxLens is a self-hosted Nginx access log analytics project for monitoring traffic and collection across multiple sites and servers. It consists of a Vue frontend, a Java central service, and a Go agent.
@@ -129,3 +133,7 @@ The [backend Compose file](deploy/compose.yaml) starts the backend, MySQL, and R
 The initialization SQL includes an initial account and OAuth client configuration. Change the default credentials and review role permissions after deployment. Run the initialization script only on an empty database. Use an HTTPS reverse proxy for production access.
 
 See the [project documentation](doc/README.md) and [agent guide](agent/README.md) for configuration and collection details.
+
+### License
+
+This project is licensed under the [MIT License](LICENSE). The frontend and third-party dependencies retain their original copyright and license notices, including [frontend/LICENSE](frontend/LICENSE) and the [ip2region license](agent/vendor/github.com/lionsoul2014/ip2region/binding/golang/LICENSE.md).

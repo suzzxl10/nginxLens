@@ -14,10 +14,10 @@
     <packaging>pom</packaging>
     <name>nginxLens</name>
     <description>自托管 Nginx 访问分析</description>
-    <!-- 项目许可尚未确定；避免错误继承 Spring Boot 的许可声明。 -->
     <licenses>
         <license>
-            <name>未声明</name>
+            <name>MIT License</name>
+            <url>https://opensource.org/licenses/MIT</url>
         </license>
     </licenses>
     <modules>
