@@ -2,5 +2,8 @@
   "url": "https://example.com",
   "contextPath": "",
   "agentId": "",
-  "agentToken": ""
+  "agentToken": "",
+  "ip2regionEnabled": false,
+  "ip2regionIPv4": "",
+  "ip2regionIPv6": ""
 }

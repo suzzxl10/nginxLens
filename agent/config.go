@@ -5,16 +5,20 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 )
 
 type config struct {
-	URL             string `json:"url"`
-	ContextPath     string `json:"contextPath"`
-	AgentID         string `json:"agentId"`
-	AgentToken      string `json:"agentToken"`
-	DataDir         string `json:"dataDir"`
-	IntervalSeconds int    `json:"intervalSeconds"`
-	MaxBufferBytes  int64  `json:"maxBufferBytes"`
+	URL              string `json:"url"`
+	ContextPath      string `json:"contextPath"`
+	AgentID          string `json:"agentId"`
+	AgentToken       string `json:"agentToken"`
+	DataDir          string `json:"dataDir"`
+	IntervalSeconds  int    `json:"intervalSeconds"`
+	MaxBufferBytes   int64  `json:"maxBufferBytes"`
+	IP2RegionEnabled bool   `json:"ip2regionEnabled"`
+	IP2RegionIPv4    string `json:"ip2regionIPv4"`
+	IP2RegionIPv6    string `json:"ip2regionIPv6"`
 }
 
 func loadConfig(path string, lookup func(string) (string, bool)) (config, error) {
@@ -39,6 +43,18 @@ func loadConfig(path string, lookup func(string) (string, bool)) (config, error)
 	}
 	if value, ok := lookup("NGINXLENS_DATA_DIR"); ok && value != "" {
 		cfg.DataDir = value
+	}
+	if value, ok := lookup("NGINXLENS_IP2REGION_ENABLED"); ok && value != "" {
+		cfg.IP2RegionEnabled, err = strconv.ParseBool(value)
+		if err != nil {
+			return cfg, errors.New("NGINXLENS_IP2REGION_ENABLED 须为 true 或 false")
+		}
+	}
+	if value, ok := lookup("NGINXLENS_IP2REGION_IPV4"); ok && value != "" {
+		cfg.IP2RegionIPv4 = value
+	}
+	if value, ok := lookup("NGINXLENS_IP2REGION_IPV6"); ok && value != "" {
+		cfg.IP2RegionIPv6 = value
 	}
 	return cfg, nil
 }

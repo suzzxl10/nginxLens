@@ -40,8 +40,10 @@ public interface IpAreaRuleMapper extends BaseMapperX<IpAreaRuleDO> {
             """)
     int insertPending(@Param("tenantId") Long tenantId, @Param("ip") String ip);
     @Insert("""
-            INSERT IGNORE INTO nl_ip_area_rule (tenant_id, ip, country, area)
+            INSERT INTO nl_ip_area_rule (tenant_id, ip, country, area)
             VALUES (#{tenantId}, #{ip}, #{country}, #{area})
+            ON DUPLICATE KEY UPDATE area = IF(country = '' AND area = '' AND deleted = b'0', VALUES(area), area),
+                country = IF(country = '' AND deleted = b'0', VALUES(country), country)
             """)
     int insertAutomatic(@Param("tenantId") Long tenantId, @Param("ip") String ip,
                         @Param("country") String country, @Param("area") String area);

@@ -68,6 +68,10 @@ func newRunner(cfg config, c *client) (*runner, error) {
 	}
 	r := &runner{client: c, journal: j, state: state, interval: time.Duration(cfg.IntervalSeconds) * time.Second, geo: openVisitorGeo(cfg.DataDir),
 		files: map[string]*os.File{}, errors: map[string]string{}, rejected: map[string]sourceRetry{}, lastScan: map[string]int64{}}
+	if err := r.geo.configure(cfg); err != nil {
+		j.unlock()
+		return nil, err
+	}
 	r.setIPAreaRules(state.Policy.IPAreaRules)
 	return r, nil
 }
