@@ -227,7 +227,6 @@ export default {
     visitors: {
       title: '访客分析',
       description: '查看请求的地域、客户端和访问来源分布。',
-      scope: '统计新版 Agent 新采集的请求。访客分析可独立于请求明细使用。',
       ranking: '按请求数排序，最多展示 15 项。',
       empty: '所选范围内尚无访客汇总。请确认 Agent 已升级并读取新日志。',
       dimensions: {

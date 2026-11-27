@@ -235,8 +235,6 @@ export default {
     visitors: {
       title: 'Audience insights',
       description: 'Explore requests by region, client, and referrer.',
-      scope:
-        'Based on requests newly collected by the updated Agent. Request details are optional.',
       ranking: 'Ranked by requests. Up to 15 entries.',
       empty: 'No visitor aggregates in this range. Check that the updated Agent has read new logs.',
       dimensions: {

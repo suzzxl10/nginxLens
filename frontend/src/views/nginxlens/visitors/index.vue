@@ -41,7 +41,6 @@
           <el-empty v-else :description="t('analytics.visitors.empty')" :image-size="64" />
         </section>
       </div>
-      <p>{{ t('analytics.visitors.scope') }}</p>
     </AnalyticsReportState>
   </AnalyticsPageShell>
 </template>
