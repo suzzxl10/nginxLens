@@ -10,10 +10,8 @@
       :total="loading || loadError ? undefined : total"
       :servers="servers"
     />
-    <section class="wb-panel wb-onboard"
-      ><header
-        ><h2>{{ t('workbench.onboard') }}</h2></header
-      >
+    <details class="wb-panel wb-onboard" :open="onboardingOpen">
+      <summary>{{ t('workbench.onboard') }}</summary>
       <ol
         ><li v-for="(step, i) in ['credential', 'deploy', 'heartbeat', 'associate']" :key="step"
           ><b>{{ i + 1 }}</b
@@ -22,7 +20,7 @@
             ><p>{{ t('workbench.' + step + 'Hint') }}</p></div
           ></li
         ></ol
-      ></section
+      ></details
     >
     <section class="resource-list">
       <div class="server-toolbar">
@@ -151,6 +149,8 @@ const loading = ref(false)
 const loadError = ref(false)
 const servers = ref<ServerApi.ServerVO[]>([])
 const total = ref(0)
+const onboardingOpen = ref(false)
+let onboardingInitialized = false
 const query = reactive({ pageNo: 1, pageSize: 10, name: '' })
 const dialogVisible = ref(false)
 const saving = ref(false)
@@ -176,6 +176,10 @@ const loadServers = async () => {
     if (version !== requestVersion) return
     servers.value = result.list
     total.value = result.total
+    if (!onboardingInitialized) {
+      onboardingOpen.value = result.total === 0
+      onboardingInitialized = true
+    }
   } catch {
     if (version === requestVersion) loadError.value = true
   } finally {

@@ -33,6 +33,10 @@ export default {
     edit: '编辑 IP 归属地'
   },
   workbench: {
+    expandMenu: '展开菜单',
+    collapseMenu: '收起菜单',
+    language: '界面语言',
+    mainNavigation: '主导航',
     retentionHeading: '数据保留',
     serverHeading: '服务器与 Agent',
     offlineCount: '{count} 台服务器离线',
@@ -123,6 +127,7 @@ export default {
     future: '尚未到达'
   },
   analytics: {
+    filters: { site: '站点', server: '服务器' },
     timezoneLabel: '统计时区 {timezone}',
     allServers: '全部服务器',
     serverLoadError: '服务器加载失败，请重试。',
@@ -263,6 +268,7 @@ export default {
       }
     },
     errors: {
+      trendHint: '点击柱状图选择时段，或在下方错误路径中选择时段。',
       rankHint: '按所选状态码类别的错误数排序。选择趋势点可查看该小时。其他路径仅提供汇总。',
       allHours: '全部时段',
       viewRequests: '查看请求',
@@ -283,6 +289,7 @@ export default {
       pathsPending: '路径维度汇总接入后展示，当前不会保存逐条请求。'
     },
     request: {
+      scrollHint: '表格可左右滑动查看更多列。',
       exactCode: '精确状态码',
       ipArea: 'IP 归属地',
       clear: '删除该站点明细',

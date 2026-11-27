@@ -2,7 +2,7 @@
   <ol class="wb-rank" :class="{ ordered }">
     <li v-for="(row, index) in rows" :key="row.label">
       <i v-if="ordered" class="place">{{ index + 1 }}</i>
-      <span :title="row.label">{{ row.label }}</span
+      <span>{{ row.label }}</span
       ><b>{{ formatCount(row.count) }}</b> <small>{{ percent(row.count) }}%</small
       ><div class="track"><i :style="{ width: percent(row.count) + '%' }"></i></div>
     </li>
@@ -40,10 +40,9 @@ li {
 }
 
 li span {
-  overflow: hidden;
+  min-width: 0;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .ordered span {

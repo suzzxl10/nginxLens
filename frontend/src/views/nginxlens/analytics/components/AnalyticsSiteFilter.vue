@@ -6,17 +6,22 @@
     :remote-method="load"
     :loading="loading"
     :placeholder="placeholder"
+    :aria-label="t('analytics.filters.site')"
     :disabled="disabled"
     class="site-filter"
     @update:model-value="$emit('update:modelValue', $event)"
     @visible-change="(visible) => visible && load('')"
   >
+    <template #prefix
+      ><span>{{ t('analytics.filters.site') }}</span></template
+    >
     <el-option v-for="site in sites" :key="site.id" :label="site.name" :value="site.id" />
   </el-select>
 </template>
 
 <script setup lang="ts">
 import type { SiteVO } from '@/api/nginxlens/site'
+const { t } = useI18n()
 
 defineProps<{
   modelValue: string

@@ -11,6 +11,7 @@
     v-if="canListServers"
     :model-value="serverId"
     :placeholder="t('analytics.allServers')"
+    :aria-label="t('analytics.filters.server')"
     filterable
     remote
     clearable
@@ -20,6 +21,9 @@
     @update:model-value="$emit('update:serverId', $event || '')"
     @visible-change="(visible) => visible && loadServers('')"
   >
+    <template #prefix
+      ><span>{{ t('analytics.filters.server') }}</span></template
+    >
     <el-option v-for="server in servers" :key="server.id" :label="server.name" :value="server.id" />
   </el-select>
   <slot></slot>

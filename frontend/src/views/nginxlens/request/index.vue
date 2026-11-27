@@ -21,8 +21,12 @@
         :remote-method="loadServers"
         :loading="serverLoading"
         :placeholder="t('analytics.allServers')"
+        :aria-label="t('analytics.filters.server')"
         class="request-server"
       >
+        <template #prefix
+          ><span>{{ t('analytics.filters.server') }}</span></template
+        >
         <el-option
           v-for="server in servers"
           :key="server.id"
@@ -190,8 +194,11 @@
         >{{ t('analytics.loadError') }}
         <el-button link @click="load">{{ t('analytics.retry') }}</el-button></div
       >
+      <p v-if="!rangeError && !error" class="request-scroll-hint">
+        {{ t('analytics.request.scrollHint') }}
+      </p>
       <el-table
-        v-else
+        v-if="!rangeError && !error"
         v-loading="loading"
         :data="records"
         row-key="id"
@@ -655,6 +662,17 @@ onBeforeUnmount(() => {
   border: 1px solid var(--workspace-line);
   border-radius: 12px;
   box-shadow: var(--workspace-shadow);
+}
+.request-scroll-hint {
+  display: none;
+  margin: 12px 16px;
+  color: var(--workspace-muted);
+  font-size: 12px;
+}
+@media (width <= 860px) {
+  .request-scroll-hint {
+    display: block;
+  }
 }
 .request-page :deep(.workspace-page-heading) {
   margin-bottom: 12px;

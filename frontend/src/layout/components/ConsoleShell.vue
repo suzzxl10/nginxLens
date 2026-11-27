@@ -5,7 +5,7 @@
         class="console-shell__nav-toggle"
         text
         circle
-        :aria-label="appStore.getCollapse ? '展开菜单' : '收起菜单'"
+        :aria-label="t(appStore.getCollapse ? 'workbench.expandMenu' : 'workbench.collapseMenu')"
         :aria-expanded="!appStore.getCollapse"
         @click="appStore.setCollapse(!appStore.getCollapse)"
         ><Icon :icon="appStore.getCollapse ? 'ep:expand' : 'ep:fold'" :size="19"
@@ -19,13 +19,13 @@
           v-if="appStore.getLocale"
           workbench
           class="console-shell__tool"
-          title="界面语言"
+          :title="t('workbench.language')"
         />
         <UserInfo workbench />
       </div>
     </header>
 
-    <aside class="console-shell__directory" aria-label="主导航">
+    <aside class="console-shell__directory" :aria-label="t('workbench.mainNavigation')">
       <router-link to="/index" class="console-shell__brand">
         <span class="console-shell__mark"><Icon icon="ep:trend-charts" :size="24" /></span>
         <span class="console-shell__wordmark"
@@ -68,6 +68,7 @@ import { useMediaQuery } from '@vueuse/core'
 
 defineOptions({ name: 'ConsoleShell' })
 const appStore = useAppStore()
+const { t } = useI18n()
 const compact = useMediaQuery('(max-width: 860px)')
 const canVisitTenant = computed(
   () => import.meta.env.VITE_APP_TENANT_ENABLE === 'true' && checkPermi(['system:tenant:visit'])

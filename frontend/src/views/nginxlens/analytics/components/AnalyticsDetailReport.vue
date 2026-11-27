@@ -71,7 +71,7 @@
           :description="
             kind === 'daily'
               ? undefined
-              : t(kind === 'errors' ? 'analytics.errors.rankHint' : 'workbench.liveHint')
+              : t(kind === 'errors' ? 'analytics.errors.trendHint' : 'workbench.liveHint')
           "
           :points="series"
           :timezone="timezone"

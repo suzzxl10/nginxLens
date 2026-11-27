@@ -265,6 +265,11 @@
 .wb-onboard {
   margin-top: 18px;
 }
+.wb-onboard summary {
+  cursor: pointer;
+  font-size: 17px;
+  font-weight: 700;
+}
 .wb-onboard ol {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

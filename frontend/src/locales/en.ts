@@ -33,6 +33,10 @@ export default {
     edit: 'Edit IP location'
   },
   workbench: {
+    expandMenu: 'Expand menu',
+    collapseMenu: 'Collapse menu',
+    language: 'Interface language',
+    mainNavigation: 'Main navigation',
     retentionHeading: 'Data retention',
     serverHeading: 'Servers and Agents',
     offlineCount: '{count} offline servers',
@@ -123,6 +127,7 @@ export default {
     future: 'Upcoming'
   },
   analytics: {
+    filters: { site: 'Site', server: 'Server' },
     timezoneLabel: 'Timezone {timezone}',
     allServers: 'All servers',
     serverLoadError: 'Unable to load servers. Please retry.',
@@ -271,6 +276,7 @@ export default {
       }
     },
     errors: {
+      trendHint: 'Select a bar to filter by time, or choose a time in the error paths below.',
       rankHint:
         'Ranked by the selected error class. Select a trend point to inspect that hour. Other paths are aggregated.',
       allHours: 'All hours',
@@ -293,6 +299,7 @@ export default {
       pathsPending: 'Path aggregates will appear without storing individual requests.'
     },
     request: {
+      scrollHint: 'Scroll the table horizontally to see more columns.',
       exactCode: 'Exact status code',
       ipArea: 'IP location',
       clear: 'Delete site records',
