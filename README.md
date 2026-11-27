@@ -11,11 +11,15 @@ nginxLens 是一个自托管的 Nginx 访问日志分析项目，可在一个工
 - 支持维护 IP 归属地，以及通过 Excel 导入导出。
 - 默认保存汇总数据，请求明细需显式开启并可设置保留期限。
 
-### 管理后台示意
+### 界面截图
 
-![管理后台示意图](doc/images/admin-overview.svg)
+![访问概览](doc/images/overview.png)
 
-示意图使用虚构数据绘制，实际界面和功能以项目为准。
+![访客分析](doc/images/visitors.png)
+
+![日志明细](doc/images/request-details.png)
+
+![服务器与 Agent](doc/images/servers.png)
 
 ### 工作原理
 
@@ -79,11 +83,15 @@ nginxLens is a self-hosted Nginx access log analytics project for monitoring tra
 - Manage IP locations and import or export them with Excel.
 - Store aggregates by default, with optional request details and configurable retention.
 
-### Administration dashboard illustration
+### Screenshots
 
-![Illustration of an administration dashboard](doc/images/admin-overview.svg)
+![Traffic overview](doc/images/overview.png)
 
-This illustration uses fictional data. The actual interface and features may differ.
+![Audience insights](doc/images/visitors.png)
+
+![Request details](doc/images/request-details.png)
+
+![Servers and agents](doc/images/servers.png)
 
 ### How it works
 
