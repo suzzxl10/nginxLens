@@ -1,14 +1,11 @@
 <template>
   <div class="workspace-list" :class="{ 'workspace-list--compact': compact }">
     <header class="workspace-page-heading">
-      <div class="workspace-list__title"
-        ><h1>{{ pageTitle }}</h1></div
-      >
-      <div class="workspace-list__actions"><slot name="actions"></slot></div>
+      <h1>{{ pageTitle }}</h1>
     </header>
     <div v-if="$slots.aside" class="workspace-list__mobile-controls">
       <el-button :aria-expanded="asideOpen" :aria-controls="asideId" @click="asideOpen = !asideOpen"
-        ><Icon icon="ep:office-building" />部门目录</el-button
+        ><Icon icon="ep:office-building" />{{ t('adminList.departments') }}</el-button
       >
     </div>
     <div class="workspace-list__layout" :class="{ 'has-aside': $slots.aside }">
@@ -17,51 +14,57 @@
         :id="asideId"
         class="workspace-list__aside"
         :class="{ 'is-open': asideOpen }"
-        ><div class="workspace-list__aside-title"><Icon icon="ep:office-building" />组织部门</div
+        ><div class="workspace-list__aside-title"
+          ><Icon icon="ep:office-building" />{{ t('adminList.departments') }}</div
         ><slot name="aside"></slot
       ></aside>
-      <section class="workspace-list__panel" :aria-busy="loading" :aria-label="pageTitle + '列表'">
+      <section class="workspace-list__panel" :aria-busy="loading" :aria-label="pageTitle">
         <div class="workspace-list__toolbar">
           <div class="workspace-list__summary" aria-live="polite"
             ><template v-if="selectedCount"
-              ><strong>已选择 {{ selectedCount }} 项</strong
-              ><el-button link type="primary" @click="$emit('clear-selection')">清除选择</el-button
+              ><strong>{{ t('adminList.selected', { count: selectedCount }) }}</strong
+              ><el-button link type="primary" @click="$emit('clear-selection')">{{
+                t('adminList.clearSelection')
+              }}</el-button
               ><slot name="bulk"></slot></template
             ><template v-else
-              ><span class="workspace-list__active-tab"
-                >全部记录 <b v-if="total !== undefined">{{ total }}</b></span
+              ><span class="workspace-list__count"
+                >{{ t('adminList.records') }}
+                <b v-if="total !== undefined && !error && !loading">{{ total }}</b></span
               ></template
             ></div
           >
+          <div v-if="$slots.actions" class="workspace-list__actions"
+            ><slot name="actions"></slot
+          ></div>
           <div class="workspace-list__tools">
             <el-button
               v-if="$slots.filters"
               :aria-expanded="filtersOpen"
-              :aria-label="filtersOpen ? '收起搜索条件' : '展开搜索条件'"
               :aria-controls="filtersId"
               class="workspace-list__filter-toggle"
               :class="{ 'is-open': filtersOpen }"
               @click="filtersOpen = !filtersOpen"
             >
               <Icon icon="ep:search" :size="15" />
-              <span>搜索条件</span>
+              <span>{{ t('adminList.filters') }}</span>
               <Icon :icon="filtersOpen ? 'ep:arrow-up' : 'ep:arrow-down'" :size="12" />
             </el-button>
-            <el-tooltip :content="compact ? '切换标准行距' : '切换紧凑行距'"
+            <el-tooltip :content="t('adminList.compactRows')"
               ><el-button
                 text
                 circle
                 :aria-pressed="compact"
-                :aria-label="compact ? '切换标准行距' : '切换紧凑行距'"
+                :aria-label="t('adminList.compactRows')"
                 @click="compact = !compact"
                 ><Icon icon="ep:operation" :size="17" /></el-button></el-tooltip
-            ><el-tooltip content="刷新列表"
+            ><el-tooltip :content="t('analytics.refresh')"
               ><el-button
                 text
                 circle
                 :loading="loading"
                 :disabled="loading"
-                aria-label="刷新列表"
+                :aria-label="t('analytics.refresh')"
                 @click="$emit('refresh')"
                 ><Icon icon="ep:refresh" :size="17" /></el-button></el-tooltip
           ></div>
@@ -72,15 +75,16 @@
           :id="filtersId"
           class="workspace-list__filters"
           role="region"
-          aria-label="搜索条件"
+          :aria-label="t('adminList.filters')"
         >
           <slot name="filters" :expanded="true"></slot>
         </div>
         <div v-if="error" class="workspace-list__error" role="alert"
-          ><Icon icon="ep:warning" :size="32" /><h2>暂时无法加载列表</h2><p>{{ error }}</p
-          ><el-button :loading="loading" :disabled="loading" @click="$emit('refresh')"
-            >重新加载</el-button
-          ></div
+          ><Icon icon="ep:warning" :size="32" /><h2>{{ t('adminList.loadError') }}</h2
+          ><p>{{ error }}</p
+          ><el-button :loading="loading" :disabled="loading" @click="$emit('refresh')">{{
+            t('analytics.retry')
+          }}</el-button></div
         >
         <div v-show="!error" class="workspace-list__table"><slot :compact="compact"></slot></div>
       </section>
@@ -119,6 +123,10 @@ const filtersId = useId()
     gap: 8px;
     min-width: 0;
     flex-wrap: wrap;
+  }
+
+  &__actions:empty {
+    display: none;
   }
 
   &__actions :deep(.el-button + .el-button) {
@@ -177,17 +185,18 @@ const filtersId = useId()
 
   &__toolbar {
     display: flex;
-    min-height: 60px;
-    padding: 0 20px;
-    gap: 14px;
+    min-height: 64px;
+    padding: 12px 18px;
+    gap: 10px 14px;
     align-items: center;
-    justify-content: space-between;
+    flex-wrap: wrap;
     border-bottom: 1px solid var(--workspace-line);
   }
 
   &__summary {
     display: flex;
     min-width: 0;
+    margin-inline-end: auto;
     gap: 8px;
     align-items: center;
     flex-wrap: wrap;
@@ -203,21 +212,21 @@ const filtersId = useId()
     margin-left: 0;
   }
 
-  &__active-tab {
+  &__count {
     display: flex;
-    min-height: 60px;
     gap: 8px;
     align-items: center;
-    border-bottom: 2px solid var(--workspace-accent);
+    font-size: 15px;
+    font-weight: 600;
   }
 
-  &__active-tab b {
-    padding: 2px 6px;
-    font-size: 11px;
+  &__count b {
+    padding: 2px 8px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--workspace-muted);
     background: var(--workspace-subtle);
-    border-radius: 5px;
+    border-radius: 20px;
     font-variant-numeric: tabular-nums;
   }
 
@@ -228,7 +237,8 @@ const filtersId = useId()
     border-color: var(--workspace-line);
   }
 
-  &__tools .is-open {
+  &__tools .is-open,
+  &__tools [aria-pressed='true'] {
     color: var(--workspace-accent);
     background: var(--workspace-accent-bg);
     border-color: var(--workspace-accent-border);
@@ -269,7 +279,7 @@ const filtersId = useId()
   &__filters :deep(.el-form--inline) {
     display: grid;
     margin-bottom: 0;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
     gap: 16px;
   }
 
@@ -346,12 +356,6 @@ const filtersId = useId()
   }
 }
 
-@media (width <= 1199px) {
-  .workspace-list__filters :deep(.el-form--inline) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (width <= 767px) {
   .workspace-list {
     &__layout.has-aside {
@@ -378,14 +382,8 @@ const filtersId = useId()
       padding: 16px 12px;
     }
 
-    &__filters :deep(.el-form--inline) {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
     &__toolbar {
-      min-height: 60px;
-      padding: 0 12px;
-      gap: 8px;
+      padding: 12px;
     }
 
     &__table {
@@ -394,22 +392,11 @@ const filtersId = useId()
     }
 
     &__actions :deep(.el-button),
+    &__tools :deep(.el-button),
     &__filters :deep(.el-input__wrapper),
     &__filters :deep(.el-select__wrapper) {
       min-height: 44px;
     }
-  }
-}
-
-@media (width <= 480px) {
-  .workspace-list__toolbar {
-    padding-top: 10px;
-    padding-bottom: 10px;
-    flex-wrap: wrap;
-  }
-
-  .workspace-list__active-tab {
-    min-height: 38px;
   }
 }
 </style>

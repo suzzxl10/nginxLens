@@ -1,5 +1,5 @@
 <template>
-  <AnalyticsPageShell eyebrow="ANALYTICS SETTINGS" :title="t('analytics.settings.title')">
+  <AnalyticsPageShell :title="t('analytics.settings.title')">
     <div v-if="loadError" class="settings-state" role="alert">
       {{ t('analytics.loadError') }}
       <el-button link @click="load">{{ t('analytics.retry') }}</el-button>
@@ -179,6 +179,7 @@ import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
 import { useAnalyticsSettings } from '../analytics/useAnalyticsSettings'
 import * as SiteApi from '@/api/nginxlens/site'
 import { defaultSiteRevision } from '../analytics/defaultSite'
+import { onBeforeRouteLeave } from 'vue-router'
 
 defineOptions({ name: 'NginxLensSettings' })
 const { t } = useI18n()
@@ -186,6 +187,8 @@ const message = useMessage()
 const canUpdate = hasPermission(['nginxlens:settings:update'])
 const canChooseSite = hasPermission(['nginxlens:site:query'])
 const defaultSiteId = ref<string | undefined>()
+const savedDefaultSiteId = ref<string | undefined>()
+const preferenceLoaded = ref(false)
 const preferenceSites = ref<SiteApi.SiteVO[]>([])
 const preferenceLoading = ref(false)
 const preferenceSaving = ref(false)
@@ -216,6 +219,10 @@ const loadPreference = async () => {
     defaultSiteId.value = (await SiteApi.getSitePreference()) || undefined
     if (defaultSiteId.value) preferenceSites.value = [await SiteApi.getSite(defaultSiteId.value)]
     await loadPreferenceSites()
+    if (!preferenceFailed.value) {
+      savedDefaultSiteId.value = defaultSiteId.value
+      preferenceLoaded.value = true
+    }
   } catch {
     preferenceFailed.value = true
     preferenceLoading.value = false
@@ -226,6 +233,7 @@ const savePreference = async () => {
   preferenceSaving.value = true
   try {
     await SiteApi.saveSitePreference(defaultSiteId.value || null)
+    savedDefaultSiteId.value = defaultSiteId.value || undefined
     defaultSiteRevision.value++
     message.success(t('common.updateSuccess'))
   } finally {
@@ -234,6 +242,40 @@ const savePreference = async () => {
 }
 const { form, saved, dirty, loading, saving, loadError, saveError, load, save, reset } =
   useAnalyticsSettings(message.confirm, t)
+const hasUnsavedChanges = computed(
+  () =>
+    dirty.value ||
+    (preferenceLoaded.value && (defaultSiteId.value || undefined) !== savedDefaultSiteId.value)
+)
+const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+  if (hasUnsavedChanges.value || saving.value || preferenceSaving.value) {
+    event.preventDefault()
+    event.returnValue = ''
+  }
+}
+let discardOnDeactivate = false
+onBeforeRouteLeave(async () => {
+  discardOnDeactivate = false
+  if (saving.value || preferenceSaving.value) return false
+  if (!hasUnsavedChanges.value) return true
+  try {
+    await message.confirm(t('analytics.settings.leaveConfirm'))
+    discardOnDeactivate = true
+    return true
+  } catch {
+    return false
+  }
+})
+onActivated(() => window.addEventListener('beforeunload', warnBeforeUnload))
+onDeactivated(() => {
+  window.removeEventListener('beforeunload', warnBeforeUnload)
+  if (discardOnDeactivate) {
+    reset()
+    defaultSiteId.value = savedDefaultSiteId.value
+    discardOnDeactivate = false
+  }
+})
+onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnload))
 const metrics = computed(() => [
   {
     label: t('analytics.settings.retention'),
@@ -336,6 +378,7 @@ const cleanup = async () => {
   }
 }
 onMounted(() => {
+  window.addEventListener('beforeunload', warnBeforeUnload)
   void load()
   void loadCleanup()
   if (canChooseSite) void loadPreference()

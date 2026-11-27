@@ -219,12 +219,22 @@
           </div>
           <pre v-if="selectedFormat" class="format-content">{{ selectedFormat.content }}</pre>
           <small>{{ t('source.formatHint') }}</small>
+          <small>{{ t('source.userAgentHint') }}</small>
+          <small
+            v-if="selectedFormat && !/\$http_user_agent(?![\w])/.test(selectedFormat.content)"
+            class="source-error"
+          >
+            {{ t('source.userAgentMissing') }}
+          </small>
         </el-form-item>
         <el-form-item :label="t('source.historyMode')" prop="historyMode">
           <el-select v-model="form.historyMode" class="w-full">
             <el-option :label="t('source.newOnly')" value="new_only" />
             <el-option :label="t('source.fromBeginning')" value="from_beginning" />
           </el-select>
+          <small>{{
+            t(form.historyMode === 'new_only' ? 'source.newOnlyHint' : 'source.fromBeginningHint')
+          }}</small>
         </el-form-item>
       </el-form>
       <template #footer>

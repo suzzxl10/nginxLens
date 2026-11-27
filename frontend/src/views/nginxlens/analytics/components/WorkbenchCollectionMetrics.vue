@@ -1,5 +1,5 @@
 <template>
-  <AnalyticsMetricGrid :items="metrics" />
+  <AnalyticsMetricGrid :items="metrics" show-hints />
   <p v-if="failed" role="alert"
     >{{ t('analytics.loadError') }}
     <el-button link @click="load">{{ t('analytics.retry') }}</el-button></p

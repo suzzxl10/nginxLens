@@ -50,14 +50,15 @@ export interface IpAreaRow {
   requestCount: string
 }
 
-export const getIpAreaPage = (params: {
-  pageNo: number
-  pageSize: number
+interface IpAreaFilters {
   ip?: string
+  requestCount?: string
   status?: 'normal' | 'abnormal' | 'general' | 'unmarked'
   reason?: string
   behaviorTag?: string
-}) =>
+}
+
+export const getIpAreaPage = (params: IpAreaFilters & { pageNo: number; pageSize: number }) =>
   request.get<{ list: IpAreaRow[]; total: number }>({
     url: '/nginxlens/requests/ip-area/page',
     params
@@ -74,12 +75,8 @@ export const classifyIp = (data: {
 export const addIpBehaviorTags = (data: { ips: string[]; behaviorTags: string[] }) =>
   request.put<boolean>({ url: '/nginxlens/requests/ip-area/behavior-tags', data })
 
-export const exportIpAreas = (params: {
-  ip?: string
-  status?: 'normal' | 'abnormal' | 'general' | 'unmarked'
-  reason?: string
-  behaviorTag?: string
-}) => request.download<Blob>({ url: '/nginxlens/requests/ip-area/excel', params })
+export const exportIpAreas = (params: IpAreaFilters) =>
+  request.download<Blob>({ url: '/nginxlens/requests/ip-area/excel', params })
 export const importIpAreas = (file: File) => {
   const data = new FormData()
   data.append('file', file)

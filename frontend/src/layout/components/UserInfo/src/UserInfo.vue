@@ -54,7 +54,11 @@ const toProfile = async () => {
 
 <template>
   <ElDropdown class="custom-hover" :class="prefixCls" trigger="click">
-    <div class="flex items-center">
+    <button
+      class="flex cursor-pointer items-center border-0 bg-transparent p-0"
+      type="button"
+      :aria-label="userName"
+    >
       <ElAvatar v-if="props.workbench && !userStore.user.avatar" class="workbench-avatar">{{
         userName.slice(0, 1)
       }}</ElAvatar>
@@ -64,19 +68,21 @@ const toProfile = async () => {
         alt=""
         class="w-[calc(var(--logo-height)-25px)] rounded-[50%]"
       />
-      <span class="pl-[5px] text-14px text-[var(--top-header-text-color)] <lg:hidden">
+      <span
+        class="max-w-36 truncate pl-[5px] text-14px text-[var(--top-header-text-color)] <lg:hidden"
+      >
         {{ userName }}
       </span>
-    </div>
+    </button>
     <template #dropdown>
       <ElDropdownMenu>
-        <ElDropdownItem>
+        <ElDropdownItem @click="toProfile">
           <Icon icon="ep:tools" />
-          <div @click="toProfile">{{ t('common.profile') }}</div>
+          {{ t('common.profile') }}
         </ElDropdownItem>
-        <ElDropdownItem divided>
+        <ElDropdownItem divided @click="lockScreen">
           <Icon icon="ep:lock" />
-          <div @click="lockScreen">{{ t('lock.lockScreen') }}</div>
+          {{ t('lock.lockScreen') }}
         </ElDropdownItem>
         <ElDropdownItem divided @click="loginOut">
           <Icon icon="ep:switch-button" />

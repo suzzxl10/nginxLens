@@ -10,7 +10,7 @@
       @change="handelUpload"
     />
     <el-avatar v-else :size="88" :src="img">
-      <img src="@/assets/imgs/avatar.gif" alt="用户头像" />
+      <img src="@/assets/imgs/avatar.gif" alt="" />
     </el-avatar>
     <el-button
       v-if="moduleConfig.features.file"
@@ -18,7 +18,7 @@
       type="primary"
       class="change-avatar__button"
       @click="cropperRef?.open()"
-      >更换头像</el-button
+      >{{ t('cropper.modalTitle') }}</el-button
     >
   </div>
 </template>
@@ -38,6 +38,7 @@ defineProps({
 })
 
 const userStore = useUserStore()
+const { t } = useI18n()
 
 const cropperRef = ref()
 const handelUpload = async ({ data }) => {

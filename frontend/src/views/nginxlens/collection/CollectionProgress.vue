@@ -49,11 +49,12 @@
         <p v-if="!records.length">{{ t('analytics.collection.noProgress') }}</p>
         <details v-for="row in records" :key="row.sourceId" class="progress-card">
           <summary>
+            <Icon class="progress-disclosure" icon="ep:arrow-right" aria-hidden="true" />
             <strong v-if="row.sourcePath">{{ row.sourcePath }}</strong>
             <el-tag :type="progressState(row, now) === 'ready' ? 'success' : 'warning'">
               {{ t(`analytics.collection.states.${progressState(row, now)}`) }}
             </el-tag>
-            <span v-if="row.reportedAtEpochMillis"
+            <span v-if="row.reportedAtEpochMillis" class="progress-reported"
               >{{ t('analytics.collection.reportedAt') }} ·
               {{
                 row.reportedAtEpochMillis
@@ -345,22 +346,44 @@ onBeforeUnmount(() => {
 
 .progress-card summary {
   display: grid;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
   cursor: pointer;
 }
 
-.progress-card summary strong {
+.progress-card summary > :not(.progress-disclosure) {
+  grid-column: 1;
+  justify-self: start;
   overflow-wrap: anywhere;
+}
+
+.progress-disclosure {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--workspace-muted);
+}
+
+.progress-card[open] .progress-disclosure {
+  transform: rotate(90deg);
+}
+
+.progress-reported {
+  font-size: 12px;
+  color: var(--workspace-muted);
 }
 
 .progress-card dl {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--workspace-line);
 }
 
 .progress-card dd {
   margin: 0;
+  font-variant-numeric: tabular-nums;
   text-align: right;
   overflow-wrap: anywhere;
 }

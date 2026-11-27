@@ -1,6 +1,6 @@
 <template>
   <div v-loading="loading && !hasData" :aria-busy="loading">
-    <div v-if="!compact" class="report-status">
+    <div v-if="siteId && hasData" class="report-status">
       <div v-if="coverage" class="report-status__summary" role="status">
         <span
           class="report-status__dot"
@@ -17,6 +17,7 @@
           }}
         </span>
       </div>
+      <span v-else>{{ t('analytics.coverage.unavailable') }}</span>
       <div class="report-status__meta">
         <span v-if="collectedThrough">
           {{ t('analytics.coverage.through', { time: collectedThrough }) }}
@@ -54,7 +55,6 @@ import { hasPermission } from '@/directives/permission/hasPermi'
 import type { AnalyticsCoverage } from '@/api/nginxlens/analytics'
 
 const props = defineProps<{
-  compact?: boolean
   siteId: string
   sitesLoaded: boolean
   siteError: boolean
@@ -87,6 +87,7 @@ const collectedThrough = computed(() => {
   display: flex;
   min-width: 0;
   padding: 8px 12px;
+  margin-bottom: 12px;
   justify-content: space-between;
   gap: 4px 16px;
   flex-wrap: wrap;

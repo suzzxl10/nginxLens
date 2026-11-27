@@ -483,7 +483,11 @@ export default defineComponent({
           defaultActive={unref(activeMenu)}
           defaultOpeneds={unref(defaultOpeneds)}
           mode={unref(menuMode)}
-          menuTrigger={props.rootOnly && unref(menuMode) === 'horizontal' ? 'click' : 'hover'}
+          menuTrigger={
+            unref(menuMode) === 'horizontal' && (props.rootOnly || props.workspaceFirst)
+              ? 'click'
+              : 'hover'
+          }
           collapse={
             unref(menuMode) === 'horizontal' || isTwoColumnLayout(unref(layout))
               ? false

@@ -2,9 +2,7 @@
   <section class="analytics-page" :aria-labelledby="titleId">
     <slot name="before-filters"></slot>
     <header class="workspace-page-heading">
-      <div>
-        <h1 :id="titleId">{{ title }}</h1>
-      </div>
+      <h1 :id="titleId">{{ title }}</h1>
       <div
         v-if="$slots.actions || $slots.filters"
         class="analytics-page__actions"
@@ -14,7 +12,6 @@
         <slot name="actions"></slot>
       </div>
     </header>
-    <div v-if="demo" class="demo-notice" role="status">{{ t('analytics.demoNotice') }}</div>
     <div v-if="$slots.notice" class="analytics-page__notice"><slot name="notice"></slot></div>
     <slot></slot>
   </section>
@@ -24,16 +21,12 @@
 withDefaults(
   defineProps<{
     titleId?: string
-    eyebrow: string
     title: string
-    demo?: boolean
   }>(),
   {
-    titleId: 'analytics-page-title',
-    demo: false
+    titleId: 'analytics-page-title'
   }
 )
-const { t } = useI18n()
 </script>
 
 <style scoped lang="scss">
@@ -47,6 +40,7 @@ const { t } = useI18n()
 .analytics-page__actions {
   display: flex;
   width: 100%;
+  box-sizing: border-box;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
@@ -65,6 +59,13 @@ const { t } = useI18n()
   width: 156px;
   max-width: 100%;
 }
+@media (width <= 520px) {
+  .analytics-page__filters :deep(.site-filter),
+  .analytics-page__filters :deep(.server-filter),
+  .analytics-page__filters :deep(.request-server) {
+    width: 100%;
+  }
+}
 .analytics-page__notice {
   padding: 15px 18px;
   margin-bottom: 16px;
@@ -73,13 +74,5 @@ const { t } = useI18n()
   background: var(--workspace-accent-bg);
   border: 1px solid var(--workspace-accent-border);
   border-radius: 10px;
-}
-.demo-notice {
-  padding: 10px 16px;
-  margin-bottom: 16px;
-  font-size: 12px;
-  color: var(--workspace-ink);
-  background: var(--workspace-accent-bg);
-  border-radius: 8px;
 }
 </style>

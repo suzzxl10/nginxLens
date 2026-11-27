@@ -46,15 +46,17 @@ public class IpAreaRuleService {
                 .forEach(ip -> mapper.insertPending(tenantId, ip));
     }
 
-    public PageResult<IpAreaRuleDO> page(PageParam page, String ip, String status, String reason, String behaviorTag) {
-        return mapper.selectPage(page, filter(ip, status, reason, behaviorTag));
+    public PageResult<IpAreaRuleDO> page(PageParam page, String ip, String status, String reason,
+                                         String behaviorTag, Long requestCount) {
+        return mapper.selectPage(page, filter(ip, status, reason, behaviorTag, requestCount));
     }
 
-    public List<IpAreaRuleDO> listFiltered(String ip, String status, String reason, String behaviorTag) {
-        return mapper.selectList(filter(ip, status, reason, behaviorTag));
+    public List<IpAreaRuleDO> listFiltered(String ip, String status, String reason, String behaviorTag, Long requestCount) {
+        return mapper.selectList(filter(ip, status, reason, behaviorTag, requestCount));
     }
 
-    private LambdaQueryWrapperX<IpAreaRuleDO> filter(String ip, String status, String reason, String behaviorTag) {
+    private LambdaQueryWrapperX<IpAreaRuleDO> filter(String ip, String status, String reason,
+                                                      String behaviorTag, Long requestCount) {
         if (status != null && !List.of("normal", "abnormal", "general", "unmarked").contains(status)) {
             throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
                     new com.suzzxl.framework.common.exception.ErrorCode(1012001011, "IP 状态筛选条件无效"));
@@ -62,6 +64,7 @@ public class IpAreaRuleService {
         var query = new LambdaQueryWrapperX<IpAreaRuleDO>()
                 .eq(IpAreaRuleDO::getTenantId, SettingsServiceImpl.currentTenantId())
                 .likeIfPresent(IpAreaRuleDO::getIp, ip)
+                .eqIfPresent(IpAreaRuleDO::getRequestCount, requestCount)
                 .likeIfPresent(IpAreaRuleDO::getReason, reason == null ? null : reason.trim());
         if ("unmarked".equals(status)) query.isNull(IpAreaRuleDO::getIsNormal);
         if ("general".equals(status)) query.eq(IpAreaRuleDO::getIsNormal, 2);

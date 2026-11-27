@@ -105,14 +105,12 @@ function closedHandler() {
     @close="closeHandler"
     @closed="closedHandler"
   >
-    <template #header="{ close }">
-      <div class="relative h-54px flex items-center justify-between pl-15px pr-15px">
-        <slot name="title">
-          {{ title }}
-        </slot>
-        <div
-          class="absolute right-15px top-[50%] h-54px flex translate-y-[-50%] items-center justify-between"
+    <template #header="{ close, titleId, titleClass }">
+      <div class="com-dialog__heading">
+        <div :id="titleId" :class="titleClass"
+          ><slot name="title">{{ title }}</slot></div
         >
+        <div class="com-dialog__controls">
           <el-button
             v-if="fullscreen"
             text
@@ -157,35 +155,25 @@ function closedHandler() {
   </ElDialog>
 </template>
 
-<style lang="scss">
+<style scoped lang="scss">
 .com-dialog {
-  .#{$elNamespace}-overlay-dialog {
+  &__heading {
     display: flex;
-    justify-content: center;
     align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    padding-bottom: 10px;
+    overflow-wrap: anywhere;
   }
 
-  .#{$elNamespace}-dialog {
-    margin: 0 !important;
-
-    &__header {
-      height: 54px;
-      padding: 0;
-      margin-right: 0 !important;
-      border-bottom: 1px solid var(--el-border-color);
-    }
-
-    &__body {
-      padding: 15px !important;
-    }
-
-    &__footer {
-      border-top: 1px solid var(--el-border-color);
-    }
-
-    &__headerbtn {
-      top: 0;
-    }
+  &__controls {
+    display: flex;
+    flex: none;
+    gap: 4px;
+  }
+  &__controls :deep(.el-button + .el-button) {
+    margin: 0;
   }
 }
 </style>

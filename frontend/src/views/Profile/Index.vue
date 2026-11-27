@@ -1,10 +1,12 @@
 <template>
   <div class="profile-page">
-    <header class="workspace-page-heading"><h1>个人中心</h1></header>
+    <header class="workspace-page-heading"
+      ><h1>{{ t('common.profile') }}</h1></header
+    >
     <section class="profile-page__summary" :aria-label="t('profile.user.title')"
       ><ProfileUser ref="profileUserRef"
     /></section>
-    <section class="profile-page__content" aria-label="个人设置">
+    <div class="profile-page__content">
       <el-tabs
         v-model="activeName"
         :tab-position="appStore.getMobile ? 'top' : 'left'"
@@ -16,9 +18,6 @@
               ><Icon icon="ep:user" :size="17" />{{ t('profile.info.basicInfo') }}</span
             ></template
           >
-          <div class="profile-page__section-heading"
-            ><h2>个人资料</h2><p>更新个人昵称与联系方式。</p></div
-          >
           <BasicInfo @success="handleBasicInfoSuccess" />
         </el-tab-pane>
         <el-tab-pane name="resetPwd">
@@ -26,9 +25,6 @@
             ><span class="profile-page__tab-label"
               ><Icon icon="ep:lock" :size="17" />{{ t('profile.info.resetPwd') }}</span
             ></template
-          >
-          <div class="profile-page__section-heading"
-            ><h2>密码设置</h2><p>通过原密码验证后设置新密码。</p></div
           >
           <ResetPwd />
         </el-tab-pane>
@@ -38,11 +34,10 @@
               ><Icon icon="ep:connection" :size="17" />{{ t('profile.info.userSocial') }}</span
             ></template
           >
-          <div class="profile-page__section-heading"><h2>账号绑定</h2></div>
           <UserSocial v-model:activeName="activeName" />
         </el-tab-pane>
       </el-tabs>
-    </section>
+    </div>
   </div>
 </template>
 <script lang="ts" setup>
@@ -138,21 +133,6 @@ const handleBasicInfoSuccess = async () => {
     display: inline-flex;
     gap: 10px;
     align-items: center;
-  }
-  &__section-heading {
-    margin-bottom: 24px;
-  }
-  h2 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--workspace-ink);
-  }
-  &__section-heading p {
-    margin: 8px 0 0;
-    font-size: 13px;
-    line-height: 1.7;
-    color: var(--workspace-muted);
   }
   &__content :deep(.profile-editor) {
     width: 100%;

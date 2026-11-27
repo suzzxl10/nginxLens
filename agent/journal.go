@@ -9,18 +9,12 @@ import (
 )
 
 type agentPolicy struct {
-	Version             int64        `json:"version"`
-	DetailsEnabled      bool         `json:"detailsEnabled"`
-	DetailRetentionDays int          `json:"detailRetentionDays"`
-	RuleVersion         int          `json:"ruleVersion"`
-	Timezone            string       `json:"timezone"`
-	VisitorHashKey      string       `json:"visitorHashKey"`
-	IPAreaRules         []ipAreaRule `json:"ipAreaRules,omitempty"`
-}
-
-type ipAreaRule struct {
-	IP      string `json:"ip"`
-	Country string `json:"country"`
+	Version             int64  `json:"version"`
+	DetailsEnabled      bool   `json:"detailsEnabled"`
+	DetailRetentionDays int    `json:"detailRetentionDays"`
+	RuleVersion         int    `json:"ruleVersion"`
+	Timezone            string `json:"timezone"`
+	VisitorHashKey      string `json:"visitorHashKey"`
 }
 type sourceCheckpoint struct {
 	Config             source          `json:"config"`
@@ -109,7 +103,11 @@ func (j *journal) save(state *journalState) error {
 	if int64(len(data)) > j.maxBytes {
 		return errors.New("spool_full")
 	}
-	f, err := os.OpenFile(j.path+".next", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+	return writeStateFile(j.path, data)
+}
+
+func writeStateFile(path string, data []byte) error {
+	f, err := os.OpenFile(path+".next", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
 	if err != nil {
 		return errors.New("写入状态失败")
 	}
@@ -124,9 +122,9 @@ func (j *journal) save(state *journalState) error {
 	if err = f.Close(); err != nil {
 		return errors.New("关闭状态文件失败")
 	}
-	if err = os.Rename(j.path+".next", j.path); err != nil {
+	if err = os.Rename(path+".next", path); err != nil {
 		return errors.New("提交状态失败")
 	}
-	return syncStateDir(filepath.Dir(j.path))
+	return syncStateDir(filepath.Dir(path))
 }
 func cloneCheckpoint(cp *sourceCheckpoint) *sourceCheckpoint { next := *cp; return &next }

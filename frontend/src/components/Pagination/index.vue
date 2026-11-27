@@ -6,28 +6,26 @@
     v-model:page-size="pageSize"
     :background="true"
     :page-sizes="[10, 20, 30, 50, 100]"
-    :pager-count="pagerCount"
+    :pager-count="pagerCount ?? (appStore.getMobile ? 5 : 7)"
     :total="total"
-    :small="isSmall"
+    :size="appStore.currentSize"
     class="float-right mb-15px mt-15px"
-    layout="total, sizes, prev, pager, next, jumper"
+    :layout="
+      appStore.getMobile
+        ? 'total, sizes, jumper, ->, prev, pager, next'
+        : 'total, sizes, prev, pager, next, jumper'
+    "
     @size-change="handleSizeChange"
     @current-change="handleCurrentChange"
   />
 </template>
 <script lang="ts" setup>
-import { computed, watchEffect } from 'vue'
+import { computed } from 'vue'
 import { useAppStore } from '@/store/modules/app'
 
 defineOptions({ name: 'Pagination' })
 
-// 此处解决了当全局size为small的时候分页组件样式太大的问题
 const appStore = useAppStore()
-const layoutCurrentSize = computed(() => appStore.currentSize)
-const isSmall = ref<boolean>(layoutCurrentSize.value === 'small')
-watchEffect(() => {
-  isSmall.value = layoutCurrentSize.value === 'small'
-})
 
 const props = defineProps({
   // 总条目数
@@ -46,11 +44,7 @@ const props = defineProps({
     default: 20
   },
   // 设置最大页码按钮数。 页码按钮的数量，当总页数超过该值时会折叠
-  // 移动端页码按钮的数量端默认值 5
-  pagerCount: {
-    type: Number,
-    default: document.body.clientWidth < 992 ? 5 : 7
-  }
+  pagerCount: Number
 })
 
 const emit = defineEmits(['update:page', 'update:limit', 'pagination'])

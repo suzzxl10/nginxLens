@@ -17,6 +17,7 @@ import com.suzzxl.nginxlens.request.service.IpAreaRuleService;
 import com.suzzxl.nginxlens.request.controller.admin.vo.IpAreaRuleSaveVO;
 import com.suzzxl.nginxlens.settings.service.SettingsService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.PositiveOrZero;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -64,8 +65,9 @@ public class RequestDetailController {
     public CommonResult<PageResult<IpAreaRow>> ipAreas(
             @Valid PageParam page, @RequestParam(required = false) String ip,
             @RequestParam(required = false) String status, @RequestParam(required = false) String reason,
-            @RequestParam(required = false) String behaviorTag) {
-        var result = ipRules.page(page, ip, status, reason, behaviorTag);
+            @RequestParam(required = false) String behaviorTag,
+            @RequestParam(required = false) @PositiveOrZero Long requestCount) {
+        var result = ipRules.page(page, ip, status, reason, behaviorTag, requestCount);
         return success(new PageResult<>(result.getList().stream()
                 .map(row -> new IpAreaRow(row.getIp(), row.getCountry(), row.getArea(),
                         row.getIsNormal(), row.getReason(), Boolean.TRUE.equals(row.getNginxBlocked()),
@@ -103,8 +105,9 @@ public class RequestDetailController {
     public void exportIpAreas(HttpServletResponse response, @RequestParam(required = false) String ip,
                               @RequestParam(required = false) String status,
                               @RequestParam(required = false) String reason,
-                              @RequestParam(required = false) String behaviorTag) throws IOException {
-        var rows = ipRules.listFiltered(ip, status, reason, behaviorTag);
+                              @RequestParam(required = false) String behaviorTag,
+                              @RequestParam(required = false) @PositiveOrZero Long requestCount) throws IOException {
+        var rows = ipRules.listFiltered(ip, status, reason, behaviorTag, requestCount);
         List<List<String>> headers = List.of(List.of("IP"), List.of("国家或地区"), List.of("完整归属地"),
                 List.of("状态"), List.of("原因"));
         List<List<Object>> values = rows.stream().map(row -> List.<Object>of(row.getIp(), row.getCountry(),

@@ -15,18 +15,20 @@ import (
 )
 
 type runner struct {
-	client   *client
-	journal  *journal
-	state    *journalState
-	interval time.Duration
-	files    map[string]*os.File
-	errors   map[string]string
-	network  retry
-	rejected map[string]sourceRetry
-	lastScan map[string]int64
-	geo      visitorGeo
-	fatal    bool
-	more     bool
+	client     *client
+	journal    *journal
+	state      *journalState
+	interval   time.Duration
+	files      map[string]*os.File
+	errors     map[string]string
+	network    retry
+	geoRetry   retry
+	geoPending []netip.Addr
+	rejected   map[string]sourceRetry
+	lastScan   map[string]int64
+	geo        visitorGeo
+	fatal      bool
+	more       bool
 }
 
 type retry struct {
@@ -66,13 +68,15 @@ func newRunner(cfg config, c *client) (*runner, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &runner{client: c, journal: j, state: state, interval: time.Duration(cfg.IntervalSeconds) * time.Second, geo: openVisitorGeo(cfg.DataDir),
+	r := &runner{client: c, journal: j, state: state, interval: time.Duration(cfg.IntervalSeconds) * time.Second,
 		files: map[string]*os.File{}, errors: map[string]string{}, rejected: map[string]sourceRetry{}, lastScan: map[string]int64{}}
 	if err := r.geo.configure(cfg); err != nil {
 		j.unlock()
 		return nil, err
 	}
-	r.setIPAreaRules(state.Policy.IPAreaRules)
+	if cfg.IP2RegionEnabled {
+		r.loadGeoQueue()
+	}
 	return r, nil
 }
 func (r *runner) close() {
@@ -170,18 +174,8 @@ func (r *runner) sync(ctx context.Context) error {
 	if err := r.commit(next); err != nil {
 		return err
 	}
-	r.setIPAreaRules(policy.IPAreaRules)
 	r.reportDirectories(ctx, headers.Get("X-NginxLens-Browse"))
 	return nil
-}
-func (r *runner) setIPAreaRules(rules []ipAreaRule) {
-	r.geo.manual = make(map[netip.Addr]string, len(rules))
-	for _, rule := range rules {
-		ip, err := netip.ParseAddr(rule.IP)
-		if err == nil && countryLabel.MatchString(rule.Country) {
-			r.geo.manual[ip.Unmap()] = rule.Country
-		}
-	}
 }
 func batchRejection(err error) string {
 	var status *httpStatusError
@@ -248,6 +242,8 @@ func (r *runner) flush(ctx context.Context, id string) string {
 		next.CoverageEnd = next.PendingCoverageEnd
 		next.PendingCoverageEnd = 0
 	}
+	// 先保存可重试的 IP，再清除已确认批次，避免重启时遗漏归属地补充。
+	r.enqueueGeo(cp.Pending.IPCounts)
 	if err := r.checkpoint(id, next); err != nil {
 		return "checkpoint_failed"
 	}
@@ -404,12 +400,6 @@ func (r *runner) collectWithContext(ctx context.Context, src source) ([]logRecor
 		hashKey, err := base64.StdEncoding.DecodeString(r.state.Policy.VisitorHashKey)
 		if err != nil {
 			return nil, errors.New("policy_invalid")
-		}
-		if err := r.resolveGeo(ctx, rows); err != nil {
-			if errors.Is(err, errIP2RegionLookup) {
-				return nil, errIP2RegionLookup
-			}
-			return nil, errors.New("ip_area_cache_unavailable")
 		}
 		batchID, err := batchID()
 		if err != nil {
@@ -654,6 +644,9 @@ func (r *runner) tick(ctx context.Context) bool {
 	}
 	if connected {
 		r.report(ctx, directoryFiles)
+		if !time.Now().Before(r.network.at) {
+			r.drainGeo(ctx)
+		}
 	}
 	log.Printf("采集轮询完成，来源 %d 个，异常或积压 %d 个", len(r.state.Sources), len(r.errors))
 	return connected && more && !time.Now().Before(r.network.at)

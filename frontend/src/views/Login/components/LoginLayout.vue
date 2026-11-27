@@ -2,7 +2,7 @@
   <main class="login-layout">
     <section class="brand-side" :aria-label="t('login.productName')">
       <div class="brand">
-        <span class="brand-mark"><Icon icon="ep:trend-charts" :size="22" /></span>
+        <BrandMark class="brand-mark" />
         <span class="brand-name"
           ><b>{{ t('login.productName') }}</b
           ><small>nginxLens</small></span
@@ -10,7 +10,9 @@
       </div>
       <div class="brand-copy">
         <span class="eyebrow">{{ t('login.productLabel') }}</span>
-        <h1>{{ t('login.headlineFirst') }}<br />{{ t('login.headlineSecond') }}</h1>
+        <p class="brand-headline"
+          >{{ t('login.headlineFirst') }}<br />{{ t('login.headlineSecond') }}</p
+        >
         <p>{{ t('login.intro') }}</p>
       </div>
       <LoginMap />
@@ -28,6 +30,7 @@
 </template>
 
 <script lang="ts" setup>
+import BrandMark from '@/components/Workspace/BrandMark.vue'
 import { ThemeSwitch } from '@/layout/components/ThemeSwitch'
 import { LocaleDropdown } from '@/layout/components/LocaleDropdown'
 import LoginMap from './LoginMap.vue'
@@ -70,14 +73,8 @@ const currentYear = new Date().getFullYear()
   gap: 12px;
 }
 .brand-mark {
-  display: grid;
   width: 42px;
   height: 42px;
-  color: white;
-  background: var(--workspace-brand-gradient);
-  border-radius: 13px;
-  box-shadow: 0 10px 20px -8px color-mix(in srgb, var(--el-color-primary) 70%, transparent);
-  place-items: center;
 }
 .brand-name {
   display: grid;
@@ -93,6 +90,9 @@ const currentYear = new Date().getFullYear()
   font-size: 12px;
   color: #b3d2cf;
 }
+.brand-name:lang(en) small {
+  display: none;
+}
 .brand-copy {
   padding-top: 35px;
 }
@@ -107,7 +107,7 @@ const currentYear = new Date().getFullYear()
   background: #b5eddb;
   border-radius: 999px;
 }
-.brand-copy h1 {
+.brand-copy .brand-headline {
   margin: 14px 0 0;
   font-size: clamp(30px, 3vw, 44px);
   font-weight: 800;
@@ -167,13 +167,6 @@ const currentYear = new Date().getFullYear()
 }
 .form-wrap :deep(.login-intro) {
   margin-bottom: 22px;
-}
-.form-wrap :deep(h2) {
-  margin: 0;
-  font-size: 30px !important;
-  font-weight: 800;
-  line-height: 1.3;
-  text-align: start !important;
 }
 .form-wrap :deep(.login-intro p) {
   margin-top: 2px;
@@ -292,7 +285,7 @@ footer {
   .brand-copy {
     padding-top: 20px;
   }
-  .brand-copy h1 {
+  .brand-copy .brand-headline {
     margin-top: 12px;
     font-size: 28px;
   }
@@ -312,13 +305,30 @@ footer {
   .form-wrap {
     padding: 26px 22px 28px;
   }
-  .form-wrap :deep(h2) {
-    font-size: 27px !important;
-  }
 }
 @media (width <= 520px) {
-  .brand-copy p {
+  .brand-copy {
     display: none;
+  }
+  .brand-side {
+    padding-block: 16px;
+  }
+  .top-tools {
+    top: 17px;
+  }
+  .form-side {
+    padding-inline: 0;
+    background: var(--workspace-surface);
+  }
+  .login-stage {
+    padding: 0;
+  }
+  .form-wrap {
+    padding: 28px 24px;
+    box-shadow: none;
+  }
+  .form-wrap :deep(.el-input__inner) {
+    font-size: 16px;
   }
 }
 @media (width > 860px) and (height <= 679px) {

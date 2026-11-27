@@ -18,7 +18,11 @@
         </div>
       </el-col>
       <el-col :span="24" class="px-10px">
-        <el-form-item v-if="loginData.tenantEnable === 'true'" prop="tenantName">
+        <el-form-item
+          v-if="loginData.tenantEnable === 'true'"
+          prop="tenantName"
+          :label="t('login.tenantname')"
+        >
           <el-input
             v-model="loginData.loginForm.tenantName"
             :placeholder="t('login.tenantNamePlaceholder')"

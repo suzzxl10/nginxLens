@@ -1,5 +1,5 @@
 <template>
-  <AnalyticsPageShell eyebrow="AUDIENCE INSIGHTS" :title="t('analytics.visitors.title')">
+  <AnalyticsPageShell :title="t('analytics.visitors.title')">
     <template #before-filters>
       <AnalyticsMetricGrid
         v-if="siteId && (!stateProps.error || stateProps.hasData)"
@@ -12,13 +12,17 @@
         v-model:site-id="siteId"
         v-model:server-id="serverId"
       >
-        <el-segmented v-model="period" :options="periodOptions" />
+        <el-segmented
+          v-model="period"
+          :options="periodOptions"
+          :aria-label="t('workbench.period')"
+        />
       </AnalyticsReportFilters>
     </template>
     <template #actions>
       <el-button :loading="loading" @click="load">{{ t('analytics.refresh') }}</el-button>
     </template>
-    <AnalyticsReportState compact v-bind="stateProps" @retry="load">
+    <AnalyticsReportState v-bind="stateProps" @retry="load">
       <div class="visitor-grid">
         <section v-for="panel in panels" :key="panel.dimension" class="wb-panel">
           <header
@@ -94,6 +98,7 @@ const metrics = computed(() =>
         }),
         icon: ['ep:location', 'ep:chrome-filled', 'ep:monitor', 'ep:cellphone'][index],
         value: lead?.label ?? '—',
+        text: true,
         hint:
           lead && total.value
             ? t('workbench.share', {

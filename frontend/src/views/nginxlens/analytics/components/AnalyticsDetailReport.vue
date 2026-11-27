@@ -1,5 +1,5 @@
 <template>
-  <AnalyticsPageShell :eyebrow="kind.toUpperCase()" :title="t(`analytics.${kind}.title`)">
+  <AnalyticsPageShell :title="t(`analytics.${kind}.title`)">
     <template #before-filters>
       <AnalyticsMetricGrid
         v-if="siteId && (!stateProps.error || stateProps.hasData)"
@@ -14,25 +14,39 @@
       />
     </template>
     <template #actions>
-      <el-button v-if="kind === 'daily'" :disabled="!date" @click="date = shiftDate(date, -1)"
-        >‹ {{ t('workbench.prevDay') }}</el-button
-      >
-      <el-date-picker
-        v-if="kind === 'daily'"
-        v-model="date"
-        type="date"
-        value-format="YYYY-MM-DD"
-        :placeholder="t('analytics.daily.selectDate')"
-        :clearable="false"
-        :disabled-date="futureDate"
+      <div v-if="kind === 'daily'" class="date-navigation">
+        <el-button
+          :disabled="!date"
+          :aria-label="t('workbench.prevDay')"
+          :title="t('workbench.prevDay')"
+          @click="date = shiftDate(date, -1)"
+        >
+          <Icon icon="ep:arrow-left" aria-hidden="true" />
+        </el-button>
+        <el-date-picker
+          v-model="date"
+          type="date"
+          value-format="YYYY-MM-DD"
+          :aria-label="t('analytics.daily.selectDate')"
+          :placeholder="t('analytics.daily.selectDate')"
+          :clearable="false"
+          :disabled-date="futureDate"
+        />
+        <el-button
+          :disabled="!date || date >= dateInTimezone(Date.now(), timezone)"
+          :aria-label="t('workbench.nextDay')"
+          :title="t('workbench.nextDay')"
+          @click="date = shiftDate(date, 1)"
+        >
+          <Icon icon="ep:arrow-right" aria-hidden="true" />
+        </el-button>
+      </div>
+      <el-segmented
+        v-else-if="kind === 'errors'"
+        v-model="period"
+        :options="periodOptions"
+        :aria-label="t('workbench.period')"
       />
-      <el-segmented v-else-if="kind === 'errors'" v-model="period" :options="periodOptions" />
-      <el-button
-        v-if="kind === 'daily'"
-        :disabled="!date || date >= dateInTimezone(Date.now(), timezone)"
-        @click="date = shiftDate(date, 1)"
-        >{{ t('workbench.nextDay') }} ›</el-button
-      >
       <template v-if="kind === 'realtime'">
         <el-tag effect="plain">{{
           t(paused ? 'analytics.realtime.paused' : 'analytics.realtime.refreshing')
@@ -43,7 +57,7 @@
       </template>
       <el-button :loading="loading" @click="load">{{ t('analytics.refresh') }}</el-button>
     </template>
-    <AnalyticsReportState compact v-bind="stateProps" @retry="load">
+    <AnalyticsReportState v-bind="stateProps" @retry="load">
       <p v-if="kind === 'errors' && peak" class="wb-banner"
         ><Icon icon="ep:warning-filled" />
         {{
@@ -346,6 +360,19 @@ const metrics = computed(() => {
 </script>
 
 <style scoped>
+.date-navigation {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.date-navigation > .el-button {
+  width: var(--el-component-size);
+  padding: 0;
+  flex-shrink: 0;
+}
+
 .wb-grid {
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }

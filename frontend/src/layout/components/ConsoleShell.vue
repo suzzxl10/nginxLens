@@ -1,5 +1,12 @@
 <template>
   <div class="console-shell" :class="{ 'is-collapsed': appStore.getCollapse }">
+    <router-link to="/index" class="console-shell__brand" :aria-label="appStore.getTitle">
+      <span class="console-shell__mark"><Icon icon="ep:trend-charts" :size="24" /></span>
+      <span class="console-shell__wordmark">
+        <b>{{ appStore.getTitle }}</b>
+        <small>nginxLens</small>
+      </span>
+    </router-link>
     <header class="console-shell__header">
       <el-button
         class="console-shell__nav-toggle"
@@ -12,7 +19,7 @@
       /></el-button>
       <Breadcrumb class="console-shell__breadcrumb" />
       <div class="console-shell__account">
-        <TenantVisit v-if="canVisitTenant" />
+        <TenantVisit v-if="canVisitTenant" class="console-shell__tenant" />
         <Message v-if="moduleConfig.features.notify && appStore.getMessage" />
         <ThemeSwitch />
         <LocaleDropdown
@@ -25,21 +32,14 @@
       </div>
     </header>
 
-    <aside class="console-shell__directory" :aria-label="t('workbench.mainNavigation')">
-      <router-link to="/index" class="console-shell__brand">
-        <span class="console-shell__mark"><Icon icon="ep:trend-charts" :size="24" /></span>
-        <span class="console-shell__wordmark"
-          ><b>{{ appStore.getTitle }}</b
-          ><small>nginxLens</small></span
-        >
-      </router-link>
+    <nav class="console-shell__directory" :aria-label="t('workbench.mainNavigation')">
       <Menu
         :key="String(appStore.getCollapse)"
         :mode="compact ? 'horizontal' : 'vertical'"
         workspace-first
         class="console-shell__menu"
       />
-    </aside>
+    </nav>
 
     <main class="console-shell__main">
       <TagsView v-if="appStore.getTagsView" class="console-shell__tabs" />
@@ -80,7 +80,7 @@ const canVisitTenant = computed(
   --top-tool-height: 68px;
   display: grid;
   height: 100%;
-  grid-template: 68px minmax(0, 1fr) / 236px minmax(0, 1fr);
+  grid-template: var(--top-tool-height) minmax(0, 1fr) / 236px minmax(0, 1fr);
   background: var(--workspace-subtle);
   &.is-collapsed {
     grid-template-columns: 72px minmax(0, 1fr);
@@ -109,22 +109,23 @@ const canVisitTenant = computed(
     color: var(--workspace-muted);
   }
   &__directory {
-    grid-area: 1/1/3/2;
+    grid-area: 2/1;
     display: flex;
     flex-direction: column;
     min-height: 0;
-    background: linear-gradient(
-      180deg,
-      var(--left-menu-bg-color),
-      color-mix(in srgb, var(--left-menu-bg-color) 70%, black)
-    );
+    background: var(--left-menu-bg-color);
+    border-inline-end: 1px solid var(--workspace-line);
     color: var(--left-menu-text-color);
   }
   &__brand {
+    grid-area: 1/1;
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 22px 22px 12px;
+    min-width: 0;
+    padding: 0 22px;
+    background: var(--left-menu-bg-color);
+    border-inline-end: 1px solid var(--workspace-line);
     color: var(--logo-title-text-color);
     text-decoration: none;
   }
@@ -141,11 +142,15 @@ const canVisitTenant = computed(
   }
   &__wordmark {
     display: grid;
+    min-width: 0;
     line-height: 1.3;
   }
   &__wordmark b {
     font-size: 19px;
     font-weight: 800;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   &__wordmark small {
     font-size: 12px;
@@ -168,7 +173,7 @@ const canVisitTenant = computed(
     border: 0;
   }
   &__menu :deep(.menu-group) {
-    margin: 14px 26px 4px;
+    margin: 18px 26px 6px;
     font-size: 12px;
     font-weight: 700;
     color: var(--left-menu-text-color);
@@ -208,17 +213,23 @@ const canVisitTenant = computed(
 @media (width <= 860px) {
   .console-shell,
   .console-shell.is-collapsed {
-    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template: auto auto minmax(0, 1fr) / fit-content(40%) minmax(0, 1fr);
     --app-content-padding: 14px;
   }
   .console-shell {
     &__directory {
-      grid-area: 1/1;
-      padding: 10px 0 6px;
+      grid-area: 2 / 1 / 3 / -1;
+      padding: 4px 0;
+      border-inline-end: 0;
+      border-bottom: 1px solid var(--workspace-line);
     }
     &__brand,
     &.is-collapsed &__brand {
-      padding: 0 14px 7px;
+      gap: 8px;
+      padding: 6px 0 6px 14px;
+      color: var(--workspace-ink);
+      background: var(--workspace-surface);
+      border: 0;
     }
     &.is-collapsed &__wordmark {
       display: grid;
@@ -227,13 +238,16 @@ const canVisitTenant = computed(
       width: 38px;
       height: 38px;
     }
+    &__wordmark small {
+      color: var(--workspace-muted);
+    }
     &__menu {
       overflow-x: auto !important;
-      scrollbar-width: none;
+      scrollbar-width: thin;
       height: auto !important;
     }
     &__menu :deep(.el-menu) {
-      width: max-content;
+      width: max-content !important;
       min-width: 100%;
       height: auto !important;
       padding: 0 10px;
@@ -251,21 +265,26 @@ const canVisitTenant = computed(
       background: var(--left-menu-bg-active-color) !important;
     }
     &__header {
-      grid-area: 2/1;
-      min-height: 60px;
-      flex-wrap: wrap;
-      padding: 8px 14px;
-      gap: 6px;
+      min-height: 56px;
+      padding: 6px 12px;
+      border: 0;
     }
     &__main {
-      grid-area: 3/1;
+      grid-area: 3 / 1 / 4 / -1;
     }
     &__nav-toggle,
     &__breadcrumb {
       display: none;
     }
     &__account {
-      gap: 0;
+      min-width: 0;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 4px;
+    }
+    &__tenant,
+    &__tenant :deep(.el-select) {
+      max-width: 100%;
     }
   }
 }

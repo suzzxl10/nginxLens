@@ -1,76 +1,80 @@
 <template>
-  <section>
-    <header class="workspace-page-heading"
-      ><h1>{{ t('ipAreas.title') }}</h1></header
-    >
-    <ContentWrap>
-      <div class="ip-toolbar">
-        <el-form :inline="true" class="ip-search" @submit.prevent="search">
-          <el-form-item label="IP">
-            <el-input v-model="query.ip" clearable @keyup.enter="search" />
-          </el-form-item>
-          <el-form-item :label="t('ipAreas.status')">
-            <el-select
-              v-model="query.status"
-              clearable
-              :placeholder="t('ipAreas.allStatuses')"
-              class="ip-status"
-            >
-              <el-option :label="t('ipAreas.normal')" value="normal" />
-              <el-option :label="t('ipAreas.general')" value="general" />
-              <el-option :label="t('ipAreas.abnormal')" value="abnormal" />
-              <el-option :label="t('ipAreas.unmarked')" value="unmarked" />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="t('ipAreas.behaviorTags')">
-            <el-select v-model="query.behaviorTag" clearable style="width: 160px">
-              <el-option
-                v-for="tag in behaviorTags"
-                :key="tag"
-                :label="t('ipAreas.tags.' + tag)"
-                :value="tag"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="t('ipAreas.reason')">
-            <el-input v-model="query.reason" maxlength="500" clearable @keyup.enter="search" />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" native-type="submit" :loading="loading">
-              {{ t('common.query') }}
-            </el-button>
-            <el-button @click="resetSearch">{{ t('common.reset') }}</el-button>
-          </el-form-item>
-        </el-form>
-        <div class="ip-excel">
-          <el-button
-            v-if="canUpdate"
-            :disabled="loading || !selectedIps.length"
-            @click="openBatchTags"
-          >
-            {{ t('ipAreas.batchTags') }}
-          </el-button>
-          <el-button v-hasPermi="['nginxlens:settings:update']" type="primary" @click="add">
-            {{ t('ipAreas.add') }}
-          </el-button>
-          <el-button
-            v-hasPermi="['nginxlens:settings:query']"
-            :loading="exporting"
-            @click="exportExcel"
-          >
-            {{ t('ipAreas.export') }}
-          </el-button>
-          <el-button
-            v-hasPermi="['nginxlens:settings:update']"
-            :loading="importing"
-            @click="fileInput?.click()"
-          >
-            {{ t('ipAreas.import') }}
-          </el-button>
-          <input ref="fileInput" type="file" accept=".xlsx,.xls" hidden @change="importExcel" />
-        </div>
+  <section class="ip-page">
+    <header class="ip-heading">
+      <h1><Icon icon="ep:location" aria-hidden="true" />{{ t('ipAreas.title') }}</h1>
+      <div class="ip-actions">
+        <el-button
+          v-hasPermi="['nginxlens:settings:query']"
+          :disabled="loading"
+          :loading="exporting"
+          @click="exportExcel"
+          >{{ t('ipAreas.export') }}</el-button
+        >
+        <el-button
+          v-hasPermi="['nginxlens:settings:update']"
+          :loading="importing"
+          @click="fileInput?.click()"
+          >{{ t('ipAreas.import') }}</el-button
+        >
+        <el-button v-hasPermi="['nginxlens:settings:update']" type="primary" @click="add"
+          ><Icon icon="ep:plus" />{{ t('ipAreas.add') }}</el-button
+        >
+        <input ref="fileInput" type="file" accept=".xlsx,.xls" hidden @change="importExcel" />
       </div>
-      <div v-if="failed" role="alert">
+    </header>
+    <el-form class="ip-search ip-surface" label-position="top" @submit.prevent="search">
+      <el-form-item label="IP">
+        <el-input v-model="query.ip" clearable placeholder="IPv4 / IPv6">
+          <template #prefix><Icon icon="ep:search" /></template>
+        </el-input>
+      </el-form-item>
+      <el-form-item :label="t('ipAreas.requestCount')">
+        <el-input v-model="query.requestCount" inputmode="numeric" pattern="[0-9]+" clearable />
+      </el-form-item>
+      <el-form-item :label="t('ipAreas.status')">
+        <el-select v-model="query.status" clearable :placeholder="t('ipAreas.allStatuses')">
+          <el-option
+            v-for="status in ['normal', 'general', 'abnormal', 'unmarked']"
+            :key="status"
+            :label="t('ipAreas.' + status)"
+            :value="status"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item :label="t('ipAreas.behaviorTags')">
+        <el-select v-model="query.behaviorTag" clearable :placeholder="t('ipAreas.allTags')">
+          <el-option
+            v-for="tag in behaviorTags"
+            :key="tag"
+            :label="t('ipAreas.tags.' + tag)"
+            :value="tag"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item :label="t('ipAreas.reason')">
+        <el-input v-model="query.reason" maxlength="500" clearable />
+      </el-form-item>
+      <div class="ip-actions">
+        <el-button type="primary" native-type="submit" :loading="loading">{{
+          t('common.query')
+        }}</el-button>
+        <el-button @click="resetSearch">{{ t('common.reset') }}</el-button>
+      </div>
+    </el-form>
+    <section class="ip-results ip-surface">
+      <header class="ip-results-header">
+        <h2>{{ t('ipAreas.records') }}</h2>
+        <el-button
+          v-if="canUpdate"
+          size="small"
+          :disabled="failed || loading || !selectedIps.length"
+          @click="openBatchTags"
+        >
+          {{ t('ipAreas.batchTags')
+          }}<span v-if="selectedIps.length">（{{ selectedIps.length }}）</span>
+        </el-button>
+      </header>
+      <div v-if="failed" class="ip-error" role="alert">
         {{ t('analytics.loadError') }}
         <el-button link type="primary" @click="load">{{ t('analytics.retry') }}</el-button>
       </div>
@@ -81,97 +85,90 @@
         row-key="ip"
         @selection-change="(items) => (selectedIps = items.map((item: api.IpAreaRow) => item.ip))"
       >
-        <el-table-column v-if="canUpdate" type="selection" width="46" />
-        <el-table-column prop="ip" label="IP" min-width="180" show-overflow-tooltip>
+        <el-table-column v-if="canUpdate" type="selection" width="44" />
+        <el-table-column label="IP" min-width="176">
+          <template #default="{ row }"
+            ><div class="ip-address"
+              ><code>{{ row.ip }}</code
+              ><CopyValueButton :value="row.ip" /></div
+          ></template>
+        </el-table-column>
+        <el-table-column :label="t('ipAreas.area')" min-width="180">
+          <template #default="{ row }"
+            ><strong>{{ row.country || '—' }}</strong
+            ><div v-if="row.area && row.area !== row.country" class="ip-secondary">{{
+              row.area
+            }}</div></template
+          >
+        </el-table-column>
+        <el-table-column :label="t('ipAreas.requestCount')" min-width="106" align="right">
+          <template #default="{ row }"
+            ><span class="ip-count">{{ formatCount(row.requestCount) }}</span></template
+          >
+        </el-table-column>
+        <el-table-column :label="t('ipAreas.status')" min-width="125">
           <template #default="{ row }">
-            {{ row.ip }}
-            <CopyValueButton :value="row.ip" />
+            <div class="ip-tags">
+              <el-tag
+                size="small"
+                :type="row.isNormal === 0 ? 'danger' : row.isNormal === 1 ? 'success' : 'info'"
+                >{{ t('ipAreas.' + statusKey(row.isNormal)) }}</el-tag
+              >
+              <el-tag v-if="row.nginxBlocked" size="small" type="danger">{{
+                t('ipAreas.nginxBlocked')
+              }}</el-tag>
+            </div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('ipAreas.status')" width="95">
+        <el-table-column :label="t('ipAreas.tagsAndReason')" min-width="200">
           <template #default="{ row }">
-            {{
-              row.isNormal === null
-                ? ''
-                : t(
-                    row.isNormal === 2
-                      ? 'ipAreas.general'
-                      : row.isNormal === 1
-                        ? 'ipAreas.normal'
-                        : 'ipAreas.abnormal'
-                  )
-            }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="requestCount" :label="t('ipAreas.requestCount')" width="120" />
-        <el-table-column :label="t('ipAreas.behaviorTags')" min-width="190">
-          <template #default="{ row }">
-            <el-space wrap :size="4">
-              <el-tag v-for="tag in row.behaviorTags" :key="tag" size="small" type="warning">
-                {{ t('ipAreas.tags.' + tag) }}
-              </el-tag>
-            </el-space>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('ipAreas.reason')" min-width="240">
-          <template #default="{ row }">
-            <el-popover v-if="row.reason" trigger="click" placement="top" :width="360">
+            <div v-if="row.behaviorTags?.length" class="ip-tags">
+              <el-tag v-for="tag in row.behaviorTags" :key="tag" size="small" type="warning">{{
+                t('ipAreas.tags.' + tag)
+              }}</el-tag>
+            </div>
+            <el-popover v-if="row.reason" trigger="click" placement="top" width="min(360px, 85vw)">
               <div class="ip-reason-content">{{ row.reason }}</div>
-              <template #reference>
-                <button type="button" class="ip-reason">{{ row.reason }}</button>
-              </template>
+              <template #reference
+                ><button type="button" class="ip-reason">{{ row.reason }}</button></template
+              >
             </el-popover>
+            <span v-if="!row.behaviorTags?.length && !row.reason" class="ip-secondary">—</span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('ipAreas.area')" width="180" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.area }}</template>
-        </el-table-column>
-        <el-table-column :label="t('ipAreas.nginxBlocked')" min-width="120">
+        <el-table-column v-if="canUpdate" :label="t('table.action')" min-width="150">
           <template #default="{ row }">
-            <el-tag v-if="row.nginxBlocked" type="danger">{{ t('ipAreas.blocked') }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('table.action')" width="135">
-          <template #default="{ row }">
-            <el-button
-              v-hasPermi="['nginxlens:settings:update']"
-              link
-              type="primary"
-              @click="edit(row.ip, row.country, row.area)"
-            >
-              {{ t('action.edit') }}
-            </el-button>
-            <el-button
-              v-hasPermi="['nginxlens:settings:update']"
-              link
-              type="primary"
-              @click="classify(row as api.IpAreaRow)"
-              >{{ t('ipAreas.classify') }}</el-button
-            >
+            <el-button link type="primary" @click="edit(row.ip, row.country, row.area)">{{
+              t('action.edit')
+            }}</el-button>
+            <el-button link type="primary" @click="classify(row as api.IpAreaRow)">{{
+              t('ipAreas.classify')
+            }}</el-button>
           </template>
         </el-table-column>
       </el-table>
-      <Pagination
-        v-model:page="query.pageNo"
-        v-model:limit="query.pageSize"
-        :total="total"
-        @pagination="load"
-      />
-    </ContentWrap>
+      <div v-if="!failed && total" class="ip-pagination"
+        ><Pagination
+          v-model:page="query.pageNo"
+          v-model:limit="query.pageSize"
+          :total="total"
+          @pagination="load"
+      /></div>
+    </section>
     <Dialog
       v-model="visible"
       :title="t(creating ? 'ipAreas.add' : 'ipAreas.edit')"
-      width="480"
+      width="min(520px, calc(100vw - 32px))"
       :close-on-click-modal="false"
     >
-      <el-form label-position="top" @submit.prevent="save">
+      <el-form class="ip-edit" label-position="top" @submit.prevent="save">
         <el-form-item label="IP" required
           ><el-input v-model="form.ip" :disabled="!creating" maxlength="45"
         /></el-form-item>
         <el-form-item :label="t('ipAreas.country')" required
           ><el-input v-model="form.country" maxlength="80"
         /></el-form-item>
-        <el-form-item :label="t('ipAreas.area')" required
+        <el-form-item class="ip-full" :label="t('ipAreas.area')" required
           ><el-input v-model="form.area" maxlength="256"
         /></el-form-item>
       </el-form>
@@ -190,7 +187,7 @@
     <Dialog
       v-model="classificationVisible"
       :title="t('ipAreas.classify')"
-      width="480"
+      width="min(520px, calc(100vw - 32px))"
       :close-on-click-modal="false"
     >
       <el-form label-position="top" @submit.prevent="saveClassification">
@@ -227,6 +224,7 @@
           ><el-input
             v-model="classification.reason"
             type="textarea"
+            :rows="3"
             maxlength="500"
             show-word-limit
         /></el-form-item>
@@ -243,7 +241,7 @@
     <Dialog
       v-model="batchTagsVisible"
       :title="t('ipAreas.batchTags')"
-      width="480"
+      width="min(520px, calc(100vw - 32px))"
       :close-on-click-modal="false"
       :close-on-press-escape="!batchSaving"
       :show-close="!batchSaving"
@@ -280,6 +278,7 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
 import * as api from '@/api/nginxlens/request'
+import { formatCount } from '../analytics/formatCount'
 import download from '@/utils/download'
 import CopyValueButton from '../analytics/components/CopyValueButton.vue'
 import { hasPermission } from '@/directives/permission/hasPermi'
@@ -313,12 +312,21 @@ const saveBatchTags = async () => {
 }
 const query = reactive<{
   ip: string
+  requestCount: string
   reason: string
   behaviorTag?: string
   status: 'normal' | 'abnormal' | 'general' | 'unmarked' | ''
   pageNo: number
   pageSize: number
-}>({ ip: '', reason: '', status: '', pageNo: 1, pageSize: 10 })
+}>({ ip: '', requestCount: '', reason: '', status: '', pageNo: 1, pageSize: 10 })
+const filters = () => ({
+  ip: query.ip.trim() || undefined,
+  requestCount: query.requestCount || undefined,
+  reason: query.reason.trim() || undefined,
+  status: query.status || undefined,
+  behaviorTag: query.behaviorTag || undefined
+})
+const appliedFilters = ref(filters())
 const rows = ref<api.IpAreaRow[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -358,10 +366,9 @@ const load = async () => {
   loading.value = true
   try {
     const result = await api.getIpAreaPage({
-      ...query,
-      ip: query.ip.trim() || undefined,
-      reason: query.reason.trim() || undefined,
-      status: query.status || undefined
+      ...appliedFilters.value,
+      pageNo: query.pageNo,
+      pageSize: query.pageSize
     })
     if (current !== version) return
     selectedIps.value = []
@@ -376,24 +383,17 @@ const load = async () => {
 }
 const search = () => {
   query.pageNo = 1
+  appliedFilters.value = filters()
   void load()
 }
 const resetSearch = () => {
-  Object.assign(query, { ip: '', status: '', behaviorTag: undefined, reason: '' })
+  Object.assign(query, { ip: '', requestCount: '', status: '', behaviorTag: undefined, reason: '' })
   search()
 }
 const exportExcel = async () => {
   exporting.value = true
   try {
-    download.excel(
-      await api.exportIpAreas({
-        ip: query.ip.trim() || undefined,
-        reason: query.reason.trim() || undefined,
-        status: query.status || undefined,
-        behaviorTag: query.behaviorTag || undefined
-      }),
-      'ip-areas.xlsx'
-    )
+    download.excel(await api.exportIpAreas(appliedFilters.value), 'ip-areas.xlsx')
   } finally {
     exporting.value = false
   }
@@ -422,17 +422,12 @@ const edit = (ip: string, country: string, area: string) => {
   Object.assign(form, { ip, country, area })
   visible.value = true
 }
+const statusKey = (value: api.IpAreaRow['isNormal']) =>
+  value === null ? 'unmarked' : value === 2 ? 'general' : value === 1 ? 'normal' : 'abnormal'
 const classify = ({ ip, isNormal, reason, nginxBlocked, behaviorTags }: api.IpAreaRow) => {
   Object.assign(classification, {
     ip,
-    status:
-      isNormal === null
-        ? 'unmarked'
-        : isNormal === 2
-          ? 'general'
-          : isNormal === 1
-            ? 'normal'
-            : 'abnormal',
+    status: statusKey(isNormal),
     reason: reason || '',
     nginxBlocked: nginxBlocked === true,
     behaviorTags: [...(behaviorTags ?? [])]
@@ -484,10 +479,12 @@ watch(
     if (path !== '/nginxlens/ip-areas') return
     if (typeof ip === 'string' && ip.trim()) {
       query.ip = ip.trim()
+      query.requestCount = ''
       query.status = ''
       query.behaviorTag = undefined
       query.reason = ''
-      query.pageNo = 1
+      search()
+      return
     }
     void load()
   },
@@ -495,21 +492,103 @@ watch(
 )
 </script>
 <style scoped>
-.ip-toolbar {
+.ip-page {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  container-type: inline-size;
+}
+
+.ip-heading,
+.ip-results-header,
+.ip-actions,
+.ip-tags,
+.ip-address {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  gap: 8px;
+}
+
+.ip-heading,
+.ip-results-header {
   justify-content: space-between;
-  gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
+}
+
+.ip-heading h1,
+.ip-results-header h2 {
+  margin: 0;
+  color: var(--workspace-ink);
+}
+
+.ip-heading h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 22px;
+}
+
+.ip-heading h1 :deep(.iconify) {
+  color: var(--workspace-accent);
+}
+
+.ip-results-header h2 {
+  font-size: 16px;
+}
+
+.ip-actions,
+.ip-tags {
+  flex-wrap: wrap;
+}
+
+.ip-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
+.ip-surface {
+  min-width: 0;
+  background: var(--workspace-surface);
+  border: 1px solid var(--workspace-line);
+  border-radius: var(--workspace-panel-radius);
+  box-shadow: var(--workspace-shadow);
+}
+
+.ip-search {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 18px 20px;
 }
 
 .ip-search :deep(.el-form-item) {
-  margin-bottom: 0;
+  min-width: 0;
+  margin: 0;
 }
 
-.ip-status {
-  width: 140px;
+.ip-results {
+  overflow: hidden;
+}
+
+.ip-results-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--workspace-line);
+}
+
+.ip-address code {
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.ip-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.ip-secondary,
+.ip-reason {
+  font-size: 13px;
+  color: var(--workspace-muted);
 }
 
 .ip-reason {
@@ -517,7 +596,6 @@ watch(
   width: 100%;
   padding: 0;
   overflow: hidden;
-  color: inherit;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -526,17 +604,61 @@ watch(
   border: 0;
 }
 
-.ip-reason-content {
+.ip-reason-content,
+.ip-secondary {
   overflow-wrap: anywhere;
+}
+
+.ip-reason-content {
   white-space: pre-wrap;
 }
 
-.ip-excel {
-  display: flex;
-  gap: 8px;
+.ip-error {
+  padding: 20px;
 }
 
-.ip-excel :deep(.el-button + .el-button) {
-  margin-left: 0;
+.ip-pagination {
+  padding: 0 16px;
+}
+
+.ip-pagination :deep(.el-pagination) {
+  float: none;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ip-edit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+.ip-full {
+  grid-column: 1 / -1;
+}
+
+@container (max-width: 900px) {
+  .ip-search {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 520px) {
+  .ip-search {
+    padding: 14px;
+  }
+
+  .ip-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+@media (width <= 520px) {
+  .ip-edit {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

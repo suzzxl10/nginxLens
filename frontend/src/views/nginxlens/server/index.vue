@@ -82,7 +82,21 @@
             >
           </footer>
         </article>
-        <el-empty v-if="!loading && !servers.length" :description="t('analytics.noData')" />
+        <el-empty
+          v-if="!loading && !servers.length"
+          :description="t(appliedName ? 'workbench.noMatches' : 'workbench.noServers')"
+        >
+          <el-button v-if="appliedName" @click="clearSearch">{{
+            t('workbench.clearSearch')
+          }}</el-button>
+          <el-button
+            v-else
+            v-hasPermi="['nginxlens:server:create']"
+            type="primary"
+            @click="openCreate"
+            >{{ t('server.add') }}</el-button
+          >
+        </el-empty>
       </div>
       <Pagination
         v-model:page="query.pageNo"
@@ -152,6 +166,7 @@ const total = ref(0)
 const onboardingOpen = ref(false)
 let onboardingInitialized = false
 const query = reactive({ pageNo: 1, pageSize: 10, name: '' })
+const appliedName = ref('')
 const dialogVisible = ref(false)
 const saving = ref(false)
 const editId = ref<string>()
@@ -169,11 +184,13 @@ const rules = computed(() => ({
 let requestVersion = 0
 const loadServers = async () => {
   const version = ++requestVersion
+  const name = query.name.trim()
   loading.value = true
   loadError.value = false
   try {
-    const result = await ServerApi.getServerPage({ ...query, name: query.name.trim() })
+    const result = await ServerApi.getServerPage({ ...query, name })
     if (version !== requestVersion) return
+    appliedName.value = name
     servers.value = result.list
     total.value = result.total
     if (!onboardingInitialized) {
@@ -207,6 +224,10 @@ const remove = async (server: ServerApi.ServerVO) => {
 const search = () => {
   query.pageNo = 1
   void loadServers()
+}
+const clearSearch = () => {
+  query.name = ''
+  search()
 }
 const openCreate = () => {
   editId.value = undefined

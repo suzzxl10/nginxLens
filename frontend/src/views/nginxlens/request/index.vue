@@ -1,9 +1,5 @@
 <template>
-  <AnalyticsPageShell
-    class="request-page"
-    eyebrow="REQUEST EXPLORER"
-    :title="t('analytics.request.title')"
-  >
+  <AnalyticsPageShell class="request-page" :title="t('analytics.request.title')">
     <template #filters>
       <AnalyticsSiteFilter
         v-model="siteId"
@@ -55,8 +51,8 @@
         >{{ t('analytics.request.clear') }}</el-button
       >
     </template>
-    <template #notice>
-      <template v-if="policy && !policy.detailsEnabled"
+    <template v-if="policy" #notice>
+      <template v-if="!policy.detailsEnabled"
         ><strong>{{ t('analytics.request.disabled') }}</strong>
         {{ t('analytics.request.disabledHint') }}
         <el-button
@@ -67,7 +63,7 @@
           >{{ t('analytics.request.goSettings') }}</el-button
         ></template
       >
-      <template v-else-if="policy"
+      <template v-else
         >{{ t('analytics.request.retentionHint', { days: policy.detailRetentionDays }) }}
         {{ t('analytics.request.displayLocal') }}</template
       >
@@ -103,32 +99,6 @@
         ><p>{{ t('analytics.request.disabledHint') }}</p
         ><p>{{ t('workbench.newOnly') }}</p></article
       >
-      <article class="wb-panel wb-full"
-        ><header
-          ><h2>{{ t('workbench.previewFields') }}</h2></header
-        ><div class="wb-preview-table"
-          ><table
-            ><thead
-              ><tr
-                ><th
-                  v-for="label in [
-                    t('analytics.request.time'),
-                    'IP',
-                    t('analytics.request.ipArea'),
-                    t('analytics.request.method'),
-                    t('analytics.request.path'),
-                    t('analytics.request.status'),
-                    t('analytics.request.duration')
-                  ]"
-                  :key="label"
-                  >{{ label }}</th
-                ></tr
-              ></thead
-            >
-            <tbody aria-hidden="true"
-              ><tr v-for="i in 3" :key="i"
-                ><td v-for="j in 7" :key="j"><i></i></td></tr></tbody></table></div
-      ></article>
     </div>
     <div v-else class="request-card">
       <el-form

@@ -1,5 +1,5 @@
 <template>
-  <AnalyticsPageShell eyebrow="" :title="t('analytics.overview.title')">
+  <AnalyticsPageShell :title="t('analytics.overview.title')">
     <template #before-filters>
       <AnalyticsMetricGrid
         v-if="siteId && (!stateProps.error || stateProps.hasData)"
@@ -67,7 +67,7 @@
         </div>
       </div>
     </template>
-    <AnalyticsReportState compact v-bind="stateProps" @retry="load">
+    <AnalyticsReportState v-bind="stateProps" @retry="load">
       <a v-if="issues.length" href="#overview-issues" class="mobile-issues">{{
         t('workbench.attentionCount', { count: issues.length })
       }}</a>
@@ -602,6 +602,16 @@ const updatedAt = computed(() =>
 
   .overview-updated {
     flex-basis: 100%;
+  }
+}
+
+@media (width <= 520px) {
+  .overview-filter-group {
+    width: 100%;
+  }
+
+  .wb-period {
+    flex: 1 1 200px;
   }
 }
 </style>

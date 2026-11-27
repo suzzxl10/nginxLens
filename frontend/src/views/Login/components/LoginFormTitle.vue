@@ -1,7 +1,5 @@
 <template>
-  <h2 class="mb-3 text-center text-2xl font-bold xl:text-center xl:text-3xl">
-    {{ getFormTitle }}
-  </h2>
+  <h1 class="login-form-title">{{ getFormTitle }}</h1>
 </template>
 <script lang="ts" setup>
 import { LoginStateEnum, useLoginState } from './useLogin'
@@ -24,3 +22,12 @@ const getFormTitle = computed(() => {
   return titleObj[unref(getLoginState)]
 })
 </script>
+
+<style scoped>
+.login-form-title {
+  margin: 0;
+  font-size: clamp(27px, 3vw, 30px);
+  font-weight: 800;
+  line-height: 1.3;
+}
+</style>

@@ -11,14 +11,12 @@ import (
 )
 
 type visitorGeo struct {
-	manual     map[netip.Addr]string
 	ipv4, ipv6 *xdb.Searcher
 	misses     map[netip.Addr]time.Time
 }
 
 var countryLabel = regexp.MustCompile(`^\p{L}[\p{L}\p{M}\p{N} .()·'_-]{0,79}$`)
 
-func openVisitorGeo(_ string) visitorGeo { return visitorGeo{} }
 func (g *visitorGeo) configure(cfg config) error {
 	if !cfg.IP2RegionEnabled {
 		return nil
@@ -67,15 +65,18 @@ func (g visitorGeo) close() {
 	}
 }
 
-func (g visitorGeo) lookup(ip netip.Addr) (geoEntry, error) {
-	ip = ip.Unmap()
+func (g visitorGeo) searcher(ip netip.Addr) *xdb.Searcher {
 	if !ip.IsGlobalUnicast() || ip.IsPrivate() {
-		return geoEntry{}, nil
+		return nil
 	}
-	searcher := g.ipv6
 	if ip.Is4() {
-		searcher = g.ipv4
+		return g.ipv4
 	}
+	return g.ipv6
+}
+
+func (g visitorGeo) lookup(ip netip.Addr) (geoEntry, error) {
+	searcher := g.searcher(ip)
 	if searcher == nil {
 		return geoEntry{}, nil
 	}
@@ -100,18 +101,6 @@ func (g visitorGeo) lookup(ip netip.Addr) (geoEntry, error) {
 	}
 	return geoEntry{IP: ip.String(), Country: parts[0], Area: area}, nil
 }
-func (g visitorGeo) region(raw string) string {
-	ip, err := netip.ParseAddr(raw)
-	if err != nil {
-		return "_unknown"
-	}
-	ip = ip.Unmap()
-	if country, ok := g.manual[ip]; ok {
-		return country
-	}
-	return defaultRegion(raw)
-}
-
 func defaultRegion(raw string) string {
 	ip, err := netip.ParseAddr(raw)
 	if err != nil {

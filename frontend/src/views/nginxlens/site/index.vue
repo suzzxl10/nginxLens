@@ -74,7 +74,21 @@
             >
           </footer>
         </article>
-        <el-empty v-if="!loading && !sites.length" :description="t('analytics.noData')" />
+        <el-empty
+          v-if="!loading && !sites.length"
+          :description="t(appliedName ? 'workbench.noMatches' : 'workbench.noSites')"
+        >
+          <el-button v-if="appliedName" @click="clearSearch">{{
+            t('workbench.clearSearch')
+          }}</el-button>
+          <el-button
+            v-else
+            v-hasPermi="['nginxlens:site:create']"
+            type="primary"
+            @click="openCreate"
+            >{{ t('site.add') }}</el-button
+          >
+        </el-empty>
       </div>
       <Pagination
         v-model:page="query.pageNo"
@@ -141,6 +155,7 @@ const loadError = ref(false)
 const sites = ref<SiteApi.SiteVO[]>([])
 const total = ref(0)
 const query = reactive({ pageNo: 1, pageSize: 10, name: '' })
+const appliedName = ref('')
 const dialogVisible = ref(false)
 const saving = ref(false)
 const editId = ref<string>()
@@ -160,11 +175,13 @@ const rules = computed(() => ({
 let requestVersion = 0
 const loadSites = async () => {
   const version = ++requestVersion
+  const name = query.name.trim()
   loading.value = true
   loadError.value = false
   try {
-    const result = await SiteApi.getSitePage({ ...query, name: query.name.trim() })
+    const result = await SiteApi.getSitePage({ ...query, name })
     if (version !== requestVersion) return
+    appliedName.value = name
     sites.value = result.list
     total.value = result.total
   } catch {
@@ -194,6 +211,10 @@ const remove = async (site: SiteApi.SiteVO) => {
 const search = () => {
   query.pageNo = 1
   void loadSites()
+}
+const clearSearch = () => {
+  query.name = ''
+  search()
 }
 const viewSources = (site: SiteApi.SiteVO) => {
   void router.push({ path: '/nginxlens/collection', query: { tab: 'sources', siteId: site.id } })

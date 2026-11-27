@@ -1,5 +1,17 @@
 export default {
+  adminList: {
+    departments: 'Departments',
+    selected: '{count} selected',
+    clearSelection: 'Clear selection',
+    records: 'Records',
+    filters: 'Filters',
+    compactRows: 'Compact rows',
+    loadError: 'Unable to load records'
+  },
   ipAreas: {
+    allTags: 'All tags',
+    records: 'Location records',
+    tagsAndReason: 'Behavior tags and reason',
     allStatuses: 'All statuses',
     export: 'Export Excel',
     import: 'Import Excel',
@@ -33,6 +45,10 @@ export default {
     edit: 'Edit IP location'
   },
   workbench: {
+    noSites: 'No sites yet. Add a site to connect log sources.',
+    noServers: 'No servers yet. Add a server to connect an Agent.',
+    noMatches: 'No matching results.',
+    clearSearch: 'Clear filters',
     expandMenu: 'Expand menu',
     collapseMenu: 'Collapse menu',
     language: 'Interface language',
@@ -91,7 +107,6 @@ export default {
     body: 'Request body',
     limits: 'Scope and retention',
     newOnly: 'Only new details reported under the enabled policy are accepted.',
-    previewFields: 'Request table when enabled',
     read: 'Analytics',
     manage: 'Collection',
     administration: 'Administration',
@@ -139,6 +154,7 @@ export default {
       'Ranked by requests. Paths that exceed the per-minute limit are grouped under Other paths.',
     otherPaths: 'Other paths',
     coverage: {
+      unavailable: 'Collection coverage is unavailable for this report.',
       states: {
         complete: 'Completed minutes in this range are covered',
         no_traffic: 'No traffic in the confirmed minutes',
@@ -152,7 +168,6 @@ export default {
     },
     updatedAt: 'Aggregates last updated: {time}',
     days: 'days',
-    demoNotice: 'Demo mode: data on this page is simulated and does not represent actual traffic.',
     privacy: 'Only aggregates are retained by default. Request records require explicit opt-in.',
     refresh: 'Refresh',
     retry: 'Retry',
@@ -339,6 +354,7 @@ export default {
       goSettings: 'Open analytics settings'
     },
     settings: {
+      leaveConfirm: 'You have unsaved settings. Leave and discard your changes?',
       defaultSite: 'Default site',
       defaultSiteHint: 'Set by an administrator. A site is selected automatically when unset.',
       defaultSiteAuto: 'Automatic selection',
@@ -445,6 +461,11 @@ export default {
     search: 'Search format names'
   },
   source: {
+    userAgentHint: 'Browser, operating system and device detection requires $http_user_agent.',
+    userAgentMissing:
+      'This format lacks $http_user_agent, so these categories cannot be identified.',
+    newOnlyHint: 'Skip existing content on first connection; later files are read from the start.',
+    fromBeginningHint: 'Read existing files from the start; large logs may take longer to process.',
     title: 'Log sources',
     description: 'Link a log directory or file to a site. A running Agent starts on its next sync.',
     add: 'Add log source',

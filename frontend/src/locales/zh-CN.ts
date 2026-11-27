@@ -1,5 +1,17 @@
 export default {
+  adminList: {
+    departments: '部门目录',
+    selected: '已选择 {count} 项',
+    clearSelection: '清除选择',
+    records: '记录',
+    filters: '搜索条件',
+    compactRows: '紧凑行距',
+    loadError: '暂时无法加载列表'
+  },
   ipAreas: {
+    allTags: '全部标签',
+    records: '归属地记录',
+    tagsAndReason: '行为标签与原因',
     allStatuses: '全部状态',
     export: '导出 Excel',
     import: '导入 Excel',
@@ -33,6 +45,10 @@ export default {
     edit: '编辑 IP 归属地'
   },
   workbench: {
+    noSites: '还没有站点。添加站点后即可关联日志来源。',
+    noServers: '还没有服务器。添加服务器后即可接入 Agent。',
+    noMatches: '没有找到匹配的结果。',
+    clearSearch: '清除筛选',
     expandMenu: '展开菜单',
     collapseMenu: '收起菜单',
     language: '界面语言',
@@ -91,7 +107,6 @@ export default {
     body: '请求体',
     limits: '范围与保留期限',
     newOnly: '只接收开启之后按当前策略上报的明细。',
-    previewFields: '开启后的明细表结构',
     read: '看数据',
     manage: '管采集',
     administration: '平台管理',
@@ -137,6 +152,7 @@ export default {
     pathRankingHint: '按请求数排序。每分钟超出统计上限的路径归入「其他路径」。',
     otherPaths: '其他路径',
     coverage: {
+      unavailable: '当前报表未提供采集覆盖状态。',
       states: {
         complete: '已确认所选范围内结束的分钟',
         no_traffic: '已确认的分钟内无流量',
@@ -150,7 +166,6 @@ export default {
     },
     updatedAt: '汇总最近更新：{time}',
     days: '天',
-    demoNotice: '演示模式：本页使用模拟数据，不代表实际站点流量。',
     privacy: '默认仅保留汇总数据，请求明细需显式开启。',
     refresh: '刷新',
     retry: '重试',
@@ -327,6 +342,7 @@ export default {
       goSettings: '前往统计设置'
     },
     settings: {
+      leaveConfirm: '有未保存的设置，离开后将放弃这些修改。确定离开吗？',
       defaultSite: '默认站点',
       defaultSiteHint: '管理员统一设置，未设置时自动选择站点。',
       defaultSiteAuto: '自动选择',
@@ -428,6 +444,10 @@ export default {
     search: '搜索格式名称'
   },
   source: {
+    userAgentHint: '浏览器、操作系统和设备识别需要日志包含 $http_user_agent。',
+    userAgentMissing: '当前日志格式不含 $http_user_agent，这些分类将无法识别。',
+    newOnlyHint: '首次接入时跳过已有内容；后续发现的新文件从头读取。',
+    fromBeginningHint: '从已有文件开头读取；历史日志较多时处理可能需要较长时间。',
     title: '日志来源',
     description: '为站点绑定 Agent 的日志目录或文件，运行中的 Agent 会在下次同步后开始采集。',
     add: '添加日志来源',

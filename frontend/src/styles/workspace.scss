@@ -304,6 +304,16 @@ a:focus-visible,
       .el-pagination__total {
         margin: 0;
       }
+
+      .el-pagination__rightwrapper {
+        flex: 1 1 100%;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+      }
+
+      &.is-background :is(.btn-prev, .btn-next, .el-pager li) {
+        margin-inline: 1px;
+      }
     }
 
     .v-content-wrap > .el-card__body {
