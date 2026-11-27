@@ -51,7 +51,7 @@ public interface VisitorBucketMapper {
               FROM totals
             )
             SELECT dimension, label, requestCount FROM ranked
-            WHERE row_position &lt;= 15 ORDER BY dimension, row_position
+            WHERE dimension = 'region' OR row_position &lt;= 15 ORDER BY dimension, row_position
             </script>
             """)
     List<VisitorStatsRespVO.Row> selectStats(@Param("tenantId") Long tenantId, @Param("siteId") Long siteId,

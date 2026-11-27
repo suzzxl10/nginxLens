@@ -121,9 +121,9 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
     @TenantIgnore
     public VisitorStatsRespVO getVisitors(OverviewReqVO request) {
         validateRange(request);
-        return new VisitorStatsRespVO(getTimezone(), visitors.selectStats(SettingsServiceImpl.currentTenantId(),
+        return new VisitorStatsRespVO(getTimezone(), VisitorRegions.merge(visitors.selectStats(SettingsServiceImpl.currentTenantId(),
                 request.getSiteId(), request.getServerId(), request.getRuleVersion(),
-                utc(request.getStartEpochMillis()), utc(request.getEndEpochMillis())));
+                utc(request.getStartEpochMillis()), utc(request.getEndEpochMillis()))));
     }
 
     @Override
