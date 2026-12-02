@@ -1,5 +1,7 @@
 import request from '@/config/axios'
 
+export type IpStatus = 0 | 1 | 2 | null
+
 export interface RequestRecord {
   id: string
   siteId: string
@@ -10,6 +12,7 @@ export interface RequestRecord {
   status: number
   clientIp: string
   clientIpArea?: string | null
+  clientIpStatus: { isNormal: IpStatus } | null
   requestTimeMillis?: number | null
 }
 
@@ -39,11 +42,14 @@ export const createIpArea = (data: { ip: string; country: string; area: string }
 export const saveIpArea = (data: { ip: string; country: string; area: string }) =>
   request.put<boolean>({ url: '/nginxlens/requests/ip-area', data })
 
+export const saveIpStatus = (data: { ip: string; isNormal: IpStatus }) =>
+  request.put<boolean>({ url: '/nginxlens/requests/ip-area/status', data })
+
 export interface IpAreaRow {
   ip: string
   country: string
   area: string
-  isNormal: 0 | 1 | 2 | null
+  isNormal: IpStatus
   nginxBlocked: boolean
   behaviorTags: string[]
   reason: string
@@ -66,7 +72,7 @@ export const getIpAreaPage = (params: IpAreaFilters & { pageNo: number; pageSize
 
 export const classifyIp = (data: {
   ip: string
-  isNormal: 0 | 1 | 2 | null
+  isNormal: IpStatus
   reason: string
   nginxBlocked: boolean
   behaviorTags: string[]
@@ -74,6 +80,9 @@ export const classifyIp = (data: {
 
 export const addIpBehaviorTags = (data: { ips: string[]; behaviorTags: string[] }) =>
   request.put<boolean>({ url: '/nginxlens/requests/ip-area/behavior-tags', data })
+
+export const setIpStatuses = (data: { ips: string[]; isNormal: IpStatus }) =>
+  request.put<boolean>({ url: '/nginxlens/requests/ip-area/batch-status', data })
 
 export const exportIpAreas = (params: IpAreaFilters) =>
   request.download<Blob>({ url: '/nginxlens/requests/ip-area/excel', params })

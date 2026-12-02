@@ -66,6 +66,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
         meta: {
           title: t('router.home'),
           icon: 'ep:home-filled',
+          viewKey: '/index',
           noCache: false,
           affix: true
         }

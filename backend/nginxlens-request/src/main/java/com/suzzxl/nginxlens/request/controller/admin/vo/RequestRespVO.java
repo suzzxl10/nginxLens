@@ -6,6 +6,8 @@ import lombok.Data;
 
 @Data
 public class RequestRespVO {
+    public record IpStatus(Integer isNormal) {}
+
     @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
     @JsonSerialize(using = ToStringSerializer.class)
@@ -17,7 +19,9 @@ public class RequestRespVO {
     private String path;
     private Integer status;
     private String clientIp;
-    /** 使用配置的离线 XDB 查询；未命中时为空。 */
+    /** 当前租户的 IP 归属地。 */
     private String clientIpArea;
+    /** IP 未登记时为空；已登记但未标记时 isNormal 为空。 */
+    private IpStatus clientIpStatus;
     private Long requestTimeMillis;
 }

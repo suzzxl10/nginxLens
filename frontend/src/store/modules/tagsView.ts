@@ -39,16 +39,20 @@ export const useTagsViewStore = defineStore('tagsView', {
     addVisitedView(view: RouteLocationNormalizedLoaded) {
       if (view.meta?.noTagsView) return
       const collection = view.path === '/nginxlens/collection'
-      if (collection || view.path === '/nginxlens/ip-areas') {
-        const tab = view.query.tab
+      if (view.meta?.affix || collection || view.path === '/nginxlens/ip-areas') {
+        const tab = collection ? view.query.tab : undefined
         const section = tab === 'sources' || tab === 'formats' || tab === 'progress' ? tab : 'sites'
         const title = collection ? `analytics.collection.${section}` : view.meta.title
         const existing = this.visitedViews.findIndex(
           (item) => item.path === view.path && (!collection || item.meta.title === title)
         )
         const entry = { ...view, meta: { ...view.meta, title, titleSuffix: undefined } }
-        if (existing === -1) this.visitedViews.push(entry)
-        else this.visitedViews.splice(existing, 1, entry)
+        // 标签栏重新初始化时，固定标签保留最近一次实际进入的地址。
+        if (existing === -1) {
+          this.visitedViews.push(entry)
+        } else if (!view.meta.affix || view.matched?.length) {
+          this.visitedViews.splice(existing, 1, entry)
+        }
         return
       }
       if (this.visitedViews.some((v) => v.fullPath === view.fullPath)) return

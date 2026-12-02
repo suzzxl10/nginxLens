@@ -1,5 +1,6 @@
 package com.suzzxl.nginxlens.request.service;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.suzzxl.framework.tenant.core.aop.TenantIgnore;
 import com.suzzxl.nginxlens.request.controller.admin.vo.IpAreaRuleSaveVO;
@@ -64,7 +65,7 @@ public class IpAreaRuleService {
         var query = new LambdaQueryWrapperX<IpAreaRuleDO>()
                 .eq(IpAreaRuleDO::getTenantId, SettingsServiceImpl.currentTenantId())
                 .likeIfPresent(IpAreaRuleDO::getIp, ip)
-                .eqIfPresent(IpAreaRuleDO::getRequestCount, requestCount)
+                .geIfPresent(IpAreaRuleDO::getRequestCount, requestCount)
                 .likeIfPresent(IpAreaRuleDO::getReason, reason == null ? null : reason.trim());
         if ("unmarked".equals(status)) query.isNull(IpAreaRuleDO::getIsNormal);
         if ("general".equals(status)) query.eq(IpAreaRuleDO::getIsNormal, 2);
@@ -80,10 +81,7 @@ public class IpAreaRuleService {
 
     @Transactional(rollbackFor = Exception.class)
     public void classify(String ip, Integer isNormal, String reason, Boolean nginxBlocked, List<String> behaviorTags) {
-        if (isNormal != null && (isNormal < 0 || isNormal > 2)) {
-            throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
-                    new com.suzzxl.framework.common.exception.ErrorCode(1012001011, "IP 状态筛选条件无效"));
-        }
+        validateStatus(isNormal);
         String storedTags = null;
         if (behaviorTags != null) {
             behaviorTags.forEach(IpAreaRuleService::validateBehaviorTag);
@@ -96,6 +94,35 @@ public class IpAreaRuleService {
                 nginxBlocked, storedTags) != 1) {
             throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
                     new com.suzzxl.framework.common.exception.ErrorCode(1012001009, "IP 记录不存在"));
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void saveStatus(String ip, Integer isNormal) {
+        validateStatus(isNormal);
+        String normalized = RequestDetailServiceImpl.normalizeIp(ip.trim());
+        Long tenantId = SettingsServiceImpl.currentTenantId();
+        settings.lockForTenant(tenantId);
+        mapper.saveStatus(tenantId, normalized, isNormal);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void setStatuses(List<String> ips, Integer isNormal) {
+        validateStatus(isNormal);
+        var normalized = ips.stream().map(RequestDetailServiceImpl::normalizeIp).distinct().toList();
+        Long tenantId = SettingsServiceImpl.currentTenantId();
+        settings.lockForTenant(tenantId);
+        requireExistingIps(tenantId, normalized);
+        mapper.update(null, new LambdaUpdateWrapper<IpAreaRuleDO>()
+                .eq(IpAreaRuleDO::getTenantId, tenantId)
+                .in(IpAreaRuleDO::getIp, normalized)
+                .set(IpAreaRuleDO::getIsNormal, isNormal, "jdbcType=TINYINT"));
+    }
+
+    private static void validateStatus(Integer isNormal) {
+        if (isNormal != null && (isNormal < 0 || isNormal > 2)) {
+            throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
+                    new com.suzzxl.framework.common.exception.ErrorCode(1012001011, "IP 状态筛选条件无效"));
         }
     }
 
@@ -112,11 +139,7 @@ public class IpAreaRuleService {
         var normalized = ips.stream().map(RequestDetailServiceImpl::normalizeIp).distinct().toList();
         Long tenantId = SettingsServiceImpl.currentTenantId();
         settings.lockForTenant(tenantId);
-        var rows = find(tenantId, normalized);
-        if (rows.size() != normalized.size()) {
-            throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
-                    new com.suzzxl.framework.common.exception.ErrorCode(1012001009, "IP 记录不存在"));
-        }
+        var rows = requireExistingIps(tenantId, normalized);
         for (var row : rows) {
             var merged = new java.util.TreeSet<>(tags);
             if (row.getBehaviorTags() != null && !row.getBehaviorTags().isEmpty()) {
@@ -124,12 +147,21 @@ public class IpAreaRuleService {
             }
             String value = String.join(",", merged);
             if (!value.equals(row.getBehaviorTags())) {
-                mapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<IpAreaRuleDO>()
+                mapper.update(null, new LambdaUpdateWrapper<IpAreaRuleDO>()
                         .eq(IpAreaRuleDO::getTenantId, tenantId)
                         .eq(IpAreaRuleDO::getId, row.getId())
                         .set(IpAreaRuleDO::getBehaviorTags, value));
             }
         }
+    }
+
+    private List<IpAreaRuleDO> requireExistingIps(Long tenantId, List<String> ips) {
+        var rows = find(tenantId, ips);
+        if (ips.isEmpty() || rows.size() != ips.size()) {
+            throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
+                    new com.suzzxl.framework.common.exception.ErrorCode(1012001009, "IP 记录不存在"));
+        }
+        return rows;
     }
 
     @Transactional(rollbackFor = Exception.class)

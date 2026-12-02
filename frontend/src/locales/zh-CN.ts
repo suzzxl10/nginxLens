@@ -19,6 +19,7 @@ export default {
     status: '状态',
     reason: '原因',
     requestCount: '请求次数',
+    minRequestCount: '请求次数 ≥',
     classify: '标记状态',
     nginxBlocked: 'Nginx 拉黑',
     blocked: '已拉黑',
@@ -26,6 +27,8 @@ export default {
     behaviorTags: '异常行为',
     batchTags: '批量加标签',
     batchTagsCount: '为 {count} 个 IP 追加异常行为标签',
+    batchStatus: '批量设置状态',
+    batchStatusCount: '为 {count} 个 IP 设置状态',
     tags: {
       malicious_crawler: '恶意爬虫',
       brute_force: '暴力破解',
@@ -35,6 +38,7 @@ export default {
       other: '其他异常'
     },
     unmarked: '未标记',
+    unregistered: '未登记',
     normal: '正常',
     general: '一般',
     abnormal: '异常',
@@ -307,6 +311,8 @@ export default {
       scrollHint: '表格可左右滑动查看更多列。',
       exactCode: '精确状态码',
       ipArea: 'IP 归属地',
+      ipStatus: 'IP 状态',
+      addIpStatus: '新增标记',
       clear: '删除该站点明细',
       clearConfirm:
         '确认删除站点「{site}」的全部已保存请求明细？此操作不可恢复，不删除汇总数据，也不修改服务器源日志。',

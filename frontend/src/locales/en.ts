@@ -19,6 +19,7 @@ export default {
     status: 'Status',
     reason: 'Reason',
     requestCount: 'Requests',
+    minRequestCount: 'Requests ≥',
     classify: 'Set status',
     nginxBlocked: 'Nginx block',
     blocked: 'Blocked',
@@ -26,6 +27,8 @@ export default {
     behaviorTags: 'Suspicious behavior',
     batchTags: 'Add tags in bulk',
     batchTagsCount: 'Add behavior tags to {count} IPs',
+    batchStatus: 'Set status in bulk',
+    batchStatusCount: 'Set the status of {count} IPs',
     tags: {
       malicious_crawler: 'Malicious crawler',
       brute_force: 'Brute force',
@@ -35,6 +38,7 @@ export default {
       other: 'Other suspicious behavior'
     },
     unmarked: 'Unmarked',
+    unregistered: 'Unregistered',
     normal: 'Normal',
     general: 'General',
     abnormal: 'Abnormal',
@@ -317,6 +321,8 @@ export default {
       scrollHint: 'Scroll the table horizontally to see more columns.',
       exactCode: 'Exact status code',
       ipArea: 'IP location',
+      ipStatus: 'IP status',
+      addIpStatus: 'Add status',
       clear: 'Delete site records',
       clearConfirm:
         'Delete all saved request records for "{site}"? This cannot be undone. Aggregates and source log files are retained.',

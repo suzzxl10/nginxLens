@@ -34,6 +34,15 @@ public interface IpAreaRuleMapper extends BaseMapperX<IpAreaRuleDO> {
     int updateClassification(@Param("tenantId") Long tenantId, @Param("ip") String ip,
                              @Param("isNormal") Integer isNormal, @Param("reason") String reason,
                              @Param("nginxBlocked") Boolean nginxBlocked, @Param("behaviorTags") String behaviorTags);
+
+    @Insert("""
+            INSERT INTO nl_ip_area_rule (tenant_id, ip, country, area, is_normal)
+            VALUES (#{tenantId}, #{ip}, '', '', #{isNormal,jdbcType=TINYINT})
+            ON DUPLICATE KEY UPDATE is_normal = VALUES(is_normal), deleted = b'0'
+            """)
+    void saveStatus(@Param("tenantId") Long tenantId, @Param("ip") String ip,
+                    @Param("isNormal") Integer isNormal);
+
     @Insert("""
             INSERT IGNORE INTO nl_ip_area_rule (tenant_id, ip, country, area)
             VALUES (#{tenantId}, #{ip}, '', '')

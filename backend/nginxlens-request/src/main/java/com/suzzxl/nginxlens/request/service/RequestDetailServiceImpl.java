@@ -14,6 +14,7 @@ import com.suzzxl.nginxlens.request.controller.app.vo.AgentDetailBatchReqVO;
 import com.suzzxl.nginxlens.request.controller.app.vo.AgentDetailBatchRespVO;
 import com.suzzxl.nginxlens.request.controller.app.vo.AgentDetailRecordReqVO;
 import com.suzzxl.nginxlens.request.dal.dataobject.DetailBatchDO;
+import com.suzzxl.nginxlens.request.dal.dataobject.IpAreaRuleDO;
 import com.suzzxl.nginxlens.request.dal.dataobject.RequestDetailDO;
 import com.suzzxl.nginxlens.request.dal.mysql.DetailBatchMapper;
 import com.suzzxl.nginxlens.request.dal.mysql.RequestDetailMapper;
@@ -34,7 +35,10 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import static com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception;
 
 @Service
@@ -163,8 +167,7 @@ public class RequestDetailServiceImpl implements RequestDetailService {
                     """, pattern);
         }
         PageResult<RequestDetailDO> result = details.selectPage(request, query);
-        var rules = ipRules.find(SettingsServiceImpl.currentTenantId(), result.getList().stream().map(RequestDetailDO::getClientIp).distinct().toList()).stream()
-                .collect(java.util.stream.Collectors.toMap(rule -> rule.getIp(), rule -> rule.getArea()));
+        var rules = rulesByIp(result.getList().stream().map(RequestDetailDO::getClientIp).toList());
         return new PageResult<>(result.getList().stream().map(row -> toResponse(row, rules)).toList(), result.getTotal());
     }
 
@@ -176,9 +179,7 @@ public class RequestDetailServiceImpl implements RequestDetailService {
                 .eq(RequestDetailDO::getTenantId, SettingsServiceImpl.currentTenantId()).eq(RequestDetailDO::getId, id));
         if (row == null || row.getTimestampEpochMillis() < System.currentTimeMillis()
                 - Duration.ofDays(policy.getDetailRetentionDays()).toMillis()) throw exception(NOT_FOUND);
-        var rules = ipRules.find(SettingsServiceImpl.currentTenantId(), java.util.List.of(row.getClientIp())).stream()
-                .collect(java.util.stream.Collectors.toMap(rule -> rule.getIp(), rule -> rule.getArea()));
-        return toResponse(row, rules);
+        return toResponse(row, rulesByIp(List.of(row.getClientIp())));
     }
 
     @Override
@@ -284,7 +285,12 @@ public class RequestDetailServiceImpl implements RequestDetailService {
         return new AgentDetailBatchRespVO(batch.getBatchId(), true, batch.getAcceptedRecords());
     }
 
-    private RequestRespVO toResponse(RequestDetailDO row, java.util.Map<String, String> rules) {
+    private Map<String, IpAreaRuleDO> rulesByIp(List<String> addresses) {
+        return ipRules.find(SettingsServiceImpl.currentTenantId(), addresses).stream()
+                .collect(Collectors.toMap(IpAreaRuleDO::getIp, Function.identity()));
+    }
+
+    private RequestRespVO toResponse(RequestDetailDO row, Map<String, IpAreaRuleDO> rules) {
         RequestRespVO result = new RequestRespVO();
         result.setId(row.getId());
         result.setSiteId(row.getSiteId());
@@ -296,8 +302,11 @@ public class RequestDetailServiceImpl implements RequestDetailService {
         result.setClientIp(row.getClientIp());
         InetAddress address = parseIpLiteral(row.getClientIp());
         if (address != null) {
-            String manual = rules.get(address.getHostAddress());
-            result.setClientIpArea(manual);
+            var rule = rules.get(address.getHostAddress());
+            if (rule != null) {
+                result.setClientIpArea(rule.getArea());
+                result.setClientIpStatus(new RequestRespVO.IpStatus(rule.getIsNormal()));
+            }
         }
         result.setRequestTimeMillis(row.getRequestTimeMillis());
         return result;

@@ -1,5 +1,6 @@
 package com.suzzxl.nginxlens.request.controller.admin;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.suzzxl.framework.apilog.core.annotation.ApiAccessLog;
 import com.suzzxl.framework.common.pojo.CommonResult;
 import com.suzzxl.framework.common.pojo.PageResult;
@@ -36,6 +37,8 @@ public class RequestDetailController {
                                    @jakarta.validation.constraints.Size(max = 500) String reason,
                                    Boolean nginxBlocked,
                                    @jakarta.validation.constraints.Size(max = 6) java.util.List<String> behaviorTags) {}
+    public record IpStatusSave(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 45) String ip,
+                               Integer isNormal) {}
     private final RequestDetailService service;
     private final SettingsService settings;
     private final IpAreaRuleService ipRules;
@@ -82,6 +85,27 @@ public class RequestDetailController {
     public CommonResult<Boolean> classifyIp(@Valid @RequestBody IpClassification request) {
         ipRules.classify(request.ip(), request.isNormal(), request.reason(), request.nginxBlocked(),
                 request.behaviorTags());
+        return success(true);
+    }
+
+    @PutMapping("/ip-area/status")
+    @PreAuthorize("@ss.hasPermission('nginxlens:settings:update')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<Boolean> saveIpStatus(@Valid @RequestBody IpStatusSave request) {
+        ipRules.saveStatus(request.ip(), request.isNormal());
+        return success(true);
+    }
+
+    public record IpStatusBatch(
+            @jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(max = 100)
+            List<@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 45) String> ips,
+            @JsonProperty(value = "isNormal", required = true) Integer isNormal) {}
+
+    @PutMapping("/ip-area/batch-status")
+    @PreAuthorize("@ss.hasPermission('nginxlens:settings:update')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<Boolean> setIpStatuses(@Valid @RequestBody IpStatusBatch request) {
+        ipRules.setStatuses(request.ips(), request.isNormal());
         return success(true);
     }
 

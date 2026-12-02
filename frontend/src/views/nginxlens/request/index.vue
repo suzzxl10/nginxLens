@@ -195,6 +195,11 @@
             <CopyValueButton :value="row.clientIp" />
           </template>
         </el-table-column>
+        <el-table-column :label="t('analytics.request.ipStatus')" min-width="110">
+          <template #default="{ row }">
+            <IpStatusTag v-if="row.clientIp" :status="row.clientIpStatus?.isNormal" />
+          </template>
+        </el-table-column>
         <el-table-column
           :label="t('analytics.request.ipArea')"
           min-width="260"
@@ -273,6 +278,42 @@
             <span v-else>{{ detail.clientIp }}</span>
             <CopyValueButton :value="detail.clientIp" />
           </el-descriptions-item>
+          <el-descriptions-item v-if="detail.clientIp" :label="t('analytics.request.ipStatus')">
+            <el-space v-if="!editingIpStatus" wrap>
+              <IpStatusTag :status="detail.clientIpStatus?.isNormal" />
+              <el-button v-if="canEditIpArea" link type="primary" @click="editIpStatus">
+                {{
+                  t(detail.clientIpStatus ? 'ipAreas.classify' : 'analytics.request.addIpStatus')
+                }}
+              </el-button>
+            </el-space>
+            <el-form v-else @submit.prevent="saveIpStatus">
+              <el-radio-group
+                v-model="ipStatusDraft"
+                :aria-label="t('analytics.request.ipStatus')"
+                :disabled="ipStatusSaving"
+              >
+                <el-radio :value="1">{{ t('ipAreas.normal') }}</el-radio>
+                <el-radio :value="2">{{ t('ipAreas.general') }}</el-radio>
+                <el-radio :value="0">{{ t('ipAreas.abnormal') }}</el-radio>
+                <el-radio value="unmarked">{{ t('ipAreas.unmarked') }}</el-radio>
+              </el-radio-group>
+              <div>
+                <el-button :disabled="ipStatusSaving" size="small" @click="editingIpStatus = false">
+                  {{ t('common.cancel') }}
+                </el-button>
+                <el-button
+                  size="small"
+                  type="primary"
+                  native-type="submit"
+                  :disabled="ipStatusDraft === undefined"
+                  :loading="ipStatusSaving"
+                >
+                  {{ t('common.save') }}
+                </el-button>
+              </div>
+            </el-form>
+          </el-descriptions-item>
           <el-descriptions-item
             v-if="detail.clientIpArea || (detail.clientIp && canEditIpArea)"
             :label="t('analytics.request.ipArea')"
@@ -345,6 +386,7 @@ import { hasPermission } from '@/directives/permission/hasPermi'
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
 import AnalyticsSiteFilter from '../analytics/components/AnalyticsSiteFilter.vue'
 import CopyValueButton from '../analytics/components/CopyValueButton.vue'
+import IpStatusTag from '../ip-areas/IpStatusTag.vue'
 import { useSiteOptions } from '../analytics/useSiteOptions'
 import { readRequestScope } from '../analytics/requestDrilldown'
 
@@ -359,6 +401,34 @@ const canViewIpAreas =
   router.getRoutes().some((route) => route.path === '/nginxlens/ip-areas')
 const openIpArea = (ip: string) => {
   void router.push({ path: '/nginxlens/ip-areas', query: { ip } })
+}
+const editingIpStatus = ref(false)
+const ipStatusDraft = ref<NonNullable<RequestApi.IpStatus> | 'unmarked'>()
+const ipStatusSaving = ref(false)
+const editIpStatus = () => {
+  const status = detail.value?.clientIpStatus
+  ipStatusDraft.value = status ? (status.isNormal ?? 'unmarked') : undefined
+  editingIpStatus.value = true
+}
+const saveIpStatus = async () => {
+  const request = detail.value
+  const draft = ipStatusDraft.value
+  if (!canEditIpArea || !request?.clientIp || draft === undefined || ipStatusSaving.value) return
+  const current = detailVersion
+  ipStatusSaving.value = true
+  try {
+    await RequestApi.saveIpStatus({
+      ip: request.clientIp,
+      isNormal: draft === 'unmarked' ? null : draft
+    })
+    if (current === detailVersion && detailVisible.value && !disposed) await showDetail(request.id)
+    if (!disposed) {
+      await load()
+      message.success(t('common.updateSuccess'))
+    }
+  } finally {
+    ipStatusSaving.value = false
+  }
 }
 const areaVisible = ref(false)
 const areaCountry = ref('')
@@ -580,6 +650,7 @@ const clearSite = async () => {
 }
 const showDetail = async (id: string) => {
   const current = ++detailVersion
+  editingIpStatus.value = false
   detailId.value = id
   detail.value = undefined
   detailVisible.value = true

@@ -28,7 +28,7 @@
           <template #prefix><Icon icon="ep:search" /></template>
         </el-input>
       </el-form-item>
-      <el-form-item :label="t('ipAreas.requestCount')">
+      <el-form-item :label="t('ipAreas.minRequestCount')">
         <el-input v-model="query.requestCount" inputmode="numeric" pattern="[0-9]+" clearable />
       </el-form-item>
       <el-form-item :label="t('ipAreas.status')">
@@ -64,15 +64,18 @@
     <section class="ip-results ip-surface">
       <header class="ip-results-header">
         <h2>{{ t('ipAreas.records') }}</h2>
-        <el-button
-          v-if="canUpdate"
-          size="small"
-          :disabled="failed || loading || !selectedIps.length"
-          @click="openBatchTags"
-        >
-          {{ t('ipAreas.batchTags')
-          }}<span v-if="selectedIps.length">（{{ selectedIps.length }}）</span>
-        </el-button>
+        <div v-if="canUpdate" class="ip-actions">
+          <el-button
+            v-for="action in batchActions"
+            :key="action"
+            size="small"
+            :disabled="failed || loading || batchSaving || !selectedIps.length"
+            @click="openBatch(action)"
+          >
+            {{ t('ipAreas.' + action)
+            }}<span v-if="selectedIps.length">（{{ selectedIps.length }}）</span>
+          </el-button>
+        </div>
       </header>
       <div v-if="failed" class="ip-error" role="alert">
         {{ t('analytics.loadError') }}
@@ -109,11 +112,7 @@
         <el-table-column :label="t('ipAreas.status')" min-width="125">
           <template #default="{ row }">
             <div class="ip-tags">
-              <el-tag
-                size="small"
-                :type="row.isNormal === 0 ? 'danger' : row.isNormal === 1 ? 'success' : 'info'"
-                >{{ t('ipAreas.' + statusKey(row.isNormal)) }}</el-tag
-              >
+              <IpStatusTag :status="row.isNormal" />
               <el-tag v-if="row.nginxBlocked" size="small" type="danger">{{
                 t('ipAreas.nginxBlocked')
               }}</el-tag>
@@ -196,10 +195,9 @@
         /></el-form-item>
         <el-form-item :label="t('ipAreas.status')">
           <el-radio-group v-model="classification.status">
-            <el-radio value="unmarked">{{ t('ipAreas.unmarked') }}</el-radio>
-            <el-radio value="normal">{{ t('ipAreas.normal') }}</el-radio>
-            <el-radio value="general">{{ t('ipAreas.general') }}</el-radio>
-            <el-radio value="abnormal">{{ t('ipAreas.abnormal') }}</el-radio>
+            <el-radio v-for="(_, status) in statusValues" :key="status" :value="status">
+              {{ t('ipAreas.' + status) }}
+            </el-radio>
           </el-radio-group>
         </el-form-item>
         <el-form-item :label="t('ipAreas.behaviorTags')">
@@ -239,16 +237,25 @@
       </template>
     </Dialog>
     <Dialog
-      v-model="batchTagsVisible"
-      :title="t('ipAreas.batchTags')"
+      v-model="batchVisible"
+      :title="t('ipAreas.' + batchAction)"
       width="min(520px, calc(100vw - 32px))"
       :close-on-click-modal="false"
       :close-on-press-escape="!batchSaving"
       :show-close="!batchSaving"
     >
-      <el-form label-position="top" @submit.prevent="saveBatchTags">
-        <el-form-item :label="t('ipAreas.batchTagsCount', { count: batchIps.length })">
-          <el-select v-model="batchTags" multiple clearable :disabled="batchSaving">
+      <el-form label-position="top" @submit.prevent="saveBatch">
+        <el-form-item :label="t('ipAreas.' + batchAction + 'Count', { count: batchIps.length })">
+          <el-radio-group
+            v-if="batchAction === 'batchStatus'"
+            v-model="batchStatus"
+            :disabled="batchSaving"
+          >
+            <el-radio v-for="(_, status) in statusValues" :key="status" :value="status">
+              {{ t('ipAreas.' + status) }}
+            </el-radio>
+          </el-radio-group>
+          <el-select v-else v-model="batchTags" multiple clearable :disabled="batchSaving">
             <el-option
               v-for="tag in behaviorTags"
               :key="tag"
@@ -259,14 +266,14 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button :disabled="batchSaving" @click="batchTagsVisible = false">{{
+        <el-button :disabled="batchSaving" @click="batchVisible = false">{{
           t('common.cancel')
         }}</el-button>
         <el-button
           type="primary"
-          :disabled="!batchTags.length"
+          :disabled="!canSaveBatch"
           :loading="batchSaving"
-          @click="saveBatchTags"
+          @click="saveBatch"
         >
           {{ t('common.save') }}
         </el-button>
@@ -276,34 +283,50 @@
 </template>
 
 <script setup lang="ts">
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import * as api from '@/api/nginxlens/request'
 import { formatCount } from '../analytics/formatCount'
 import download from '@/utils/download'
 import CopyValueButton from '../analytics/components/CopyValueButton.vue'
+import IpStatusTag from './IpStatusTag.vue'
 import { hasPermission } from '@/directives/permission/hasPermi'
 
 defineOptions({ name: 'NginxLensIpAreas' })
 const { t } = useI18n()
 const message = useMessage()
 const route = useRoute()
+const router = useRouter()
 const canUpdate = hasPermission(['nginxlens:settings:update'])
+const statusValues = { unmarked: null, normal: 1, general: 2, abnormal: 0 } as const
+type StatusKey = keyof typeof statusValues
 const selectedIps = ref<string[]>([])
 const batchIps = ref<string[]>([])
+const batchActions = ['batchStatus', 'batchTags'] as const
+const batchAction = ref<(typeof batchActions)[number]>('batchTags')
+const batchStatus = ref<StatusKey>()
 const batchTags = ref<string[]>([])
-const batchTagsVisible = ref(false)
+const batchVisible = ref(false)
 const batchSaving = ref(false)
-const openBatchTags = () => {
+const canSaveBatch = computed(() =>
+  batchAction.value === 'batchStatus' ? batchStatus.value !== undefined : batchTags.value.length > 0
+)
+const openBatch = (action: (typeof batchActions)[number]) => {
+  batchAction.value = action
   batchIps.value = [...selectedIps.value]
+  batchStatus.value = undefined
   batchTags.value = []
-  batchTagsVisible.value = true
+  batchVisible.value = true
 }
-const saveBatchTags = async () => {
-  if (batchSaving.value || !batchTags.value.length || !batchIps.value.length) return
+const saveBatch = async () => {
+  if (!canUpdate || batchSaving.value || !canSaveBatch.value || !batchIps.value.length) return
   batchSaving.value = true
   try {
-    await api.addIpBehaviorTags({ ips: batchIps.value, behaviorTags: batchTags.value })
-    batchTagsVisible.value = false
+    if (batchAction.value === 'batchStatus' && batchStatus.value !== undefined) {
+      await api.setIpStatuses({ ips: batchIps.value, isNormal: statusValues[batchStatus.value] })
+    } else {
+      await api.addIpBehaviorTags({ ips: batchIps.value, behaviorTags: batchTags.value })
+    }
+    batchVisible.value = false
     message.success(t('common.updateSuccess'))
     await load()
   } finally {
@@ -351,7 +374,7 @@ const classification = reactive<{
   nginxBlocked: boolean
   behaviorTags: string[]
   ip: string
-  status: 'unmarked' | 'normal' | 'abnormal' | 'general'
+  status: StatusKey
   reason: string
 }>({
   ip: '',
@@ -381,10 +404,17 @@ const load = async () => {
     if (current === version) loading.value = false
   }
 }
-const search = () => {
+const applySearch = () => {
   query.pageNo = 1
   appliedFilters.value = filters()
   void load()
+}
+const search = () => {
+  if (route.query.ip !== undefined) {
+    const { ip: _ip, ...nextQuery } = route.query
+    void router.replace({ query: nextQuery, hash: route.hash })
+  }
+  applySearch()
 }
 const resetSearch = () => {
   Object.assign(query, { ip: '', requestCount: '', status: '', behaviorTag: undefined, reason: '' })
@@ -440,14 +470,7 @@ const saveClassification = async () => {
   try {
     await api.classifyIp({
       ip: classification.ip,
-      isNormal:
-        classification.status === 'unmarked'
-          ? null
-          : classification.status === 'general'
-            ? 2
-            : classification.status === 'normal'
-              ? 1
-              : 0,
+      isNormal: statusValues[classification.status],
       reason: classification.reason,
       nginxBlocked: classification.nginxBlocked,
       behaviorTags: classification.behaviorTags
@@ -474,19 +497,19 @@ const save = async () => {
   }
 }
 watch(
-  () => [route.path, route.query.ip],
-  ([path, ip]) => {
-    if (path !== '/nginxlens/ip-areas') return
+  [() => route.path === '/nginxlens/ip-areas', () => route.query.ip],
+  ([active, ip], [wasActive]) => {
+    if (!active) return
     if (typeof ip === 'string' && ip.trim()) {
       query.ip = ip.trim()
       query.requestCount = ''
       query.status = ''
       query.behaviorTag = undefined
       query.reason = ''
-      search()
+      applySearch()
       return
     }
-    void load()
+    if (!wasActive) void load()
   },
   { immediate: true }
 )
