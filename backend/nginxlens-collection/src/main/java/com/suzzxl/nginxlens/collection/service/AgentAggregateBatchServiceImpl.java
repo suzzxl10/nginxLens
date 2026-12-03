@@ -106,6 +106,7 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
         analytics.ingest(toCommand(agent.getTenantId(), serverId, source, request, sortedBuckets));
         if (request.getIpCounts() != null && !request.getIpCounts().isEmpty()) {
             batches.addIpCounts(agent.getTenantId(), request.getIpCounts());
+            batches.registerIpSites(agent.getTenantId(), source.getSiteId(), request.getIpCounts().keySet());
         }
         return new AgentAggregateBatchRespVO(request.getBatchId(), false);
     }

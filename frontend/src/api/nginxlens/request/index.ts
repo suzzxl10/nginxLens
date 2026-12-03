@@ -1,4 +1,5 @@
 import request from '@/config/axios'
+import type { SitePageParams, SiteVO } from '@/api/nginxlens/site'
 
 export type IpStatus = 0 | 1 | 2 | null
 
@@ -19,8 +20,8 @@ export interface RequestRecord {
 export interface RequestPageParams {
   siteId: string
   serverId?: string
-  startEpochMillis: number
-  endEpochMillis: number
+  startEpochMillis?: number
+  endEpochMillis?: number
   pageNo: number
   pageSize: number
   path?: string
@@ -50,31 +51,43 @@ export interface IpAreaRow {
   country: string
   area: string
   isNormal: IpStatus
-  nginxBlocked: boolean
   behaviorTags: string[]
   reason: string
   requestCount: string
+  siteNames: string[]
+  sites?: IpAreaSite[]
+  banStatuses?: { serverName: string }[]
 }
+
+export type IpAreaSite = Pick<SiteVO, 'id' | 'name'>
 
 interface IpAreaFilters {
   ip?: string
+  siteId?: string
+  banServerId?: string
+  region?: 'foreign' | 'unknown'
   requestCount?: string
+  maxRequestCount?: string
   status?: 'normal' | 'abnormal' | 'general' | 'unmarked'
   reason?: string
   behaviorTag?: string
 }
 
-export const getIpAreaPage = (params: IpAreaFilters & { pageNo: number; pageSize: number }) =>
+export const getIpAreaPage = (
+  params: IpAreaFilters & { pageNo: number; pageSize: number; includeBanStatus?: boolean }
+) =>
   request.get<{ list: IpAreaRow[]; total: number }>({
     url: '/nginxlens/requests/ip-area/page',
     params
   })
 
+export const getIpAreaSites = (params: SitePageParams) =>
+  request.get<IpAreaSite[]>({ url: '/nginxlens/requests/ip-area/sites', params })
+
 export const classifyIp = (data: {
   ip: string
   isNormal: IpStatus
   reason: string
-  nginxBlocked: boolean
   behaviorTags: string[]
 }) => request.put<boolean>({ url: '/nginxlens/requests/ip-area/classification', data })
 

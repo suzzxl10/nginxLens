@@ -20,12 +20,16 @@ export const useSiteOptions = () => {
       const result = await SiteApi.getSitePage({ pageNo: 1, pageSize: 50, name: name.trim() })
       const defaultSite =
         !siteId.value && !name.trim() ? await resolveDefaultSite(result.list) : undefined
+      const selectedId = siteId.value
+      const selected = result.list.some((item) => item.id === selectedId)
+        ? undefined
+        : (sites.value.find((item) => item.id === selectedId) ??
+          (selectedId && !name.trim()
+            ? await SiteApi.getSite(selectedId).catch(() => undefined)
+            : undefined))
       if (requestVersion !== version || disposed) return
-      const selected = sites.value.find((item) => item.id === siteId.value)
       sites.value =
-        selected && !result.list.some((item) => item.id === selected.id)
-          ? [selected, ...result.list]
-          : result.list
+        selected && selected.id === siteId.value ? [selected, ...result.list] : result.list
       if (defaultSite && !sites.value.some((item) => item.id === defaultSite.id))
         sites.value.unshift(defaultSite)
       if (!siteId.value && defaultSite) siteId.value = defaultSite.id

@@ -1,12 +1,14 @@
 import type { LocationQuery } from 'vue-router'
 
 export const readRequestScope = (query: LocationQuery) => {
-  const { siteId, serverId, path, statusClass } = query
+  const { siteId, serverId, path, statusClass, ip } = query
+  if (typeof siteId !== 'string' || !/^[1-9]\d*$/.test(siteId)) return
+  if (typeof ip === 'string' && ip.length <= 45 && /^[0-9a-f:.]+$/i.test(ip)) {
+    return { siteId, clientIp: ip, path: '', serverId: '', statusClass: undefined, dates: null }
+  }
   const start = Number(query.start)
   const end = Number(query.end)
   if (
-    typeof siteId !== 'string' ||
-    !/^[1-9]\d*$/.test(siteId) ||
     (serverId !== undefined && (typeof serverId !== 'string' || !/^[1-9]\d*$/.test(serverId))) ||
     typeof path !== 'string' ||
     path.length > 512 ||
@@ -26,8 +28,8 @@ export const readRequestScope = (query: LocationQuery) => {
     siteId,
     serverId: serverId || '',
     path,
+    clientIp: '',
     statusClass: statusClass === '4' ? (4 as const) : (5 as const),
-    start,
-    end
+    dates: [new Date(start), new Date(end)] as [Date, Date]
   }
 }

@@ -92,6 +92,11 @@
           </el-button>
         </el-form-item>
       </el-col>
+      <el-col :span="24" class="px-10px">
+        <el-form-item>
+          <el-button class="w-full" @click="openDemo">{{ t('login.openDemo') }}</el-button>
+        </el-form-item>
+      </el-col>
       <Verify
         v-if="loginData.captchaEnable === 'true'"
         ref="verify"
@@ -177,6 +182,7 @@ const permissionStore = usePermissionStore()
 const redirect = ref<string>('')
 const loginLoading = ref(false)
 const passwordVisible = ref(false)
+const openDemo = () => window.open(`${import.meta.env.VITE_BASE_PATH}?demo=1`, '_blank', 'noopener')
 const verify = ref()
 const captchaType = ref('blockPuzzle') // blockPuzzle 滑块 clickWord 点击文字 pictureWord 文字验证码
 

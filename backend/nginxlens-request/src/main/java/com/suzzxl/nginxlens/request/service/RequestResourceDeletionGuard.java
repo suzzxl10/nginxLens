@@ -17,7 +17,10 @@ public class RequestResourceDeletionGuard implements ResourceDeletionGuard {
     private static final ErrorCode IN_USE = new ErrorCode(1012001008, "存在请求明细或明细批次记录，不能删除此对象");
     private final RequestDetailMapper details;
     private final DetailBatchMapper batches;
-    public RequestResourceDeletionGuard(RequestDetailMapper details, DetailBatchMapper batches) { this.details = details; this.batches = batches; }
+    public RequestResourceDeletionGuard(RequestDetailMapper details, DetailBatchMapper batches) {
+        this.details = details;
+        this.batches = batches;
+    }
 
     @Override
     public void assertDeletable(String type, Long id) {

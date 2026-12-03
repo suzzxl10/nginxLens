@@ -4,6 +4,7 @@ import { cloneDeep } from 'lodash-es'
 import remainingRouter from '@/router/modules/remaining'
 import { filterModuleRoutes, flatMultiLevelRoutes, generateRoute } from '@/utils/routerHelper'
 import { CACHE_KEY, useCache } from '@/hooks/web/useCache'
+import { demoMenus, isDemo } from '@/demo'
 
 const { wsCache } = useCache()
 
@@ -39,7 +40,7 @@ export const usePermissionStore = defineStore('permission', {
     async generateRoutes(): Promise<void> {
       // 获得菜单列表，它在登录的时候，setUserInfoAction 方法中已经进行获取
       let res: AppCustomRouteRecordRaw[] = []
-      const roleRouters = wsCache.get(CACHE_KEY.ROLE_ROUTERS)
+      const roleRouters = isDemo ? demoMenus : wsCache.get(CACHE_KEY.ROLE_ROUTERS)
       if (roleRouters) {
         res = roleRouters as AppCustomRouteRecordRaw[]
       }

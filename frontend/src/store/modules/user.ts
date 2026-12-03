@@ -5,6 +5,7 @@ import { CACHE_KEY, useCache, deleteUserCache } from '@/hooks/web/useCache'
 import { getInfo, loginOut } from '@/api/login'
 import { filterModuleRoutes } from '@/utils/routerHelper'
 import { isEnabledPermission } from '@/config/modules'
+import { exitDemo, isDemo } from '@/demo'
 
 const { wsCache } = useCache()
 
@@ -51,6 +52,13 @@ export const useUserStore = defineStore('admin-user', {
   },
   actions: {
     async setUserInfoAction() {
+      if (isDemo) {
+        this.permissions = new Set(['*:*:*'])
+        this.roles = ['super_admin']
+        this.user = { id: 0, avatar: '', nickname: '演示用户', deptId: 0 }
+        this.isSetUser = true
+        return
+      }
       if (!getAccessToken()) {
         this.resetState()
         return null
@@ -92,6 +100,11 @@ export const useUserStore = defineStore('admin-user', {
       wsCache.set(CACHE_KEY.USER, userInfo)
     },
     async loginOut() {
+      if (isDemo) {
+        exitDemo()
+        window.location.assign(import.meta.env.VITE_BASE_PATH + 'login')
+        return
+      }
       await loginOut()
       removeToken()
       deleteUserCache() // 删除用户缓存

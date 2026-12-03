@@ -19,6 +19,7 @@ type config struct {
 	IP2RegionEnabled bool   `json:"ip2regionEnabled"`
 	IP2RegionIPv4    string `json:"ip2regionIPv4"`
 	IP2RegionIPv6    string `json:"ip2regionIPv6"`
+	BlacklistFile    string `json:"blacklistFile"`
 }
 
 func loadConfig(path string, lookup func(string) (string, bool)) (config, error) {
@@ -55,6 +56,9 @@ func loadConfig(path string, lookup func(string) (string, bool)) (config, error)
 	}
 	if value, ok := lookup("NGINXLENS_IP2REGION_IPV6"); ok && value != "" {
 		cfg.IP2RegionIPv6 = value
+	}
+	if value, ok := lookup("NGINXLENS_BLACKLIST_FILE"); ok && value != "" {
+		cfg.BlacklistFile = value
 	}
 	return cfg, nil
 }

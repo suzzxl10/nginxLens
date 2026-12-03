@@ -143,9 +143,12 @@
           ><el-date-picker
             v-model="dates"
             type="datetimerange"
-            :clearable="false"
+            clearable
+            :start-placeholder="t('common.startTimeText')"
+            :end-placeholder="t('common.endTimeText')"
             :range-separator="t('analytics.request.to')"
-            value-format="x"
+            :value-on-clear="null"
+            @clear="search"
         /></el-form-item>
         <el-form-item
           ><el-button type="primary" native-type="submit">{{
@@ -471,16 +474,18 @@ const filters = reactive<{
 }>({
   path: scope?.path || '',
   statusClass: scope?.statusClass,
-  clientIp: '',
+  clientIp: scope?.clientIp || '',
   clientIpArea: ''
 })
-const initialDates = (): [number, number] => {
-  const now = Date.now()
-  return [now - 24 * 60 * 60 * 1000, now]
+const initialDates = (): [Date, Date] => {
+  const now = new Date()
+  const start = new Date(now)
+  start.setHours(0, 0, 0, 0)
+  return [start, now]
 }
-const dates = ref<[number, number]>(scope ? [scope.start, scope.end] : initialDates())
+const dates = ref<[Date, Date] | null>(scope ? scope.dates : initialDates())
 const applied = ref<RequestApi.RequestPageParams>()
-const page = reactive({ pageNo: 1, pageSize: 10 })
+const page = reactive({ pageNo: 1, pageSize: 50 })
 const records = ref<RequestApi.RequestRecord[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -594,14 +599,17 @@ const load = async () => {
   }
 }
 const search = () => {
-  const start = dates.value?.[0]
-  const end = dates.value?.[1]
+  const start = dates.value?.[0]?.getTime()
+  const end = dates.value?.[1]?.getTime()
   rangeError.value =
-    !Number.isSafeInteger(start) ||
-    !Number.isSafeInteger(end) ||
-    start < 0 ||
-    end <= start ||
-    end - start > 31 * 24 * 60 * 60 * 1000
+    dates.value != null &&
+    (start === undefined ||
+      end === undefined ||
+      !Number.isSafeInteger(start) ||
+      !Number.isSafeInteger(end) ||
+      start < 0 ||
+      end <= start ||
+      end - start > 31 * 24 * 60 * 60 * 1000)
   page.pageNo = 1
   total.value = 0
   if (rangeError.value) {

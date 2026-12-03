@@ -129,11 +129,14 @@ public class RequestDetailServiceImpl implements RequestDetailService {
     public PageResult<RequestRespVO> page(RequestPageReqVO request) {
         SettingsDO policy = requireEnabled();
         if (request == null || request.getSiteId() == null || request.getSiteId() < 1
-                || request.getStartEpochMillis() == null || request.getEndEpochMillis() == null
-                || request.getStartEpochMillis() < 0 || request.getEndEpochMillis() <= request.getStartEpochMillis()
-                || request.getEndEpochMillis() - request.getStartEpochMillis() > Duration.ofDays(31).toMillis()
                 || request.getPageNo() == null || request.getPageNo() < 1
                 || request.getPageSize() == null || request.getPageSize() < 1 || request.getPageSize() > 100) {
+            throw exception(INVALID);
+        }
+        Long start = request.getStartEpochMillis();
+        Long end = request.getEndEpochMillis();
+        if ((start == null) != (end == null) || (start != null
+                && (start < 0 || end <= start || end - start > Duration.ofDays(31).toMillis()))) {
             throw exception(INVALID);
         }
         Integer family = request.getStatusClass();
@@ -142,8 +145,8 @@ public class RequestDetailServiceImpl implements RequestDetailService {
         String path = request.getPath() == null || request.getPath().isBlank() ? null : normalizePath(request.getPath());
         String clientIp = request.getClientIp() == null || request.getClientIp().isBlank() ? null : normalizeIp(request.getClientIp());
         long oldest = System.currentTimeMillis() - Duration.ofDays(policy.getDetailRetentionDays()).toMillis();
-        long start = Math.max(oldest, request.getStartEpochMillis());
-        if (start >= request.getEndEpochMillis()) return new PageResult<>(List.of(), 0L);
+        long retainedStart = start == null ? oldest : Math.max(oldest, start);
+        if (end != null && retainedStart >= end) return new PageResult<>(List.of(), 0L);
         var query = new LambdaQueryWrapperX<RequestDetailDO>()
                 .eq(RequestDetailDO::getTenantId, SettingsServiceImpl.currentTenantId())
                 .eq(RequestDetailDO::getSiteId, request.getSiteId())
@@ -151,8 +154,8 @@ public class RequestDetailServiceImpl implements RequestDetailService {
                 .eq(request.getStatus() != null, RequestDetailDO::getStatus, request.getStatus())
                 .eq(clientIp != null, RequestDetailDO::getClientIp, clientIp)
                 .eq(path != null, RequestDetailDO::getPath, path)
-                .ge(RequestDetailDO::getTimestampEpochMillis, start)
-                .lt(RequestDetailDO::getTimestampEpochMillis, request.getEndEpochMillis())
+                .ge(RequestDetailDO::getTimestampEpochMillis, retainedStart)
+                .lt(end != null, RequestDetailDO::getTimestampEpochMillis, end)
                 .orderByDesc(RequestDetailDO::getTimestampEpochMillis).orderByDesc(RequestDetailDO::getId);
         if (family != null) query.between(RequestDetailDO::getStatus, family * 100, family * 100 + 99);
         String area = request.getClientIpArea();
@@ -247,6 +250,12 @@ public class RequestDetailServiceImpl implements RequestDetailService {
         InetAddress address = parseIpLiteral(value);
         if (address == null) throw exception(INVALID);
         return address.getHostAddress();
+    }
+
+    static boolean isProtectedBanIp(String value) {
+        InetAddress ip = parseIpLiteral(value);
+        return ip == null || ip.isAnyLocalAddress() || ip.isLoopbackAddress()
+                || ip.isLinkLocalAddress() || ip.isMulticastAddress() || "255.255.255.255".equals(value);
     }
 
     private static InetAddress parseIpLiteral(String value) {

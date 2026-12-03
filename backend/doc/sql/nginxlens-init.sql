@@ -1353,6 +1353,15 @@ ALTER TABLE nl_ip_area_rule
 ALTER TABLE nl_ip_area_rule
   ADD COLUMN behavior_tags VARCHAR(128) NOT NULL DEFAULT '' COMMENT '手工标记的异常行为代码，以逗号分隔';
 
+-- ===== 026-create-ip-site.sql =====
+CREATE TABLE IF NOT EXISTS nl_ip_site (
+  tenant_id BIGINT NOT NULL COMMENT '租户 ID',
+  ip_rule_id BIGINT NOT NULL COMMENT 'IP 归属地记录 ID',
+  site_id BIGINT NOT NULL COMMENT '已观察到该 IP 访问的站点 ID',
+  PRIMARY KEY (tenant_id, ip_rule_id, site_id),
+  KEY idx_nl_ip_site_filter (tenant_id, site_id, ip_rule_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='IP 与已访问站点的关系，每对只保留一条记录';
+
 -- IP 归属地页面菜单。
 INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show)
 SELECT 'IP 归属地', '', 2, 10, 0, '/nginxlens/ip-areas', 'ep:location', 'nginxlens/ip-areas/index', 'NginxLensIpAreas', 0, b'1', b'1', b'1'
@@ -1387,3 +1396,14 @@ WHERE id = @nl_root_id AND NOT EXISTS (
   SELECT 1 FROM (SELECT parent_id FROM system_menu WHERE deleted = b'0') AS remaining
   WHERE remaining.parent_id = @nl_root_id
 );
+
+-- ===== 029-ip-ban-permissions.sql =====
+SET @nl_ip_areas = (SELECT id FROM system_menu WHERE component = 'nginxlens/ip-areas/index' AND deleted = b'0' ORDER BY id LIMIT 1);
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, status, visible, keep_alive, always_show)
+SELECT '查看 IP 封禁', 'nginxlens:ip-ban:query', 3, 1, @nl_ip_areas, '', 0, b'1', b'1', b'1'
+WHERE @nl_ip_areas IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM system_menu WHERE permission = 'nginxlens:ip-ban:query' AND deleted = b'0');
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, status, visible, keep_alive, always_show)
+SELECT '管理 IP 封禁', 'nginxlens:ip-ban:update', 3, 2, @nl_ip_areas, '', 0, b'1', b'1', b'1'
+WHERE @nl_ip_areas IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM system_menu WHERE permission = 'nginxlens:ip-ban:update' AND deleted = b'0');

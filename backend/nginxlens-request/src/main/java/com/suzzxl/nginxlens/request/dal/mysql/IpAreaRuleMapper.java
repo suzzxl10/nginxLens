@@ -2,6 +2,10 @@ package com.suzzxl.nginxlens.request.dal.mysql;
 
 import com.suzzxl.framework.mybatis.core.mapper.BaseMapperX;
 import com.suzzxl.nginxlens.request.dal.dataobject.IpAreaRuleDO;
+import java.util.List;
+import org.apache.ibatis.annotations.Arg;
+import org.apache.ibatis.annotations.ConstructorArgs;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
@@ -9,6 +13,23 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface IpAreaRuleMapper extends BaseMapperX<IpAreaRuleDO> {
+    record SiteVisit(Long ipRuleId, Long siteId, String name) {}
+
+    @Select("""
+            <script>
+            SELECT ips.ip_rule_id, ips.site_id, site.name FROM nl_ip_site ips
+            JOIN nl_site site ON site.id = ips.site_id AND site.tenant_id = ips.tenant_id AND site.deleted = b'0'
+            WHERE ips.tenant_id = #{tenantId} AND ips.ip_rule_id IN
+            <foreach collection="ruleIds" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+            ORDER BY site.name, site.id
+            </script>
+            """)
+    @ConstructorArgs({@Arg(column = "ip_rule_id", javaType = Long.class),
+            @Arg(column = "site_id", javaType = Long.class), @Arg(column = "name", javaType = String.class)})
+    List<SiteVisit> selectVisitedSites(@Param("tenantId") Long tenantId, @Param("ruleIds") List<Long> ruleIds);
+
     @Insert("""
             INSERT INTO nl_ip_area_rule (tenant_id, ip, country, area)
             VALUES (#{tenantId}, #{ip}, #{country}, #{area})
@@ -27,13 +48,12 @@ public interface IpAreaRuleMapper extends BaseMapperX<IpAreaRuleDO> {
                         @Param("normal") Integer normal, @Param("reason") String reason);
     @Update("""
             UPDATE nl_ip_area_rule SET is_normal = #{isNormal}, reason = #{reason},
-              nginx_blocked = COALESCE(#{nginxBlocked,jdbcType=BIT}, nginx_blocked),
               behavior_tags = COALESCE(#{behaviorTags,jdbcType=VARCHAR}, behavior_tags)
             WHERE tenant_id = #{tenantId} AND ip = #{ip} AND deleted = b'0'
             """)
     int updateClassification(@Param("tenantId") Long tenantId, @Param("ip") String ip,
                              @Param("isNormal") Integer isNormal, @Param("reason") String reason,
-                             @Param("nginxBlocked") Boolean nginxBlocked, @Param("behaviorTags") String behaviorTags);
+                             @Param("behaviorTags") String behaviorTags);
 
     @Insert("""
             INSERT INTO nl_ip_area_rule (tenant_id, ip, country, area, is_normal)

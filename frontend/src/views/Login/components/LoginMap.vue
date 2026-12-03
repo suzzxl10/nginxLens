@@ -23,12 +23,6 @@
         </div>
       </div>
     </div>
-    <div class="map-footer">
-      <span>{{ t('login.mapSample') }}</span>
-      <button v-if="!reducedMotion" type="button" @click="paused = !paused">
-        {{ t(paused ? 'login.mapResume' : 'login.mapPause') }}
-      </button>
-    </div>
   </div>
 </template>
 
@@ -63,11 +57,10 @@ const scene = ref<HTMLDivElement>()
 const canvas = ref<HTMLCanvasElement>()
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 const visibility = useDocumentVisibility()
-const paused = ref(false)
 const ready = ref(false)
 const steps = ref(0)
 const playing = computed(
-  () => ready.value && !paused.value && !reducedMotion.value && visibility.value === 'visible'
+  () => ready.value && !reducedMotion.value && visibility.value === 'visible'
 )
 let context: CanvasRenderingContext2D | null = null
 let frame = 0
@@ -268,32 +261,6 @@ canvas {
 }
 .map-card:lang(en) small span {
   display: none;
-}
-.map-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 14px;
-  margin-top: auto;
-  font-size: 12px;
-  color: #b3d2cf;
-}
-.map-footer button {
-  min-height: 26px;
-  padding: 0 12px;
-  color: white;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  background: transparent;
-  border: 1px solid #b3d2cf;
-  border-radius: 999px;
-  flex: none;
-}
-.map-footer button:hover {
-  background: rgb(255 255 255 / 12%);
-  border-color: white;
 }
 @keyframes map-float {
   50% {

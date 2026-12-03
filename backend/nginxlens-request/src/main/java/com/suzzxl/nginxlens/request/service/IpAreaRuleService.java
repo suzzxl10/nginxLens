@@ -1,6 +1,7 @@
 package com.suzzxl.nginxlens.request.service;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.suzzxl.framework.common.exception.ErrorCode;
 import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.suzzxl.framework.tenant.core.aop.TenantIgnore;
 import com.suzzxl.nginxlens.request.controller.admin.vo.IpAreaRuleSaveVO;
@@ -11,11 +12,15 @@ import com.suzzxl.nginxlens.settings.service.SettingsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import com.suzzxl.framework.common.pojo.PageParam;
 import com.suzzxl.framework.common.pojo.PageResult;
+import static com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception;
 
 @Service
 public class IpAreaRuleService {
+    private static final ErrorCode INVALID_REQUEST_COUNT_RANGE = new ErrorCode(1012001014, "最少请求次数不能大于最多请求次数");
     private static final java.util.Set<String> BEHAVIOR_TAGS = java.util.Set.of(
             "malicious_crawler", "brute_force", "vulnerability_scan", "sensitive_path", "request_flood", "other");
     private final IpAreaRuleMapper mapper;
@@ -48,16 +53,29 @@ public class IpAreaRuleService {
     }
 
     public PageResult<IpAreaRuleDO> page(PageParam page, String ip, String status, String reason,
-                                         String behaviorTag, Long requestCount) {
-        return mapper.selectPage(page, filter(ip, status, reason, behaviorTag, requestCount));
+                                         String behaviorTag, Long minRequestCount, Long maxRequestCount,
+                                         Long siteId, String region) {
+        return mapper.selectPage(page, filter(ip, status, reason, behaviorTag, minRequestCount, maxRequestCount, siteId, region));
     }
 
-    public List<IpAreaRuleDO> listFiltered(String ip, String status, String reason, String behaviorTag, Long requestCount) {
-        return mapper.selectList(filter(ip, status, reason, behaviorTag, requestCount));
+    public List<IpAreaRuleDO> listFiltered(String ip, String status, String reason, String behaviorTag,
+                                         Long minRequestCount, Long maxRequestCount, Long siteId, String region) {
+        return mapper.selectList(filter(ip, status, reason, behaviorTag, minRequestCount, maxRequestCount, siteId, region));
+    }
+
+    public Map<Long, List<IpAreaRuleMapper.SiteVisit>> visitedSites(List<IpAreaRuleDO> rows) {
+        if (rows.isEmpty()) return Map.of();
+        var ids = rows.stream().map(IpAreaRuleDO::getId).toList();
+        return mapper.selectVisitedSites(SettingsServiceImpl.currentTenantId(), ids).stream()
+                .collect(Collectors.groupingBy(IpAreaRuleMapper.SiteVisit::ipRuleId));
     }
 
     private LambdaQueryWrapperX<IpAreaRuleDO> filter(String ip, String status, String reason,
-                                                      String behaviorTag, Long requestCount) {
+                                                      String behaviorTag, Long minRequestCount, Long maxRequestCount,
+                                                      Long siteId, String region) {
+        if (minRequestCount != null && maxRequestCount != null && minRequestCount > maxRequestCount) {
+            throw exception(INVALID_REQUEST_COUNT_RANGE);
+        }
         if (status != null && !List.of("normal", "abnormal", "general", "unmarked").contains(status)) {
             throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
                     new com.suzzxl.framework.common.exception.ErrorCode(1012001011, "IP 状态筛选条件无效"));
@@ -65,7 +83,8 @@ public class IpAreaRuleService {
         var query = new LambdaQueryWrapperX<IpAreaRuleDO>()
                 .eq(IpAreaRuleDO::getTenantId, SettingsServiceImpl.currentTenantId())
                 .likeIfPresent(IpAreaRuleDO::getIp, ip)
-                .geIfPresent(IpAreaRuleDO::getRequestCount, requestCount)
+                .geIfPresent(IpAreaRuleDO::getRequestCount, minRequestCount)
+                .leIfPresent(IpAreaRuleDO::getRequestCount, maxRequestCount)
                 .likeIfPresent(IpAreaRuleDO::getReason, reason == null ? null : reason.trim());
         if ("unmarked".equals(status)) query.isNull(IpAreaRuleDO::getIsNormal);
         if ("general".equals(status)) query.eq(IpAreaRuleDO::getIsNormal, 2);
@@ -75,12 +94,24 @@ public class IpAreaRuleService {
         }
         if ("normal".equals(status)) query.eq(IpAreaRuleDO::getIsNormal, 1);
         if ("abnormal".equals(status)) query.eq(IpAreaRuleDO::getIsNormal, 0);
+        if ("unknown".equals(region)) query.apply("TRIM(country) = ''");
+        if ("foreign".equals(region)) {
+            query.apply("LOWER(TRIM(country)) NOT IN ('', '中国', '中国大陆', '中国内地', '中华人民共和国', 'china', 'cn', 'prc')");
+        }
+        if (siteId != null) {
+            query.apply("""
+                    EXISTS (SELECT 1 FROM nl_ip_site ips JOIN nl_site site
+                      ON site.id = ips.site_id AND site.tenant_id = ips.tenant_id AND site.deleted = b'0'
+                      WHERE ips.tenant_id = nl_ip_area_rule.tenant_id
+                        AND ips.ip_rule_id = nl_ip_area_rule.id AND ips.site_id = {0})
+                    """, siteId);
+        }
         query.orderByDesc(IpAreaRuleDO::getId);
         return query;
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public void classify(String ip, Integer isNormal, String reason, Boolean nginxBlocked, List<String> behaviorTags) {
+    public void classify(String ip, Integer isNormal, String reason, List<String> behaviorTags) {
         validateStatus(isNormal);
         String storedTags = null;
         if (behaviorTags != null) {
@@ -91,7 +122,7 @@ public class IpAreaRuleService {
         Long tenantId = SettingsServiceImpl.currentTenantId();
         settings.lockForTenant(tenantId);
         if (mapper.updateClassification(tenantId, normalized, isNormal, reason == null ? "" : reason.trim(),
-                nginxBlocked, storedTags) != 1) {
+                storedTags) != 1) {
             throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
                     new com.suzzxl.framework.common.exception.ErrorCode(1012001009, "IP 记录不存在"));
         }

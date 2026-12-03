@@ -1,5 +1,6 @@
 import { useCache, CACHE_KEY } from '@/hooks/web/useCache'
 import { TokenType } from '@/api/login/types'
+import { isDemo } from '@/demo'
 
 const { wsCache } = useCache()
 
@@ -8,7 +9,7 @@ const RefreshTokenKey = 'REFRESH_TOKEN'
 
 // 获取token
 export const getAccessToken = () => {
-  return wsCache.get(AccessTokenKey)
+  return isDemo ? 'demo' : wsCache.get(AccessTokenKey)
 }
 
 // 刷新token

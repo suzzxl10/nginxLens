@@ -3,6 +3,9 @@
     <header class="ip-heading">
       <h1><Icon icon="ep:location" aria-hidden="true" />{{ t('ipAreas.title') }}</h1>
       <div class="ip-actions">
+        <el-button v-if="canViewBans" :disabled="!query.banServerId" @click="openBanPanel">
+          {{ t('ipBan.title') }}
+        </el-button>
         <el-button
           v-hasPermi="['nginxlens:settings:query']"
           :disabled="loading"
@@ -28,8 +31,41 @@
           <template #prefix><Icon icon="ep:search" /></template>
         </el-input>
       </el-form-item>
-      <el-form-item :label="t('ipAreas.minRequestCount')">
-        <el-input v-model="query.requestCount" inputmode="numeric" pattern="[0-9]+" clearable />
+      <el-form-item :label="t('analytics.filters.site')">
+        <el-select
+          v-model="query.siteId"
+          clearable
+          filterable
+          remote
+          :placeholder="t('ipAreas.allSites')"
+          :loading="sitesLoading"
+          :remote-method="loadSites"
+          :no-data-text="sitesFailed ? t('analytics.loadError') : undefined"
+          @visible-change="(visible) => visible && loadSites()"
+        >
+          <el-option v-for="site in sites" :key="site.id" :label="site.name" :value="site.id" />
+        </el-select>
+      </el-form-item>
+      <el-form-item class="ip-request-range" :label="t('ipAreas.requestCount')">
+        <div class="ip-request-bounds">
+          <el-input
+            v-model="query.requestCount"
+            :aria-label="t('ipAreas.minRequestCount')"
+            :placeholder="t('ipAreas.minRequestCount')"
+            inputmode="numeric"
+            pattern="[0-9]{1,19}"
+            clearable
+          />
+          <span aria-hidden="true">–</span>
+          <el-input
+            v-model="query.maxRequestCount"
+            :aria-label="t('ipAreas.maxRequestCount')"
+            :placeholder="t('ipAreas.maxRequestCount')"
+            inputmode="numeric"
+            pattern="[0-9]{1,19}"
+            clearable
+          />
+        </div>
       </el-form-item>
       <el-form-item :label="t('ipAreas.status')">
         <el-select v-model="query.status" clearable :placeholder="t('ipAreas.allStatuses')">
@@ -54,7 +90,33 @@
       <el-form-item :label="t('ipAreas.reason')">
         <el-input v-model="query.reason" maxlength="500" clearable />
       </el-form-item>
-      <div class="ip-actions">
+      <el-form-item v-if="canViewBans" :label="t('ipBan.targetServer')">
+        <el-select
+          v-model="query.banServerId"
+          clearable
+          filterable
+          remote
+          :placeholder="t('analytics.allServers')"
+          :loading="banServersLoading"
+          :remote-method="loadBanServers"
+          :no-data-text="banServersFailed ? t('analytics.loadError') : undefined"
+          @visible-change="(visible) => visible && loadBanServers()"
+        >
+          <el-option
+            v-for="server in banServers"
+            :key="server.id"
+            :label="server.name"
+            :value="server.id"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item v-if="canViewBans" :label="t('ipBan.region')">
+        <el-select v-model="query.region" clearable :placeholder="t('ipBan.allRegions')">
+          <el-option :label="t('ipBan.foreign')" value="foreign" />
+          <el-option :label="t('ipBan.unknown')" value="unknown" />
+        </el-select>
+      </el-form-item>
+      <div class="ip-actions ip-search-actions">
         <el-button type="primary" native-type="submit" :loading="loading">{{
           t('common.query')
         }}</el-button>
@@ -64,8 +126,19 @@
     <section class="ip-results ip-surface">
       <header class="ip-results-header">
         <h2>{{ t('ipAreas.records') }}</h2>
-        <div v-if="canUpdate" class="ip-actions">
+        <div v-if="canUpdate || canUpdateBans" class="ip-actions">
           <el-button
+            v-if="canUpdateBans"
+            size="small"
+            type="danger"
+            plain
+            :disabled="!selectedIps.length || loading || failed"
+            @click="openBulkBan"
+          >
+            {{ t('ipBan.block') }}
+          </el-button>
+          <el-button
+            v-show="canUpdate"
             v-for="action in batchActions"
             :key="action"
             size="small"
@@ -88,12 +161,20 @@
         row-key="ip"
         @selection-change="(items) => (selectedIps = items.map((item: api.IpAreaRow) => item.ip))"
       >
-        <el-table-column v-if="canUpdate" type="selection" width="44" />
+        <el-table-column v-if="canUpdate || canUpdateBans" type="selection" width="44" />
         <el-table-column label="IP" min-width="176">
           <template #default="{ row }"
-            ><div class="ip-address"
-              ><code>{{ row.ip }}</code
-              ><CopyValueButton :value="row.ip" /></div
+            ><div class="ip-address">
+              <el-button
+                v-if="canViewRequests"
+                type="primary"
+                link
+                class="ip-request-link"
+                @click="openRequests(row as api.IpAreaRow)"
+                ><code>{{ row.ip }}</code></el-button
+              >
+              <code v-else>{{ row.ip }}</code>
+              <CopyValueButton :value="row.ip" /></div
           ></template>
         </el-table-column>
         <el-table-column :label="t('ipAreas.area')" min-width="180">
@@ -104,6 +185,9 @@
             }}</div></template
           >
         </el-table-column>
+        <el-table-column :label="t('analytics.filters.site')" min-width="145" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.siteNames?.join(', ') || '—' }}</template>
+        </el-table-column>
         <el-table-column :label="t('ipAreas.requestCount')" min-width="106" align="right">
           <template #default="{ row }"
             ><span class="ip-count">{{ formatCount(row.requestCount) }}</span></template
@@ -113,9 +197,14 @@
           <template #default="{ row }">
             <div class="ip-tags">
               <IpStatusTag :status="row.isNormal" />
-              <el-tag v-if="row.nginxBlocked" size="small" type="danger">{{
-                t('ipAreas.nginxBlocked')
-              }}</el-tag>
+              <el-tag
+                v-if="row.banStatuses?.length"
+                size="small"
+                type="danger"
+                :title="formatBanStatuses(row.banStatuses)"
+              >
+                {{ t('ipAreas.nginxBlocked') }}
+              </el-tag>
             </div>
           </template>
         </el-table-column>
@@ -135,11 +224,19 @@
             <span v-if="!row.behaviorTags?.length && !row.reason" class="ip-secondary">—</span>
           </template>
         </el-table-column>
-        <el-table-column v-if="canUpdate" :label="t('table.action')" min-width="150">
+        <el-table-column
+          v-if="canUpdate || canUpdateBans"
+          :label="t('table.action')"
+          min-width="150"
+        >
           <template #default="{ row }">
-            <el-button link type="primary" @click="edit(row.ip, row.country, row.area)">{{
-              t('action.edit')
-            }}</el-button>
+            <el-button
+              v-if="canUpdate"
+              link
+              type="primary"
+              @click="edit(row.ip, row.country, row.area)"
+              >{{ t('action.edit') }}</el-button
+            >
             <el-button link type="primary" @click="classify(row as api.IpAreaRow)">{{
               t('ipAreas.classify')
             }}</el-button>
@@ -185,23 +282,31 @@
     </Dialog>
     <Dialog
       v-model="classificationVisible"
-      :title="t('ipAreas.classify')"
+      :title="t(bulkBanIps.length ? 'ipBan.block' : 'ipAreas.classify')"
       width="min(520px, calc(100vw - 32px))"
       :close-on-click-modal="false"
+      :close-on-press-escape="!saving"
+      :show-close="!saving"
     >
       <el-form label-position="top" @submit.prevent="saveClassification">
-        <el-form-item label="IP"
+        <el-form-item
+          v-if="bulkBanIps.length"
+          :label="t('ipBan.blockCount', { count: bulkBanIps.length })"
+        >
+          <span class="ip-ban-addresses">{{ bulkBanIps.join(', ') }}</span>
+        </el-form-item>
+        <el-form-item v-else label="IP"
           ><el-input :model-value="classification.ip" disabled
         /></el-form-item>
-        <el-form-item :label="t('ipAreas.status')">
-          <el-radio-group v-model="classification.status">
+        <el-form-item v-if="editClassification" :label="t('ipAreas.status')">
+          <el-radio-group v-model="classification.status" :disabled="saving">
             <el-radio v-for="(_, status) in statusValues" :key="status" :value="status">
               {{ t('ipAreas.' + status) }}
             </el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item :label="t('ipAreas.behaviorTags')">
-          <el-select v-model="classification.behaviorTags" multiple clearable>
+        <el-form-item v-if="editClassification" :label="t('ipAreas.behaviorTags')">
+          <el-select v-model="classification.behaviorTags" multiple clearable :disabled="saving">
             <el-option
               v-for="tag in behaviorTags"
               :key="tag"
@@ -210,30 +315,106 @@
             />
           </el-select>
         </el-form-item>
-        <el-form-item :label="t('ipAreas.nginxBlocked')">
-          <el-switch
-            v-model="classification.nginxBlocked"
-            :active-text="t('ipAreas.blocked')"
-            :inactive-text="t('ipAreas.notBlocked')"
-            :aria-label="t('ipAreas.nginxBlocked')"
+        <template v-if="canViewBans">
+          <el-form-item :label="t('ipBan.targetServer')">
+            <el-select
+              v-model="classificationServerIds"
+              multiple
+              collapse-tags
+              collapse-tags-tooltip
+              filterable
+              remote
+              :remote-method="loadBanServers"
+              :loading="banServersLoading"
+              :disabled="saving"
+              :placeholder="t('source.selectServer')"
+              :no-data-text="banServersFailed ? t('analytics.loadError') : undefined"
+              @visible-change="(visible) => visible && loadBanServers()"
+            >
+              <el-option
+                v-for="server in banServers"
+                :key="server.id"
+                :label="server.name"
+                :value="server.id"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item v-if="classificationBanTargets.length" :label="t('ipAreas.nginxBlocked')">
+            <div class="ip-ban-targets">
+              <div
+                v-for="target in classificationBanTargets"
+                :key="target.id"
+                class="ip-ban-target"
+              >
+                <span>{{ banServerName(target.id) }}</span>
+                <el-text v-if="target.snapshot === null" type="warning" size="small">{{
+                  t('ipBan.noFile')
+                }}</el-text>
+                <el-switch
+                  v-else-if="!bulkBanIps.length"
+                  v-model="target.blocked"
+                  :loading="target.snapshot === undefined"
+                  :disabled="saving || !target.snapshot || !canUpdateBans"
+                  :active-text="t('ipAreas.blocked')"
+                  :inactive-text="target.snapshot ? t('ipAreas.notBlocked') : undefined"
+                  :aria-label="`${t('ipAreas.nginxBlocked')} ${banServerName(target.id)}`"
+                />
+                <el-text v-else-if="target.snapshot" size="small">
+                  {{
+                    t(
+                      targetIpsToAdd(target.snapshot).length
+                        ? 'ipBan.pendingWrite'
+                        : 'ipAreas.blocked'
+                    )
+                  }}
+                </el-text>
+                <Icon v-else icon="ep:loading" class="is-loading" />
+                <el-text
+                  v-if="target.outcome"
+                  :type="target.outcome === 'written' ? 'success' : 'danger'"
+                  size="small"
+                >
+                  {{
+                    t(
+                      target.outcome === 'written'
+                        ? 'ipBan.serverWritten'
+                        : 'ipBan.serverUnconfirmed'
+                    )
+                  }}
+                </el-text>
+              </div>
+            </div>
+          </el-form-item>
+          <el-alert
+            v-if="classificationBanTargets.some((target) => target.snapshot?.complete === false)"
+            :title="t('ipBan.partialFile')"
+            type="warning"
+            :closable="false"
           />
-        </el-form-item>
-        <el-form-item :label="t('ipAreas.reason')"
+        </template>
+        <el-form-item v-if="editClassification" :label="t('ipAreas.reason')"
           ><el-input
             v-model="classification.reason"
             type="textarea"
             :rows="3"
             maxlength="500"
             show-word-limit
+            :disabled="saving"
         /></el-form-item>
       </el-form>
       <template #footer>
         <el-button :disabled="saving" @click="classificationVisible = false">{{
           t('common.cancel')
         }}</el-button>
-        <el-button type="primary" :loading="saving" @click="saveClassification">{{
-          t('common.save')
-        }}</el-button>
+        <el-button
+          type="primary"
+          :loading="saving"
+          :disabled="
+            classificationBanLoading || (!editClassification && !classificationBanEdits.length)
+          "
+          @click="saveClassification"
+          >{{ t('common.save') }}</el-button
+        >
       </template>
     </Dialog>
     <Dialog
@@ -279,16 +460,65 @@
         </el-button>
       </template>
     </Dialog>
+    <Dialog
+      v-model="requestSiteVisible"
+      :title="t('analytics.request.title')"
+      width="min(400px, calc(100vw - 32px))"
+    >
+      <el-form label-position="top" @submit.prevent="confirmRequestSite">
+        <el-form-item label="IP"
+          ><code>{{ requestIp }}</code></el-form-item
+        >
+        <el-form-item :label="t('analytics.filters.site')">
+          <el-select
+            v-model="requestSiteId"
+            filterable
+            :remote="!visitedSites.length"
+            :remote-method="loadSites"
+            :loading="!visitedSites.length && sitesLoading"
+            :placeholder="t('analytics.selectSite')"
+            :no-data-text="
+              !visitedSites.length && sitesFailed ? t('analytics.loadError') : undefined
+            "
+            @visible-change="(visible) => visible && !visitedSites.length && loadSites()"
+          >
+            <el-option
+              v-for="site in visitedSites.length ? visitedSites : sites"
+              :key="site.id"
+              :label="site.name"
+              :value="site.id"
+            />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="requestSiteVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :disabled="!requestSiteId" @click="confirmRequestSite">{{
+          t('common.query')
+        }}</el-button>
+      </template>
+    </Dialog>
+    <IpBanPanel
+      v-if="canViewBans"
+      v-model="banPanelVisible"
+      :server-id="banPanelServerId"
+      :server-name="banPanelServerName"
+      :can-update="canUpdateBans"
+      @changed="load"
+    />
   </section>
 </template>
 
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router'
 import * as api from '@/api/nginxlens/request'
+import { changeIpBan, getIpBanOverview, getIpBanServers } from '@/api/nginxlens/request/ipBan'
+import type { IpBanChange, IpBanSnapshot } from '@/api/nginxlens/request/ipBan'
 import { formatCount } from '../analytics/formatCount'
 import download from '@/utils/download'
 import CopyValueButton from '../analytics/components/CopyValueButton.vue'
 import IpStatusTag from './IpStatusTag.vue'
+import IpBanPanel from './IpBanPanel.vue'
 import { hasPermission } from '@/directives/permission/hasPermi'
 
 defineOptions({ name: 'NginxLensIpAreas' })
@@ -297,6 +527,13 @@ const message = useMessage()
 const route = useRoute()
 const router = useRouter()
 const canUpdate = hasPermission(['nginxlens:settings:update'])
+const canUpdateBans = hasPermission(['nginxlens:ip-ban:update'])
+const canViewBans = canUpdateBans || hasPermission(['nginxlens:ip-ban:query'])
+const formatBanStatuses = (statuses: NonNullable<api.IpAreaRow['banStatuses']>) =>
+  statuses.map(({ serverName }) => serverName).join('\n')
+const canViewRequests =
+  hasPermission(['nginxlens:request:query']) &&
+  router.getRoutes().some((route) => route.path === '/nginxlens/request')
 const statusValues = { unmarked: null, normal: 1, general: 2, abnormal: 0 } as const
 type StatusKey = keyof typeof statusValues
 const selectedIps = ref<string[]>([])
@@ -335,21 +572,120 @@ const saveBatch = async () => {
 }
 const query = reactive<{
   ip: string
+  siteId?: string
+  banServerId?: string
+  region?: 'foreign' | 'unknown'
   requestCount: string
+  maxRequestCount: string
   reason: string
   behaviorTag?: string
   status: 'normal' | 'abnormal' | 'general' | 'unmarked' | ''
   pageNo: number
   pageSize: number
-}>({ ip: '', requestCount: '', reason: '', status: '', pageNo: 1, pageSize: 10 })
+}>({
+  ip: '',
+  requestCount: '',
+  maxRequestCount: '',
+  reason: '',
+  status: '',
+  pageNo: 1,
+  pageSize: 50
+})
 const filters = () => ({
   ip: query.ip.trim() || undefined,
-  requestCount: query.requestCount || undefined,
+  siteId: query.siteId || undefined,
+  region: query.region || undefined,
+  banServerId: query.banServerId || undefined,
+  requestCount: query.requestCount.trim() || undefined,
+  maxRequestCount: query.maxRequestCount.trim() || undefined,
   reason: query.reason.trim() || undefined,
   status: query.status || undefined,
   behaviorTag: query.behaviorTag || undefined
 })
+const sites = ref<Awaited<ReturnType<typeof api.getIpAreaSites>>>([])
+const sitesLoading = ref(false)
+const sitesFailed = ref(false)
+const requestSiteVisible = ref(false)
+const requestSiteId = ref('')
+const requestIp = ref('')
+const visitedSites = ref<api.IpAreaSite[]>([])
+let siteRequest = 0
+const loadSites = async (name = '') => {
+  const current = ++siteRequest
+  sitesLoading.value = true
+  sitesFailed.value = false
+  try {
+    const result = await api.getIpAreaSites({ pageNo: 1, pageSize: 50, name: name.trim() })
+    if (current !== siteRequest) return
+    const selected = sites.value.filter(
+      (site) =>
+        (site.id === query.siteId || site.id === requestSiteId.value) &&
+        !result.some((option) => option.id === site.id)
+    )
+    sites.value = [...selected, ...result]
+  } catch {
+    if (current === siteRequest) sitesFailed.value = true
+  } finally {
+    if (current === siteRequest) sitesLoading.value = false
+  }
+}
 const appliedFilters = ref(filters())
+const banServers = ref<Awaited<ReturnType<typeof getIpBanServers>>>([])
+const banServersLoading = ref(false)
+const banServersFailed = ref(false)
+const classificationServerIds = ref<string[]>([])
+let banServerRequest = 0
+const loadBanServers = async (name = '') => {
+  const current = ++banServerRequest
+  banServersLoading.value = true
+  banServersFailed.value = false
+  try {
+    const result = await getIpBanServers({ pageNo: 1, pageSize: 50, name: name.trim() })
+    if (current !== banServerRequest) return
+    const selected = banServers.value.filter(
+      (server) =>
+        (server.id === query.banServerId || classificationServerIds.value.includes(server.id)) &&
+        !result.some((option) => option.id === server.id)
+    )
+    banServers.value = [...selected, ...result]
+    return result
+  } catch {
+    if (current === banServerRequest) banServersFailed.value = true
+  } finally {
+    if (current === banServerRequest) banServersLoading.value = false
+  }
+}
+const banPanelVisible = ref(false)
+const banPanelServerId = ref('')
+const banPanelServerName = ref('')
+const banServerName = (id: string) =>
+  banServers.value.find((server) => server.id === id)?.name || id
+const openBanPanel = () => {
+  const serverId = query.banServerId
+  if (!serverId) return
+  banPanelServerId.value = serverId
+  banPanelServerName.value = banServerName(serverId)
+  banPanelVisible.value = true
+}
+const goToRequests = (ip: string, siteId: string) =>
+  router.push({ path: '/nginxlens/request', query: { siteId, ip } })
+const openRequests = (row: api.IpAreaRow) => {
+  const options = row.sites ?? []
+  const siteId = appliedFilters.value.siteId || (options.length === 1 ? options[0].id : '')
+  if (siteId) {
+    void goToRequests(row.ip, siteId)
+    return
+  }
+  requestIp.value = row.ip
+  visitedSites.value = options
+  requestSiteId.value = ''
+  requestSiteVisible.value = true
+}
+const confirmRequestSite = () => {
+  if (!requestSiteId.value) return
+  requestSiteVisible.value = false
+  void goToRequests(requestIp.value, requestSiteId.value)
+}
 const rows = ref<api.IpAreaRow[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -362,6 +698,18 @@ const importing = ref(false)
 const fileInput = ref<HTMLInputElement>()
 const form = reactive({ ip: '', country: '', area: '' })
 const classificationVisible = ref(false)
+type BanTarget = {
+  id: string
+  snapshot: IpBanSnapshot | null | undefined
+  blocked: boolean
+  outcome?: 'written' | 'unconfirmed'
+}
+const classificationBanTargets = ref<BanTarget[]>([])
+const bulkBanIps = ref<string[]>([])
+const editClassification = computed(() => canUpdate && !bulkBanIps.value.length)
+const classificationBanLoading = computed(() =>
+  classificationBanTargets.value.some((target) => target.snapshot === undefined)
+)
 const behaviorTags = [
   'malicious_crawler',
   'brute_force',
@@ -371,7 +719,6 @@ const behaviorTags = [
   'other'
 ]
 const classification = reactive<{
-  nginxBlocked: boolean
   behaviorTags: string[]
   ip: string
   status: StatusKey
@@ -380,19 +727,21 @@ const classification = reactive<{
   ip: '',
   status: 'unmarked',
   reason: '',
-  nginxBlocked: false,
   behaviorTags: []
 })
 let version = 0
+const queryPage = () =>
+  api.getIpAreaPage({
+    ...appliedFilters.value,
+    pageNo: query.pageNo,
+    pageSize: query.pageSize,
+    includeBanStatus: canViewBans || undefined
+  })
 const load = async () => {
   const current = ++version
   loading.value = true
   try {
-    const result = await api.getIpAreaPage({
-      ...appliedFilters.value,
-      pageNo: query.pageNo,
-      pageSize: query.pageSize
-    })
+    const result = await queryPage()
     if (current !== version) return
     selectedIps.value = []
     rows.value = result.list
@@ -410,6 +759,20 @@ const applySearch = () => {
   void load()
 }
 const search = () => {
+  const min = query.requestCount.trim()
+  const max = query.maxRequestCount.trim()
+  if (
+    [min, max].some(
+      (value) => value && (!/^\d{1,19}$/.test(value) || BigInt(value) > 9223372036854775807n)
+    )
+  ) {
+    message.warning(t('ipAreas.invalidRequestCount'))
+    return
+  }
+  if (min && max && BigInt(min) > BigInt(max)) {
+    message.warning(t('ipAreas.invalidRequestCountRange'))
+    return
+  }
   if (route.query.ip !== undefined) {
     const { ip: _ip, ...nextQuery } = route.query
     void router.replace({ query: nextQuery, hash: route.hash })
@@ -417,7 +780,17 @@ const search = () => {
   applySearch()
 }
 const resetSearch = () => {
-  Object.assign(query, { ip: '', requestCount: '', status: '', behaviorTag: undefined, reason: '' })
+  Object.assign(query, {
+    ip: '',
+    siteId: undefined,
+    banServerId: undefined,
+    region: undefined,
+    requestCount: '',
+    maxRequestCount: '',
+    status: '',
+    behaviorTag: undefined,
+    reason: ''
+  })
   search()
 }
 const exportExcel = async () => {
@@ -454,28 +827,112 @@ const edit = (ip: string, country: string, area: string) => {
 }
 const statusKey = (value: api.IpAreaRow['isNormal']) =>
   value === null ? 'unmarked' : value === 2 ? 'general' : value === 1 ? 'normal' : 'abnormal'
-const classify = ({ ip, isNormal, reason, nginxBlocked, behaviorTags }: api.IpAreaRow) => {
+const targetIpsToAdd = (snapshot: IpBanSnapshot) =>
+  bulkBanIps.value.filter((ip) => !snapshot.ips.includes(ip))
+const classificationBanEdits = computed<IpBanChange[]>(() =>
+  canUpdateBans
+    ? classificationBanTargets.value.flatMap(({ id, snapshot, blocked }) => {
+        if (!snapshot) return []
+        const ips = bulkBanIps.value.length
+          ? targetIpsToAdd(snapshot)
+          : blocked !== snapshot.ips.includes(classification.ip)
+            ? [classification.ip]
+            : []
+        return ips.length ? [{ serverId: id, version: snapshot.version, ips, blocked }] : []
+      })
+    : []
+)
+const loadBanTarget = async (target: BanTarget) => {
+  const ip = classification.ip
+  const bulk = bulkBanIps.value.length > 0
+  const snapshot = await getIpBanOverview(target.id).catch(() => null)
+  target.snapshot = snapshot
+  target.blocked = bulk || Boolean(snapshot?.ips.includes(ip))
+}
+watch([classificationVisible, classificationServerIds], ([open, ids]) => {
+  const previous = new Map(classificationBanTargets.value.map((target) => [target.id, target]))
+  classificationBanTargets.value =
+    open && canViewBans
+      ? ids.map((id) => previous.get(id) ?? { id, snapshot: undefined, blocked: false })
+      : []
+  for (const target of classificationBanTargets.value) {
+    if (!previous.has(target.id)) void loadBanTarget(target)
+  }
+})
+const openClassification = () => {
+  classificationBanTargets.value = []
+  classificationServerIds.value = query.banServerId ? [query.banServerId] : []
+  classificationVisible.value = true
+  if (canViewBans && !classificationServerIds.value.length) {
+    const selection = classificationServerIds.value
+    void loadBanServers().then((servers) => {
+      if (
+        servers?.length === 1 &&
+        classificationVisible.value &&
+        classificationServerIds.value === selection
+      ) {
+        classificationServerIds.value = [servers[0].id]
+      }
+    })
+  }
+}
+const openBulkBan = () => {
+  if (selectedIps.value.length > 100) {
+    message.warning(t('ipBan.noChange'))
+    return
+  }
+  bulkBanIps.value = [...selectedIps.value]
+  openClassification()
+}
+const classify = ({ ip, isNormal, reason, behaviorTags }: api.IpAreaRow) => {
   Object.assign(classification, {
     ip,
     status: statusKey(isNormal),
     reason: reason || '',
-    nginxBlocked: nginxBlocked === true,
     behaviorTags: [...(behaviorTags ?? [])]
   })
-  classificationVisible.value = true
+  bulkBanIps.value = []
+  openClassification()
 }
 const saveClassification = async () => {
-  if (saving.value) return
+  if (saving.value || classificationBanLoading.value) return
+  const edits = classificationBanEdits.value
+  if (!editClassification.value && !edits.length) return
   saving.value = true
   try {
-    await api.classifyIp({
-      ip: classification.ip,
-      isNormal: statusValues[classification.status],
-      reason: classification.reason,
-      nginxBlocked: classification.nginxBlocked,
-      behaviorTags: classification.behaviorTags
-    })
-    message.success(t('common.updateSuccess'))
+    const targets = classificationBanTargets.value
+    const outcomes = await Promise.allSettled(edits.map(changeIpBan))
+    const byId = new Map(edits.map((edit, index) => [edit.serverId, outcomes[index]]))
+    const changedTargets = targets.filter((target) => byId.has(target.id))
+    for (const target of changedTargets) {
+      const outcome = byId.get(target.id)
+      target.outcome =
+        outcome?.status === 'fulfilled' && outcome.value === true ? 'written' : 'unconfirmed'
+    }
+    const written = changedTargets.some((target) => target.outcome === 'written')
+    const incomplete =
+      changedTargets.some((target) => target.outcome === 'unconfirmed') ||
+      Boolean(bulkBanIps.value.length && targets.some((target) => !target.snapshot))
+    if (written) message.success(t('ipBan.written'))
+    if (incomplete) {
+      await Promise.all([...changedTargets.map(loadBanTarget), load()])
+      return
+    }
+    if (editClassification.value) {
+      const saved = await api
+        .classifyIp({
+          ip: classification.ip,
+          isNormal: statusValues[classification.status],
+          reason: classification.reason,
+          behaviorTags: classification.behaviorTags
+        })
+        .catch(() => false)
+      if (!saved) {
+        if (written) await Promise.all([...changedTargets.map(loadBanTarget), load()])
+        return
+      }
+    }
+    if (!written) message.success(t('common.updateSuccess'))
     classificationVisible.value = false
     await load()
   } finally {
@@ -502,7 +959,11 @@ watch(
     if (!active) return
     if (typeof ip === 'string' && ip.trim()) {
       query.ip = ip.trim()
+      query.siteId = undefined
+      query.banServerId = undefined
+      query.region = undefined
       query.requestCount = ''
+      query.maxRequestCount = ''
       query.status = ''
       query.behaviorTag = undefined
       query.reason = ''
@@ -578,7 +1039,7 @@ watch(
 
 .ip-search {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: end;
   gap: 12px;
   padding: 18px 20px;
@@ -587,6 +1048,62 @@ watch(
 .ip-search :deep(.el-form-item) {
   min-width: 0;
   margin: 0;
+}
+
+.ip-request-range {
+  grid-column: span 2;
+}
+
+.ip-search-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+
+.ip-request-bounds {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.ip-ban-targets {
+  display: grid;
+  width: 100%;
+  max-height: 190px;
+  overflow: auto;
+}
+
+.ip-ban-target {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.ip-ban-addresses {
+  max-height: 90px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+@container (min-width: 480px) {
+  .ip-search-actions {
+    grid-column: -2 / -1;
+  }
+}
+
+@container (min-width: 680px) {
+  .ip-search {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 900px) {
+  .ip-search {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 
 .ip-results {
@@ -602,6 +1119,11 @@ watch(
   min-width: 0;
   font-size: 13px;
   overflow-wrap: anywhere;
+}
+
+.ip-request-link {
+  min-width: 0;
+  white-space: normal;
 }
 
 .ip-count {
@@ -659,12 +1181,6 @@ watch(
 
 .ip-full {
   grid-column: 1 / -1;
-}
-
-@container (max-width: 900px) {
-  .ip-search {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @container (max-width: 520px) {

@@ -31,6 +31,19 @@ public interface AggregateBatchMapper extends BaseMapperX<AggregateBatchDO> {
             """)
     int addIpCounts(@Param("tenantId") Long tenantId, @Param("counts") Map<String, Long> counts);
 
+    @Insert("""
+            <script>
+            INSERT IGNORE INTO nl_ip_site (tenant_id, ip_rule_id, site_id)
+            SELECT tenant_id, id, #{siteId} FROM nl_ip_area_rule
+            WHERE tenant_id = #{tenantId} AND deleted = b'0' AND ip IN
+            <foreach collection="ips" item="ip" open="(" separator="," close=")">
+                #{ip}
+            </foreach>
+            </script>
+            """)
+    void registerIpSites(@Param("tenantId") Long tenantId, @Param("siteId") Long siteId,
+                         @Param("ips") java.util.Set<String> ips);
+
     default AggregateBatchDO selectByIdentity(Long tenantId, Long serverId, String batchId) {
         return selectOne(new LambdaQueryWrapperX<AggregateBatchDO>()
                 .eq(AggregateBatchDO::getTenantId, tenantId)

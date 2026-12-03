@@ -161,6 +161,9 @@ func main() {
 		log.Printf("已显式丢弃来源 %s 的未确认批次，保留进度并记录缺口", *discard)
 		return
 	}
+	if cfg.BlacklistFile != "" {
+		go c.runIPBans(ctx, cfg.BlacklistFile)
+	}
 	more := runner.tick(ctx)
 	for {
 		if more {

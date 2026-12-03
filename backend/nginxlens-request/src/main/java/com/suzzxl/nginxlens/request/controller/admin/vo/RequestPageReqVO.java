@@ -12,9 +12,9 @@ public class RequestPageReqVO extends PageParam {
     private Long siteId;
     @Positive
     private Long serverId;
-    @NotNull @PositiveOrZero
+    @PositiveOrZero
     private Long startEpochMillis;
-    @NotNull @Positive
+    @Positive
     private Long endEpochMillis;
     @Size(max = 512)
     private String path;
