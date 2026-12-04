@@ -14,6 +14,7 @@ public class IpAreaRuleDO extends TenantBaseDO {
     @TableId(type = IdType.AUTO)
     private Long id;
     private String ip;
+    private Boolean nginxBlocked;
     private String country;
     private String area;
     private Integer isNormal;

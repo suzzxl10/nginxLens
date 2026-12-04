@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -63,7 +64,7 @@ func TestBlacklistSyncPreservesManualRules(t *testing.T) {
 	if err != nil || string(data) != "# manual\r\ndeny 192.0.2.0/24;\r\n" {
 		t.Fatalf("manual rules changed: %q, %v", data, err)
 	}
-	if reports[0].Complete || len(reports[0].IPs) != 1 || len(reports[2].IPs) != 0 || reports[2].Result.Outcome != "written" {
+	if reports[0].Complete || reports[0].CompleteV2 == nil || !*reports[0].CompleteV2 || len(reports[0].CIDRs) != 1 || reports[0].CIDRs[0] != "192.0.2.0/24" || len(reports[0].IPs) != 1 || len(reports[2].IPs) != 0 || reports[2].Result.Outcome != "written" {
 		t.Fatalf("unexpected file report: %+v", reports)
 	}
 }
@@ -87,5 +88,53 @@ func TestBlacklistChecksVersionAndAddsSingleIP(t *testing.T) {
 	}
 	if result, err := os.ReadFile(path); err != nil || string(result) != "# manual\ndeny 192.0.2.6;\n" {
 		t.Fatalf("list: %q, %v", result, err)
+	}
+}
+
+func TestBlacklistCIDRsAndUnknownRules(t *testing.T) {
+	data := []byte("deny 192.0.2.12/24;\ndeny 2001:db8::/32;\ndeny 198.51.100.4;\n")
+	ips, complete := blacklistIPs(data)
+	cidrs := blacklistCIDRs(data)
+	if complete || !blacklistComplete(data) || len(ips) != 1 || len(cidrs) != 2 || cidrs[0] != "192.0.2.0/24" || cidrs[1] != "2001:db8::/32" {
+		t.Fatalf("unexpected rules: %v %v %v", ips, cidrs, complete)
+	}
+	if blacklistComplete(append(data, []byte("allow all;\n")...)) {
+		t.Fatal("unknown rule must leave the snapshot incomplete")
+	}
+}
+
+func TestBlacklistRejectsOversizedFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "blacklist.conf")
+	if err := os.WriteFile(path, []byte(strings.Repeat("#", maxBlacklistBytes+1)), 0640); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := readBlacklist(path)
+	if err != errBlacklistTooLarge {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestBlacklistReportsTooManyRules(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "blacklist.conf")
+	var data strings.Builder
+	for i := 0; i <= maxBlacklistIPs; i++ {
+		fmt.Fprintf(&data, "deny 10.%d.%d.%d;\n", i/65536, (i/256)%256, i%256)
+	}
+	if err := os.WriteFile(path, []byte(data.String()), 0640); err != nil {
+		t.Fatal(err)
+	}
+	var reported blacklistReport
+	c := &client{baseURL: "https://example.test", id: "17", token: "synthetic",
+		http: &http.Client{Transport: geoTestTransport(func(req *http.Request) (*http.Response, error) {
+			if err := json.NewDecoder(req.Body).Decode(&reported); err != nil {
+				t.Fatal(err)
+			}
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"code":0,"data":null}`))}, nil
+		})}}
+	if _, err := c.syncIPBan(context.Background(), path, nil); err != nil {
+		t.Fatal(err)
+	}
+	if reported.Error != "too_many_ips" || reported.Version != "" || len(reported.IPs) != 0 {
+		t.Fatalf("unexpected oversized report: %+v", reported)
 	}
 }

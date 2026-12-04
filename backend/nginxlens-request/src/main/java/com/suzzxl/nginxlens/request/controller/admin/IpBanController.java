@@ -22,6 +22,8 @@ public class IpBanController {
     private final IpBanService service;
     private final ServerService servers;
     public record Target(String id, String name) {}
+    public record ReloadConfirmation(@jakarta.validation.constraints.NotNull @Positive Long serverId,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Pattern(regexp = "[a-f0-9]{64}") String version) {}
 
     public IpBanController(IpBanService service, ServerService servers) {
         this.service = service;
@@ -38,8 +40,16 @@ public class IpBanController {
     @GetMapping("/overview")
     @ApiAccessLog(enable = false)
     @PreAuthorize("@ss.hasAnyPermissions('nginxlens:ip-ban:query', 'nginxlens:ip-ban:update')")
-    public CommonResult<IpBanService.Snapshot> overview(@RequestParam @Positive Long serverId) {
-        return success(service.overview(serverId));
+    public CommonResult<IpBanService.Snapshot> overview(@RequestParam @Positive Long serverId,
+            @RequestParam(required = false) @jakarta.validation.constraints.Size(max = 45) String ip) {
+        return success(service.overview(serverId, ip));
+    }
+
+    @GetMapping("/sync-status")
+    @PreAuthorize("@ss.hasAnyPermissions('nginxlens:ip-ban:query', 'nginxlens:ip-ban:update')")
+    public CommonResult<List<com.suzzxl.nginxlens.request.dal.mysql.ServerBlacklistMapper.ServerState>> syncStatus(
+            @RequestParam(required = false) @Positive Long serverId) {
+        return success(service.syncStates(serverId));
     }
 
     @PostMapping("/change")
@@ -47,6 +57,14 @@ public class IpBanController {
     @PreAuthorize("@ss.hasPermission('nginxlens:ip-ban:update')")
     public CommonResult<Boolean> change(@Valid @RequestBody IpBanChangeReqVO request) {
         service.change(request);
+        return success(true);
+    }
+
+    @PostMapping("/confirm-reload")
+    @ApiAccessLog(enable = false)
+    @PreAuthorize("@ss.hasPermission('nginxlens:ip-ban:update')")
+    public CommonResult<Boolean> confirmReload(@Valid @RequestBody ReloadConfirmation request) {
+        service.confirmReload(request.serverId(), request.version());
         return success(true);
     }
 }

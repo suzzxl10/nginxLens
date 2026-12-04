@@ -3,9 +3,7 @@ package com.suzzxl.nginxlens.request.service;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import com.suzzxl.framework.common.exception.ErrorCode;
-import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
-import com.suzzxl.nginxlens.collection.dal.dataobject.ServerDO;
-import com.suzzxl.nginxlens.collection.dal.mysql.ServerMapper;
+import com.suzzxl.nginxlens.request.dal.mysql.ServerBlacklistMapper;
 import com.suzzxl.nginxlens.collection.service.ServerService;
 import com.suzzxl.nginxlens.request.controller.admin.vo.IpBanChangeReqVO;
 import com.suzzxl.nginxlens.request.controller.app.vo.IpBanReportVO;
@@ -39,47 +37,61 @@ public class IpBanService {
 
     private record Key(Long tenantId, Long serverId) {}
     private record Pending(Edit edit, CompletableFuture<String> result) {}
-    public record Snapshot(String version, Set<String> ips, boolean complete) {}
-    public record IpStatus(String serverName) {}
+    public record Snapshot(String version, Set<String> ips, boolean complete, List<String> cidrs, List<String> matchedCidrs) {}
+    public record IpStatus(String serverName, String matchedCidr) {}
     public record Edit(String id, String serverId, String version, List<String> ips, boolean blocked, long expiresAt) {}
 
     private final Cache<Key, Snapshot> snapshots = CacheBuilder.newBuilder()
             .maximumSize(1024).expireAfterWrite(Duration.ofSeconds(20)).build();
     private final Map<Key, Pending> pending = new ConcurrentHashMap<>();
     private final ServerService servers;
-    private final ServerMapper serverMapper;
+    private final ServerBlacklistMapper blacklistMapper;
+    private final ServerBlacklistStore blacklistStore;
 
-    public IpBanService(ServerService servers, ServerMapper serverMapper) {
+    public IpBanService(ServerService servers, ServerBlacklistMapper blacklistMapper, ServerBlacklistStore blacklistStore) {
         this.servers = servers;
-        this.serverMapper = serverMapper;
+        this.blacklistMapper = blacklistMapper;
+        this.blacklistStore = blacklistStore;
     }
 
-    public Snapshot overview(Long serverId) {
+    public Snapshot overview(Long serverId, String ip) {
         servers.getServer(serverId);
-        return snapshots.getIfPresent(new Key(SettingsServiceImpl.currentTenantId(), serverId));
+        var snapshot = snapshots.getIfPresent(new Key(SettingsServiceImpl.currentTenantId(), serverId));
+        if (snapshot == null || ip == null || ip.isBlank()) return snapshot;
+        String normalized = RequestDetailServiceImpl.normalizeIp(ip.strip());
+        var matches = snapshot.cidrs().stream().filter(cidr -> BlacklistNetwork.parse(cidr).contains(normalized)).toList();
+        return new Snapshot(snapshot.version(), snapshot.ips(), snapshot.complete(), snapshot.cidrs(), matches);
     }
 
+    public List<ServerBlacklistMapper.ServerState> syncStates(Long serverId) {
+        if (serverId != null) servers.getServer(serverId);
+        return blacklistStore.states(SettingsServiceImpl.currentTenantId(), serverId);
+    }
+
+    public void confirmReload(Long serverId, String version) {
+        servers.getServer(serverId);
+        if (!blacklistStore.confirmReload(SettingsServiceImpl.currentTenantId(), serverId, version)) {
+            throw exception(CONFLICT);
+        }
+    }
+
+    public void checkFilter(Long serverId, Boolean blocked) {
+        if (blocked == null) return;
+        if (serverId != null) servers.getServer(serverId);
+        if (!blocked && (blacklistStore.states(SettingsServiceImpl.currentTenantId(), serverId).isEmpty()
+                || blacklistStore.unknownServers(SettingsServiceImpl.currentTenantId(), serverId,
+                System.currentTimeMillis() - 20_000) > 0)) {
+            throw exception(new ErrorCode(1012001025, "部分服务器黑名单状态未知，无法筛选未拉黑 IP"));
+        }
+    }
+
+    @com.suzzxl.framework.tenant.core.aop.TenantIgnore
     public Map<String, List<IpStatus>> ipStatuses(Long serverId, List<String> pageIps) {
         if (pageIps.isEmpty()) return Map.of();
         Long tenant = SettingsServiceImpl.currentTenantId();
-        Map<Long, Snapshot> reported = new HashMap<>();
-        snapshots.asMap().forEach((key, snapshot) -> {
-            if (key.tenantId().equals(tenant) && (serverId == null || key.serverId().equals(serverId))) {
-                reported.put(key.serverId(), snapshot);
-            }
-        });
-        if (reported.isEmpty()) return Map.of();
-        var targets = serverMapper.selectList(new LambdaQueryWrapperX<ServerDO>()
-                .eq(ServerDO::getTenantId, tenant).in(ServerDO::getId, reported.keySet())
-                .orderByAsc(ServerDO::getId));
         Map<String, List<IpStatus>> results = new HashMap<>();
-        for (var target : targets) {
-            Set<String> ips = reported.get(target.getId()).ips();
-            for (var ip : pageIps) {
-                if (ips.contains(ip)) {
-                    results.computeIfAbsent(ip, ignored -> new ArrayList<>()).add(new IpStatus(target.getName()));
-                }
-            }
+        for (var row : blacklistMapper.statuses(tenant, serverId, pageIps)) {
+            results.computeIfAbsent(row.ip(), ignored -> new ArrayList<>()).add(new IpStatus(row.serverName(), row.matchedCidr()));
         }
         return results;
     }
@@ -114,8 +126,16 @@ public class IpBanService {
     public Edit sync(Long tenant, Long server, IpBanReportVO report) {
         Key key = new Key(tenant, server);
         Set<String> ips = canonical(report.ips());
+        if (report.version() != null && report.completeV2() != null && report.cidrs() == null) {
+            throw exception(new ErrorCode(1012001028, "黑名单地址段上报不完整"));
+        }
+        boolean complete = report.completeV2() == null ? report.complete() : report.completeV2();
+        if (report.cidrs() != null && ips.size() + report.cidrs().size() > 10000) throw exception(new ErrorCode(1012001027, "黑名单规则超过上报限制"));
+        List<BlacklistNetwork> networks = report.cidrs() == null ? null : report.cidrs().stream().map(BlacklistNetwork::parse).toList();
+        blacklistStore.record(tenant, server, report.version(), complete, ips, networks, report.error());
         if (report.version() == null) snapshots.invalidate(key);
-        else snapshots.put(key, new Snapshot(report.version(), ips, report.complete()));
+        else snapshots.put(key, new Snapshot(report.version(), ips, complete,
+                networks == null ? List.of() : networks.stream().map(BlacklistNetwork::cidr).toList(), List.of()));
         Pending write = pending.get(key);
         if (write == null) return null;
         var edit = write.edit();

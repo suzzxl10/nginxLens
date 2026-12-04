@@ -16,6 +16,11 @@
       />
       <template v-if="snapshot">
         <el-alert :title="t('ipBan.manualReload')" type="info" :closable="false" />
+        <details v-if="snapshot.cidrs?.length" class="ban-cidrs">
+          <summary>{{ t('ipBan.cidrCount', { count: snapshot.cidrs.length }) }}</summary>
+          <p>{{ t('ipBan.cidrHint') }}</p>
+          <pre>{{ snapshot.cidrs.join('\n') }}</pre>
+        </details>
         <el-alert
           v-if="!snapshot.complete"
           :title="t('ipBan.partialFile')"
@@ -152,6 +157,17 @@ watch(visible, (open) => {
 </script>
 
 <style scoped>
+.ban-cidrs {
+  margin-block: 10px;
+}
+
+.ban-cidrs pre {
+  max-height: 150px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .ban-bar {
   display: flex;
   flex-wrap: wrap;

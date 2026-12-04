@@ -54,13 +54,42 @@ public class IpAreaRuleService {
 
     public PageResult<IpAreaRuleDO> page(PageParam page, String ip, String status, String reason,
                                          String behaviorTag, Long minRequestCount, Long maxRequestCount,
-                                         Long siteId, String region) {
-        return mapper.selectPage(page, filter(ip, status, reason, behaviorTag, minRequestCount, maxRequestCount, siteId, region));
+                                         Long siteId, String region, Boolean blocked, Long banServerId, Boolean legacyBlocked) {
+        var query = filter(ip, status, reason, behaviorTag, minRequestCount, maxRequestCount, siteId, region);
+        applyBanFilter(query, blocked, banServerId);
+        if (Boolean.TRUE.equals(legacyBlocked)) query.eq(IpAreaRuleDO::getNginxBlocked, true);
+        return mapper.selectPage(page, query);
     }
 
     public List<IpAreaRuleDO> listFiltered(String ip, String status, String reason, String behaviorTag,
-                                         Long minRequestCount, Long maxRequestCount, Long siteId, String region) {
-        return mapper.selectList(filter(ip, status, reason, behaviorTag, minRequestCount, maxRequestCount, siteId, region));
+                                         Long minRequestCount, Long maxRequestCount, Long siteId, String region,
+                                         Boolean blocked, Long banServerId, Boolean legacyBlocked) {
+        var query = filter(ip, status, reason, behaviorTag, minRequestCount, maxRequestCount, siteId, region);
+        applyBanFilter(query, blocked, banServerId);
+        if (Boolean.TRUE.equals(legacyBlocked)) query.eq(IpAreaRuleDO::getNginxBlocked, true);
+        return mapper.selectList(query);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void clearLegacyMarks(List<String> ips) {
+        var normalized = ips.stream().map(RequestDetailServiceImpl::normalizeIp).distinct().toList();
+        Long tenant = SettingsServiceImpl.currentTenantId();
+        settings.lockForTenant(tenant);
+        requireExistingIps(tenant, normalized);
+        mapper.update(null, new LambdaUpdateWrapper<IpAreaRuleDO>()
+                .eq(IpAreaRuleDO::getTenantId, tenant)
+                .in(IpAreaRuleDO::getIp, normalized)
+                .set(IpAreaRuleDO::getNginxBlocked, false));
+    }
+
+    private void applyBanFilter(LambdaQueryWrapperX<IpAreaRuleDO> query, Boolean blocked, Long serverId) {
+        if (blocked == null) return;
+        String exact = "EXISTS (SELECT 1 FROM nl_server_blacklist_ip b JOIN nl_server s ON s.id=b.server_id AND s.tenant_id=b.tenant_id AND s.deleted=b'0' WHERE b.tenant_id=nl_ip_area_rule.tenant_id AND b.ip=nl_ip_area_rule.ip";
+        String range = "EXISTS (SELECT 1 FROM nl_server_blacklist_cidr c JOIN nl_server s ON s.id=c.server_id AND s.tenant_id=c.tenant_id AND s.deleted=b'0' WHERE c.tenant_id=nl_ip_area_rule.tenant_id AND OCTET_LENGTH(INET6_ATON(nl_ip_area_rule.ip))=OCTET_LENGTH(c.first_ip) AND INET6_ATON(nl_ip_area_rule.ip) BETWEEN c.first_ip AND c.last_ip";
+        String expression = serverId == null ? "(" + exact + ") OR " + range + "))"
+                : "(" + exact + " AND b.server_id={0}) OR " + range + " AND c.server_id={0}))";
+        if (serverId == null) query.apply((blocked ? "" : "NOT ") + expression);
+        else query.apply((blocked ? "" : "NOT ") + expression, serverId);
     }
 
     public Map<Long, List<IpAreaRuleMapper.SiteVisit>> visitedSites(List<IpAreaRuleDO> rows) {

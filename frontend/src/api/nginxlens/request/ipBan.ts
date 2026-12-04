@@ -5,6 +5,8 @@ export interface IpBanSnapshot {
   version: string
   ips: string[]
   complete: boolean
+  cidrs?: string[]
+  matchedCidrs?: string[]
 }
 
 export interface IpBanChange {
@@ -14,11 +16,29 @@ export interface IpBanChange {
   blocked: boolean
 }
 
+export interface IpBanSyncState {
+  serverId: string
+  name: string
+  readable: boolean | null
+  complete: boolean | null
+  syncedAt: number | null
+  reportedAt: number | null
+  version: string | null
+  confirmedVersion: string | null
+  error: string | null
+}
+
+export const getIpBanSyncStatus = (serverId?: string) =>
+  request.get<IpBanSyncState[]>({ url: '/nginxlens/ip-ban/sync-status', params: { serverId } })
+
+export const confirmIpBanReload = (serverId: string, version: string) =>
+  request.post<boolean>({ url: '/nginxlens/ip-ban/confirm-reload', data: { serverId, version } })
+
 export const getIpBanServers = (params: ServerPageParams) =>
   request.get<Pick<ServerVO, 'id' | 'name'>[]>({ url: '/nginxlens/ip-ban/servers', params })
 
-export const getIpBanOverview = (serverId: string) =>
-  request.get<IpBanSnapshot | null>({ url: '/nginxlens/ip-ban/overview', params: { serverId } })
+export const getIpBanOverview = (serverId: string, ip?: string) =>
+  request.get<IpBanSnapshot | null>({ url: '/nginxlens/ip-ban/overview', params: { serverId, ip } })
 
 export const changeIpBan = (data: IpBanChange) =>
   request.post<boolean>({ url: '/nginxlens/ip-ban/change', data })

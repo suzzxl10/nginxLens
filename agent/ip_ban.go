@@ -24,10 +24,13 @@ const maxBlacklistIPs = 10000
 var denyIP = regexp.MustCompile(`^deny[ \t]+([^ \t;]+)[ \t]*;[ \t]*(?:#.*)?$`)
 
 type blacklistReport struct {
-	Version  string        `json:"version,omitempty"`
-	IPs      []string      `json:"ips"`
-	Complete bool          `json:"complete"`
-	Result   *blacklistAck `json:"result,omitempty"`
+	Version    string        `json:"version,omitempty"`
+	IPs        []string      `json:"ips"`
+	Complete   bool          `json:"complete"`
+	CompleteV2 *bool         `json:"completeV2,omitempty"`
+	Result     *blacklistAck `json:"result,omitempty"`
+	CIDRs      []string      `json:"cidrs"`
+	Error      string        `json:"error,omitempty"`
 }
 
 type blacklistAck struct {
@@ -68,11 +71,20 @@ func (c *client) syncIPBan(ctx context.Context, path string, ack *blacklistAck) 
 	report := blacklistReport{IPs: []string{}, Result: ack}
 	if err == nil {
 		report.IPs, report.Complete = blacklistIPs(data)
-		if len(report.IPs) <= maxBlacklistIPs {
+		complete := blacklistComplete(data)
+		report.CompleteV2 = &complete
+		report.CIDRs = blacklistCIDRs(data)
+		if len(report.IPs)+len(report.CIDRs) <= maxBlacklistIPs {
 			report.Version = blacklistVersion(data)
 		} else {
 			report.IPs = []string{}
+			report.CIDRs = nil
+			report.Error = "too_many_ips"
 		}
+	} else if errors.Is(err, errBlacklistTooLarge) {
+		report.Error = "file_too_large"
+	} else {
+		report.Error = "unreadable"
 	}
 	var edit *blacklistEdit
 	if err := c.send(ctx, http.MethodPost, "/app-api/nginxlens/agent/blacklist-file", report, &edit); err != nil {
@@ -92,6 +104,8 @@ func blacklistVersion(data []byte) string {
 	return fmt.Sprintf("%x", sha256.Sum256(data))
 }
 
+var errBlacklistTooLarge = errors.New("黑名单超过 1 MiB")
+
 func readBlacklist(path string) ([]byte, os.FileInfo, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
@@ -110,10 +124,54 @@ func readBlacklist(path string) ([]byte, os.FileInfo, error) {
 		return nil, nil, errors.New("黑名单文件已变化")
 	}
 	data, err := io.ReadAll(io.LimitReader(file, maxBlacklistBytes+1))
-	if err != nil || len(data) > maxBlacklistBytes {
-		return nil, nil, errors.New("黑名单无法读取或超过 1 MiB")
+	if err != nil {
+		return nil, nil, errors.New("黑名单无法读取")
+	}
+	if len(data) > maxBlacklistBytes {
+		return nil, nil, errBlacklistTooLarge
 	}
 	return data, info, nil
+}
+
+func lineCIDR(line string) (netip.Prefix, bool) {
+	parts := denyIP.FindStringSubmatch(strings.TrimSpace(line))
+	if parts == nil {
+		return netip.Prefix{}, false
+	}
+	prefix, err := netip.ParsePrefix(parts[1])
+	return prefix, err == nil && !prefix.Addr().Is4In6()
+}
+
+func blacklistCIDRs(data []byte) []string {
+	seen := make(map[string]bool)
+	for _, line := range strings.Split(string(data), "\n") {
+		if prefix, ok := lineCIDR(line); ok {
+			seen[prefix.Masked().String()] = true
+		}
+	}
+	result := make([]string, 0, len(seen))
+	for cidr := range seen {
+		result = append(result, cidr)
+	}
+	sort.Strings(result)
+	return result
+}
+
+func blacklistComplete(data []byte) bool {
+	for _, line := range strings.Split(string(data), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		if _, ok := lineIP(line); ok {
+			continue
+		}
+		if _, ok := lineCIDR(line); ok {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 func lineIP(line string) (netip.Addr, bool) {
@@ -190,7 +248,7 @@ func applyBlacklistEdit(path string, data []byte, info os.FileInfo, edit blackli
 	}
 	next := []byte(result.String())
 	ips, _ := blacklistIPs(next)
-	if len(next) > maxBlacklistBytes || len(ips) > maxBlacklistIPs {
+	if len(next) > maxBlacklistBytes || len(ips)+len(blacklistCIDRs(next)) > maxBlacklistIPs {
 		return "failed"
 	}
 	if bytes.Equal(data, next) {

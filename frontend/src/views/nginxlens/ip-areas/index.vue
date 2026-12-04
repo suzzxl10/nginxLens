@@ -46,7 +46,11 @@
           <el-option v-for="site in sites" :key="site.id" :label="site.name" :value="site.id" />
         </el-select>
       </el-form-item>
-      <el-form-item class="ip-request-range" :label="t('ipAreas.requestCount')">
+      <el-form-item
+        v-show="moreFiltersVisible"
+        class="ip-request-range ip-advanced"
+        :label="t('ipAreas.requestCount')"
+      >
         <div class="ip-request-bounds">
           <el-input
             v-model="query.requestCount"
@@ -67,7 +71,7 @@
           />
         </div>
       </el-form-item>
-      <el-form-item :label="t('ipAreas.status')">
+      <el-form-item v-show="moreFiltersVisible" class="ip-advanced" :label="t('ipAreas.status')">
         <el-select v-model="query.status" clearable :placeholder="t('ipAreas.allStatuses')">
           <el-option
             v-for="status in ['normal', 'general', 'abnormal', 'unmarked']"
@@ -77,7 +81,11 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item :label="t('ipAreas.behaviorTags')">
+      <el-form-item
+        v-show="moreFiltersVisible"
+        class="ip-advanced"
+        :label="t('ipAreas.behaviorTags')"
+      >
         <el-select v-model="query.behaviorTag" clearable :placeholder="t('ipAreas.allTags')">
           <el-option
             v-for="tag in behaviorTags"
@@ -87,8 +95,18 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item :label="t('ipAreas.reason')">
+      <el-form-item v-show="moreFiltersVisible" class="ip-advanced" :label="t('ipAreas.reason')">
         <el-input v-model="query.reason" maxlength="500" clearable />
+      </el-form-item>
+      <el-form-item
+        v-if="canViewBans"
+        v-show="moreFiltersVisible"
+        class="ip-advanced"
+        :label="t('ipBan.legacyBlocked')"
+      >
+        <el-select v-model="query.legacyBlocked" clearable :placeholder="t('ipAreas.allStatuses')">
+          <el-option :label="t('ipBan.legacyBlocked')" :value="true" />
+        </el-select>
       </el-form-item>
       <el-form-item v-if="canViewBans" :label="t('ipBan.targetServer')">
         <el-select
@@ -110,6 +128,13 @@
           />
         </el-select>
       </el-form-item>
+      <el-form-item v-if="canViewBans" :label="t('ipAreas.nginxBlocked')">
+        <el-select v-model="query.blocked" clearable :placeholder="t('ipAreas.allBanStatuses')">
+          <el-option :label="t('ipAreas.blocked')" :value="true" />
+          <el-option :label="t('ipAreas.notBlocked')" :value="false" />
+        </el-select>
+        <span class="ip-ban-filter-hint">{{ t('ipBan.databaseFilterHint') }}</span>
+      </el-form-item>
       <el-form-item v-if="canViewBans" :label="t('ipBan.region')">
         <el-select v-model="query.region" clearable :placeholder="t('ipBan.allRegions')">
           <el-option :label="t('ipBan.foreign')" value="foreign" />
@@ -121,12 +146,64 @@
           t('common.query')
         }}</el-button>
         <el-button @click="resetSearch">{{ t('common.reset') }}</el-button>
+        <el-button
+          :aria-expanded="moreFiltersVisible"
+          @click="moreFiltersVisible = !moreFiltersVisible"
+        >
+          {{ t(moreFiltersVisible ? 'ipAreas.hideFilters' : 'ipAreas.moreFilters')
+          }}<template v-if="advancedFilterCount">（{{ advancedFilterCount }}）</template>
+          <Icon :icon="moreFiltersVisible ? 'ep:arrow-up' : 'ep:arrow-down'" />
+        </el-button>
       </div>
     </el-form>
     <section class="ip-results ip-surface">
+      <div v-if="canViewBans" class="ip-sync-status" role="status">
+        <span v-if="syncStatesFailed">{{ t('ipBan.syncFailed') }}</span>
+        <span v-else-if="!syncStates.length">{{ t('ipBan.noSyncServers') }}</span>
+        <span v-for="server in syncStates" :key="server.serverId">
+          {{ server.name }} ·
+          {{
+            t(
+              server.readable && server.reportedAt && syncClock - server.reportedAt < 20000
+                ? 'ipBan.syncOnline'
+                : 'ipBan.syncOffline'
+            )
+          }}
+          <template v-if="server.syncedAt">
+            · {{ t('ipBan.lastSync') }} {{ new Date(server.syncedAt).toLocaleString() }}</template
+          >
+          <template v-if="server.complete === false"> · {{ t('ipBan.syncPartial') }}</template>
+          <template v-if="server.error"> · {{ t('ipBan.errors.' + server.error) }}</template>
+          <template v-if="server.version && server.syncedAt">
+            ·
+            {{
+              t(
+                server.version === server.confirmedVersion
+                  ? 'ipBan.reloadConfirmed'
+                  : 'ipBan.reloadPending'
+              )
+            }}
+            <el-button
+              v-if="canUpdateBans && server.version !== server.confirmedVersion && server.readable"
+              link
+              type="primary"
+              @click="confirmReload(server)"
+              >{{ t('ipBan.confirmReload') }}</el-button
+            >
+          </template>
+        </span>
+      </div>
       <header class="ip-results-header">
         <h2>{{ t('ipAreas.records') }}</h2>
         <div v-if="canUpdate || canUpdateBans" class="ip-actions">
+          <el-button
+            v-if="canUpdate && canUpdateBans"
+            size="small"
+            :disabled="!selectedIps.length || loading || failed"
+            @click="clearLegacyMarks"
+          >
+            {{ t('ipBan.clearLegacy') }}
+          </el-button>
           <el-button
             v-if="canUpdateBans"
             size="small"
@@ -198,12 +275,28 @@
             <div class="ip-tags">
               <IpStatusTag :status="row.isNormal" />
               <el-tag
-                v-if="row.banStatuses?.length"
+                v-if="hasExactBan(row.banStatuses)"
                 size="small"
                 type="danger"
                 :title="formatBanStatuses(row.banStatuses)"
               >
-                {{ t('ipAreas.nginxBlocked') }}
+                {{ t('ipBan.inBlacklist') }}
+              </el-tag>
+              <el-tag
+                v-if="hasCidrBan(row.banStatuses)"
+                size="small"
+                type="warning"
+                :title="formatBanStatuses(row.banStatuses)"
+              >
+                {{ t('ipBan.cidrMatchTag') }}
+              </el-tag>
+              <el-tag
+                v-if="row.legacyBlocked"
+                size="small"
+                type="warning"
+                :title="t('ipBan.legacyHint')"
+              >
+                {{ t('ipBan.legacyBlocked') }}
               </el-tag>
             </div>
           </template>
@@ -320,8 +413,6 @@
             <el-select
               v-model="classificationServerIds"
               multiple
-              collapse-tags
-              collapse-tags-tooltip
               filterable
               remote
               :remote-method="loadBanServers"
@@ -350,15 +441,60 @@
                 <el-text v-if="target.snapshot === null" type="warning" size="small">{{
                   t('ipBan.noFile')
                 }}</el-text>
-                <el-switch
-                  v-else-if="!bulkBanIps.length"
-                  v-model="target.blocked"
-                  :loading="target.snapshot === undefined"
-                  :disabled="saving || !target.snapshot || !canUpdateBans"
-                  :active-text="t('ipAreas.blocked')"
-                  :inactive-text="target.snapshot ? t('ipAreas.notBlocked') : undefined"
-                  :aria-label="`${t('ipAreas.nginxBlocked')} ${banServerName(target.id)}`"
-                />
+                <el-text
+                  v-else-if="
+                    target.snapshot && !bulkBanIps.length && target.snapshot.matchedCidrs?.length
+                  "
+                  type="warning"
+                  size="small"
+                >
+                  {{ t('ipBan.cidrMatched', { cidrs: target.snapshot.matchedCidrs.join(', ') }) }}
+                </el-text>
+                <el-text
+                  v-else-if="
+                    target.snapshot &&
+                    !bulkBanIps.length &&
+                    !target.snapshot.complete &&
+                    !target.snapshot.ips.includes(classification.ip)
+                  "
+                  type="warning"
+                  size="small"
+                >
+                  {{ t('ipBan.unknownRule') }}
+                </el-text>
+                <template v-else-if="target.snapshot && !bulkBanIps.length">
+                  <el-text size="small">
+                    {{ t('ipBan.currentStatus') }}
+                    {{
+                      t(
+                        target.snapshot.ips.includes(classification.ip)
+                          ? 'ipAreas.blocked'
+                          : 'ipAreas.notBlocked'
+                      )
+                    }}
+                    <template
+                      v-if="target.blocked !== target.snapshot.ips.includes(classification.ip)"
+                    >
+                      → {{ t(target.blocked ? 'ipBan.willBlock' : 'ipBan.willUnblock') }}
+                    </template>
+                  </el-text>
+                  <el-button
+                    v-if="canUpdateBans"
+                    link
+                    type="primary"
+                    :disabled="saving"
+                    @click="toggleBanTarget(target)"
+                    >{{
+                      t(
+                        target.blocked !== target.snapshot.ips.includes(classification.ip)
+                          ? 'ipBan.cancelAction'
+                          : target.blocked
+                            ? 'ipBan.unblockAction'
+                            : 'ipBan.blockAction'
+                      )
+                    }}</el-button
+                  >
+                </template>
                 <el-text v-else-if="target.snapshot" size="small">
                   {{
                     t(
@@ -391,6 +527,9 @@
             type="warning"
             :closable="false"
           />
+          <p v-if="classificationBanEdits.length" class="ip-ban-hint">{{
+            t('ipBan.confirmHint')
+          }}</p>
         </template>
         <el-form-item v-if="editClassification" :label="t('ipAreas.reason')"
           ><el-input
@@ -413,7 +552,7 @@
             classificationBanLoading || (!editClassification && !classificationBanEdits.length)
           "
           @click="saveClassification"
-          >{{ t('common.save') }}</el-button
+          >{{ classificationSaveLabel }}</el-button
         >
       </template>
     </Dialog>
@@ -512,8 +651,14 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router'
 import * as api from '@/api/nginxlens/request'
-import { changeIpBan, getIpBanOverview, getIpBanServers } from '@/api/nginxlens/request/ipBan'
-import type { IpBanChange, IpBanSnapshot } from '@/api/nginxlens/request/ipBan'
+import {
+  changeIpBan,
+  confirmIpBanReload,
+  getIpBanOverview,
+  getIpBanServers,
+  getIpBanSyncStatus
+} from '@/api/nginxlens/request/ipBan'
+import type { IpBanChange, IpBanSnapshot, IpBanSyncState } from '@/api/nginxlens/request/ipBan'
 import { formatCount } from '../analytics/formatCount'
 import download from '@/utils/download'
 import CopyValueButton from '../analytics/components/CopyValueButton.vue'
@@ -530,7 +675,15 @@ const canUpdate = hasPermission(['nginxlens:settings:update'])
 const canUpdateBans = hasPermission(['nginxlens:ip-ban:update'])
 const canViewBans = canUpdateBans || hasPermission(['nginxlens:ip-ban:query'])
 const formatBanStatuses = (statuses: NonNullable<api.IpAreaRow['banStatuses']>) =>
-  statuses.map(({ serverName }) => serverName).join('\n')
+  statuses
+    .map(({ serverName, matchedCidr }) =>
+      matchedCidr ? `${serverName}: ${matchedCidr}` : serverName
+    )
+    .join('\n')
+const hasExactBan = (statuses: api.IpAreaRow['banStatuses']) =>
+  statuses?.some((status) => !status.matchedCidr)
+const hasCidrBan = (statuses: api.IpAreaRow['banStatuses']) =>
+  statuses?.some((status) => Boolean(status.matchedCidr))
 const canViewRequests =
   hasPermission(['nginxlens:request:query']) &&
   router.getRoutes().some((route) => route.path === '/nginxlens/request')
@@ -574,6 +727,8 @@ const query = reactive<{
   ip: string
   siteId?: string
   banServerId?: string
+  blocked?: boolean
+  legacyBlocked?: boolean
   region?: 'foreign' | 'unknown'
   requestCount: string
   maxRequestCount: string
@@ -591,11 +746,22 @@ const query = reactive<{
   pageNo: 1,
   pageSize: 50
 })
+const moreFiltersVisible = ref(false)
+const advancedFilterCount = computed(
+  () =>
+    Number(Boolean(query.requestCount.trim() || query.maxRequestCount.trim())) +
+    Number(Boolean(query.legacyBlocked)) +
+    Number(Boolean(query.status)) +
+    Number(Boolean(query.behaviorTag)) +
+    Number(Boolean(query.reason.trim()))
+)
 const filters = () => ({
   ip: query.ip.trim() || undefined,
   siteId: query.siteId || undefined,
   region: query.region || undefined,
   banServerId: query.banServerId || undefined,
+  blocked: typeof query.blocked === 'boolean' ? query.blocked : undefined,
+  legacyBlocked: query.legacyBlocked || undefined,
   requestCount: query.requestCount.trim() || undefined,
   maxRequestCount: query.maxRequestCount.trim() || undefined,
   reason: query.reason.trim() || undefined,
@@ -630,6 +796,40 @@ const loadSites = async (name = '') => {
   }
 }
 const appliedFilters = ref(filters())
+const syncStates = ref<IpBanSyncState[]>([])
+const syncStatesFailed = ref(false)
+const syncClock = ref(Date.now())
+let syncRequest = 0
+const loadSyncStates = async () => {
+  if (!canViewBans) return
+  const current = ++syncRequest
+  try {
+    const states = await getIpBanSyncStatus(appliedFilters.value.banServerId)
+    if (current !== syncRequest) return
+    syncStates.value = states
+    syncStatesFailed.value = false
+    syncClock.value = Date.now()
+  } catch {
+    if (current === syncRequest) syncStatesFailed.value = true
+  }
+}
+const confirmReload = async (server: IpBanSyncState) => {
+  if (!server.version) return
+  try {
+    await message.confirm(t('ipBan.confirmReloadQuestion', { server: server.name }))
+  } catch {
+    return
+  }
+  await confirmIpBanReload(server.serverId, server.version)
+  message.success(t('common.updateSuccess'))
+  await loadSyncStates()
+}
+let syncTimer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  void loadSyncStates()
+  syncTimer = setInterval(() => void loadSyncStates(), 10000)
+})
+onBeforeUnmount(() => clearInterval(syncTimer))
 const banServers = ref<Awaited<ReturnType<typeof getIpBanServers>>>([])
 const banServersLoading = ref(false)
 const banServersFailed = ref(false)
@@ -705,6 +905,10 @@ type BanTarget = {
   outcome?: 'written' | 'unconfirmed'
 }
 const classificationBanTargets = ref<BanTarget[]>([])
+const toggleBanTarget = (target: BanTarget) => {
+  target.blocked = !target.blocked
+  target.outcome = undefined
+}
 const bulkBanIps = ref<string[]>([])
 const editClassification = computed(() => canUpdate && !bulkBanIps.value.length)
 const classificationBanLoading = computed(() =>
@@ -738,6 +942,7 @@ const queryPage = () =>
     includeBanStatus: canViewBans || undefined
   })
 const load = async () => {
+  void loadSyncStates()
   const current = ++version
   loading.value = true
   try {
@@ -784,6 +989,8 @@ const resetSearch = () => {
     ip: '',
     siteId: undefined,
     banServerId: undefined,
+    blocked: undefined,
+    legacyBlocked: undefined,
     region: undefined,
     requestCount: '',
     maxRequestCount: '',
@@ -800,6 +1007,20 @@ const exportExcel = async () => {
   } finally {
     exporting.value = false
   }
+}
+const clearLegacyMarks = async () => {
+  if (!selectedIps.value.length || selectedIps.value.length > 100) {
+    message.warning(t('ipBan.noChange'))
+    return
+  }
+  try {
+    await message.confirm(t('ipBan.clearLegacyConfirm', { count: selectedIps.value.length }))
+  } catch {
+    return
+  }
+  await api.clearLegacyMarks(selectedIps.value)
+  message.success(t('common.updateSuccess'))
+  await load()
 }
 const importExcel = async (event: Event) => {
   const input = event.target as HTMLInputElement
@@ -842,10 +1063,17 @@ const classificationBanEdits = computed<IpBanChange[]>(() =>
       })
     : []
 )
+const classificationSaveLabel = computed(() => {
+  const edits = classificationBanEdits.value
+  if (!edits.length) return t('common.save')
+  if (edits.every((edit) => edit.blocked)) return t('ipBan.confirmBlock')
+  if (edits.every((edit) => !edit.blocked)) return t('ipBan.confirmUnblock')
+  return t('ipBan.confirmChanges')
+})
 const loadBanTarget = async (target: BanTarget) => {
   const ip = classification.ip
   const bulk = bulkBanIps.value.length > 0
-  const snapshot = await getIpBanOverview(target.id).catch(() => null)
+  const snapshot = await getIpBanOverview(target.id, bulk ? undefined : ip).catch(() => null)
   target.snapshot = snapshot
   target.blocked = bulk || Boolean(snapshot?.ips.includes(ip))
 }
@@ -933,8 +1161,12 @@ const saveClassification = async () => {
       }
     }
     if (!written) message.success(t('common.updateSuccess'))
-    classificationVisible.value = false
-    await load()
+    if (changedTargets.length) {
+      await Promise.all([...changedTargets.map(loadBanTarget), load()])
+    } else {
+      classificationVisible.value = false
+      await load()
+    }
   } finally {
     saving.value = false
   }
@@ -961,6 +1193,8 @@ watch(
       query.ip = ip.trim()
       query.siteId = undefined
       query.banServerId = undefined
+      query.blocked = undefined
+      query.legacyBlocked = undefined
       query.region = undefined
       query.requestCount = ''
       query.maxRequestCount = ''
@@ -1040,7 +1274,7 @@ watch(
 .ip-search {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
+  align-items: start;
   gap: 12px;
   padding: 18px 20px;
 }
@@ -1057,6 +1291,11 @@ watch(
 .ip-search-actions {
   grid-column: 1 / -1;
   justify-content: flex-end;
+  order: 2;
+}
+
+.ip-advanced {
+  order: 1;
 }
 
 .ip-request-bounds {
@@ -1088,10 +1327,16 @@ watch(
   overflow-wrap: anywhere;
 }
 
-@container (min-width: 480px) {
-  .ip-search-actions {
-    grid-column: -2 / -1;
-  }
+.ip-ban-hint {
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.ip-ban-filter-hint {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--el-text-color-secondary);
 }
 
 @container (min-width: 680px) {
@@ -1108,6 +1353,16 @@ watch(
 
 .ip-results {
   overflow: hidden;
+}
+
+.ip-sync-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 10px 20px;
+  font-size: 12px;
+  color: var(--workspace-muted);
+  border-bottom: 1px solid var(--workspace-line);
 }
 
 .ip-results-header {

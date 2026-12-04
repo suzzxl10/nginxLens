@@ -56,7 +56,8 @@ export interface IpAreaRow {
   requestCount: string
   siteNames: string[]
   sites?: IpAreaSite[]
-  banStatuses?: { serverName: string }[]
+  banStatuses?: { serverName: string; matchedCidr?: string | null }[]
+  legacyBlocked?: boolean
 }
 
 export type IpAreaSite = Pick<SiteVO, 'id' | 'name'>
@@ -65,6 +66,8 @@ interface IpAreaFilters {
   ip?: string
   siteId?: string
   banServerId?: string
+  blocked?: boolean
+  legacyBlocked?: boolean
   region?: 'foreign' | 'unknown'
   requestCount?: string
   maxRequestCount?: string
@@ -96,6 +99,9 @@ export const addIpBehaviorTags = (data: { ips: string[]; behaviorTags: string[] 
 
 export const setIpStatuses = (data: { ips: string[]; isNormal: IpStatus }) =>
   request.put<boolean>({ url: '/nginxlens/requests/ip-area/batch-status', data })
+
+export const clearLegacyMarks = (ips: string[]) =>
+  request.put<boolean>({ url: '/nginxlens/requests/ip-area/legacy-mark/clear', data: { ips } })
 
 export const exportIpAreas = (params: IpAreaFilters) =>
   request.download<Blob>({ url: '/nginxlens/requests/ip-area/excel', params })

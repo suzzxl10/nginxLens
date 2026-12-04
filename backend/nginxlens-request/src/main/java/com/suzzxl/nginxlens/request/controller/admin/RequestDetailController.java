@@ -37,7 +37,8 @@ public class RequestDetailController {
     public record IpAreaRow(String ip, String country, String area, Integer isNormal, String reason,
                             java.util.List<String> behaviorTags,
                             @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = com.fasterxml.jackson.databind.ser.std.ToStringSerializer.class)
-                            Long requestCount, List<IpAreaSite> sites, List<IpBanService.IpStatus> banStatuses) {
+                            Long requestCount, List<IpAreaSite> sites, List<IpBanService.IpStatus> banStatuses,
+                            Boolean legacyBlocked) {
         @JsonProperty("siteNames")
         public List<String> siteNames() {
             return sites.stream().map(IpAreaSite::name).toList();
@@ -82,7 +83,7 @@ public class RequestDetailController {
 
     @GetMapping("/ip-area/page")
     @PreAuthorize("@ss.hasPermission('nginxlens:settings:query') and "
-            + "(!#includeBanStatus or @ss.hasAnyPermissions('nginxlens:ip-ban:query', 'nginxlens:ip-ban:update'))")
+            + "((!#includeBanStatus and #blocked == null and #legacyBlocked == null) or @ss.hasAnyPermissions('nginxlens:ip-ban:query', 'nginxlens:ip-ban:update'))")
     @ApiAccessLog(enable = false)
     public CommonResult<PageResult<IpAreaRow>> ipAreas(
             @Valid PageParam page, @RequestParam(required = false) String ip,
@@ -92,9 +93,12 @@ public class RequestDetailController {
             @RequestParam(required = false) @PositiveOrZero Long maxRequestCount,
             @RequestParam(required = false) @Positive Long siteId,
             @RequestParam(required = false) @Positive Long banServerId,
+            @RequestParam(required = false) Boolean blocked,
+            @RequestParam(required = false) Boolean legacyBlocked,
             @RequestParam(required = false) @jakarta.validation.constraints.Pattern(regexp = "foreign|unknown") String region,
             @RequestParam(defaultValue = "false") boolean includeBanStatus) {
-        var result = ipRules.page(page, ip, status, reason, behaviorTag, requestCount, maxRequestCount, siteId, region);
+        ipBans.checkFilter(banServerId, blocked);
+        var result = ipRules.page(page, ip, status, reason, behaviorTag, requestCount, maxRequestCount, siteId, region, blocked, banServerId, legacyBlocked);
         var visitedSites = ipRules.visitedSites(result.getList());
         Map<String, List<IpBanService.IpStatus>> banStatuses = includeBanStatus
                 ? ipBans.ipStatuses(banServerId, result.getList().stream().map(IpAreaRuleDO::getIp).toList()) : Map.of();
@@ -105,7 +109,7 @@ public class RequestDetailController {
                                 ? java.util.List.of() : java.util.List.of(row.getBehaviorTags().split(",")),
                         row.getRequestCount(), visitedSites.getOrDefault(row.getId(), List.of()).stream()
                                 .map(site -> new IpAreaSite(site.siteId().toString(), site.name())).toList(),
-                        banStatuses.getOrDefault(row.getIp(), List.of())))
+                        banStatuses.getOrDefault(row.getIp(), List.of()), includeBanStatus ? row.getNginxBlocked() : null))
                 .toList(), result.getTotal()));
     }
 
@@ -137,6 +141,17 @@ public class RequestDetailController {
             List<@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 45) String> ips,
             @JsonProperty(value = "isNormal", required = true) Integer isNormal) {}
 
+    public record IpList(@jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(max = 100)
+            List<@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 45) String> ips) {}
+
+    @PutMapping("/ip-area/legacy-mark/clear")
+    @PreAuthorize("@ss.hasPermission('nginxlens:settings:update') and @ss.hasPermission('nginxlens:ip-ban:update')")
+    @ApiAccessLog(enable = false)
+    public CommonResult<Boolean> clearLegacyMarks(@Valid @RequestBody IpList request) {
+        ipRules.clearLegacyMarks(request.ips());
+        return success(true);
+    }
+
     @PutMapping("/ip-area/batch-status")
     @PreAuthorize("@ss.hasPermission('nginxlens:settings:update')")
     @ApiAccessLog(enable = false)
@@ -160,7 +175,8 @@ public class RequestDetailController {
     }
 
     @GetMapping("/ip-area/excel")
-    @PreAuthorize("@ss.hasPermission('nginxlens:settings:query')")
+    @PreAuthorize("@ss.hasPermission('nginxlens:settings:query') and "
+            + "((#blocked == null and #legacyBlocked == null) or @ss.hasAnyPermissions('nginxlens:ip-ban:query', 'nginxlens:ip-ban:update'))")
     @ApiAccessLog(enable = false)
     public void exportIpAreas(HttpServletResponse response, @RequestParam(required = false) String ip,
                               @RequestParam(required = false) String status,
@@ -169,8 +185,12 @@ public class RequestDetailController {
                               @RequestParam(required = false) @PositiveOrZero Long requestCount,
                               @RequestParam(required = false) @PositiveOrZero Long maxRequestCount,
                               @RequestParam(required = false) @Positive Long siteId,
+                              @RequestParam(required = false) @Positive Long banServerId,
+                              @RequestParam(required = false) Boolean blocked,
+                              @RequestParam(required = false) Boolean legacyBlocked,
                               @RequestParam(required = false) @jakarta.validation.constraints.Pattern(regexp = "foreign|unknown") String region) throws IOException {
-        var rows = ipRules.listFiltered(ip, status, reason, behaviorTag, requestCount, maxRequestCount, siteId, region);
+        ipBans.checkFilter(banServerId, blocked);
+        var rows = ipRules.listFiltered(ip, status, reason, behaviorTag, requestCount, maxRequestCount, siteId, region, blocked, banServerId, legacyBlocked);
         List<List<String>> headers = List.of(List.of("IP"), List.of("国家或地区"), List.of("完整归属地"),
                 List.of("状态"), List.of("原因"));
         List<List<Object>> values = rows.stream().map(row -> List.<Object>of(row.getIp(), row.getCountry(),

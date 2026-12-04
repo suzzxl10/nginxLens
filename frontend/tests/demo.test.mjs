@@ -28,7 +28,91 @@ test('demo filters, simulates bans and blocks unsupported operations', async () 
   })
   const snapshot = await request('/nginxlens/ip-ban/overview')
   assert.deepEqual(snapshot.data.ips, ['198.51.100.2'])
-  const unsupported = await request('/nginxlens/server/delete', { method: 'delete' })
+  const blocked = await request('/nginxlens/requests/ip-area/page', {
+    params: { banServerId: '1', blocked: true, pageNo: 1, pageSize: 50 }
+  })
+  assert.deepEqual(
+    blocked.data.list.map((row) => row.ip),
+    ['198.51.100.2', '203.0.113.3']
+  )
+  const unblocked = await request('/nginxlens/requests/ip-area/page', {
+    params: { banServerId: '1', blocked: false, pageNo: 1, pageSize: 50 }
+  })
+  assert.deepEqual(
+    unblocked.data.list.map((row) => row.ip),
+    ['192.0.2.1']
+  )
+  const createdSite = await request('/nginxlens/site/create', {
+    method: 'post',
+    data: JSON.stringify({ name: '演示新站点', domain: 'example.test' })
+  })
+  const siteList = await request('/nginxlens/site/page')
+  assert.ok(siteList.data.list.some((site) => site.id === createdSite.data))
+  const createdServer = await request('/nginxlens/server/create', {
+    method: 'post',
+    data: JSON.stringify({ name: '演示新服务器', description: '' })
+  })
+  const createdFormat = await request('/nginxlens/log-format/create', {
+    method: 'post',
+    data: JSON.stringify({ name: 'demo', content: '$remote_addr' })
+  })
+  const createdSource = await request('/nginxlens/source/create', {
+    method: 'post',
+    data: JSON.stringify({
+      siteId: createdSite.data,
+      serverId: createdServer.data,
+      path: '/var/log/nginx/access.log',
+      format: createdFormat.data,
+      historyMode: 'new_only'
+    })
+  })
+  const sourceList = await request('/nginxlens/source/page', {
+    params: { siteId: createdSite.data }
+  })
+  assert.ok(sourceList.data.list.some((source) => source.id === createdSource.data))
+  await request('/nginxlens/ip-ban/change', {
+    method: 'post',
+    data: JSON.stringify({ serverId: createdServer.data, ips: ['192.0.2.1'], blocked: true })
+  })
+  const otherServer = await request('/nginxlens/ip-ban/overview', {
+    params: { serverId: createdServer.data }
+  })
+  assert.deepEqual(otherServer.data.ips, ['192.0.2.1'])
+  assert.deepEqual((await request('/nginxlens/ip-ban/overview')).data.ips, ['198.51.100.2'])
+  const range = await request('/nginxlens/ip-ban/overview', {
+    params: { serverId: '1', ip: '203.0.113.3' }
+  })
+  assert.deepEqual(range.data.matchedCidrs, ['203.0.113.0/24'])
+  assert.equal(
+    (
+      await request('/nginxlens/ip-ban/confirm-reload', {
+        method: 'post',
+        data: JSON.stringify({ serverId: '1', version: 'old' })
+      })
+    ).code,
+    400
+  )
+  const stateBefore = await request('/nginxlens/ip-ban/sync-status', {
+    params: { serverId: createdServer.data }
+  })
+  const currentVersion = stateBefore.data[0].version
+  await request('/nginxlens/ip-ban/confirm-reload', {
+    method: 'post',
+    data: JSON.stringify({ serverId: createdServer.data, version: currentVersion })
+  })
+  const stateAfter = await request('/nginxlens/ip-ban/sync-status', {
+    params: { serverId: createdServer.data }
+  })
+  assert.equal(stateAfter.data[0].confirmedVersion, currentVersion)
+  await request('/nginxlens/requests/ip-area/legacy-mark/clear', {
+    method: 'put',
+    data: JSON.stringify({ ips: ['203.0.113.3'] })
+  })
+  const legacy = await request('/nginxlens/requests/ip-area/page', {
+    params: { legacyBlocked: true }
+  })
+  assert.equal(legacy.data.total, 0)
+  const unsupported = await request('/nginxlens/unsupported-operation', { method: 'delete' })
   assert.equal(unsupported.code, 400)
   exitDemo()
   assert.equal(storage.has('nginxlens-demo'), false)

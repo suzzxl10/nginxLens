@@ -145,3 +145,5 @@ Configure the agent's service URL, credentials, and optional ip2region data file
 ### License
 
 This project is licensed under the [MIT License](LICENSE). The frontend and third-party dependencies retain their original copyright and license notices, including [frontend/LICENSE](frontend/LICENSE) and the [ip2region license](agent/vendor/github.com/lionsoul2014/ip2region/binding/golang/LICENSE.md).
+
+[Linux.do](https://linux.do/)
