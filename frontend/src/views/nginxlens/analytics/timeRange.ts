@@ -1,3 +1,5 @@
+import type { AnalyticsCoverage, AnalyticsSeriesPoint } from '@/api/nginxlens/analytics'
+
 const dateFormatter = (timezone: string) =>
   new Intl.DateTimeFormat('en-CA', {
     timeZone: timezone,
@@ -45,6 +47,42 @@ export const dailyRange = (date: string, timezone: string) => ({
   startEpochMillis: dayStart(date, timezone),
   endEpochMillis: dayStart(shiftDate(date, 1), timezone)
 })
+
+export const dayPartTotals = (rows: AnalyticsSeriesPoint[], timeZone: string) => {
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hour: '2-digit',
+    hourCycle: 'h23',
+    numberingSystem: 'latn'
+  })
+  const totals = [0n, 0n, 0n, 0n]
+  for (const row of rows) {
+    const parts = formatter.formatToParts(row.bucketStartEpochMillis)
+    const hour = Number(parts.find((part) => part.type === 'hour')!.value)
+    const index = Math.floor(hour / 6)
+    totals[index] += BigInt(row.pageViewCount)
+  }
+  return totals
+}
+
+// 趋势仅展示已结束的分钟，无法确认覆盖的空档保留为空。
+export const minuteSlots = (
+  rows: AnalyticsSeriesPoint[],
+  end: number,
+  coverage?: AnalyticsCoverage
+) => {
+  const confirmed =
+    (coverage?.state === 'complete' || coverage?.state === 'no_traffic') &&
+    (coverage.collectedThroughEpochMillis ?? 0) >= end
+  const counts = new Map(rows.map((row) => [row.bucketStartEpochMillis, row.requestCount]))
+  return Array.from({ length: 30 }, (_, index) => {
+    const bucketStartEpochMillis = end - (30 - index) * 60_000
+    return {
+      bucketStartEpochMillis,
+      requestCount: counts.get(bucketStartEpochMillis) ?? (confirmed ? 0 : undefined)
+    }
+  })
+}
 
 export const periodRange = (
   period: 'today' | 'week' | 'month',

@@ -5,7 +5,11 @@
         ><h1>{{ t('workbench.sitesHeading') }}</h1></div
       >
     </header>
-    <WorkbenchCollectionMetrics kind="sites" :total="loading || loadError ? undefined : total" />
+    <WorkbenchCollectionMetrics
+      ref="collectionMetrics"
+      kind="sites"
+      :total="loading || loadError ? undefined : total"
+    />
     <section class="resource-list">
       <div class="site-toolbar">
         <el-form :inline="true" @submit.prevent="search">
@@ -172,8 +176,10 @@ const rules = computed(() => ({
     }
   ]
 }))
+const collectionMetrics = ref<InstanceType<typeof WorkbenchCollectionMetrics>>()
 let requestVersion = 0
 const loadSites = async () => {
+  void collectionMetrics.value?.load()
   const version = ++requestVersion
   const name = query.name.trim()
   loading.value = true

@@ -3,10 +3,8 @@ package com.suzzxl.nginxlens.collection.service;
 import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.suzzxl.framework.tenant.core.aop.TenantIgnore;
 import com.suzzxl.nginxlens.collection.controller.app.vo.AgentSourceConfigVO;
-import com.suzzxl.nginxlens.collection.dal.dataobject.AgentDO;
 import com.suzzxl.nginxlens.collection.dal.dataobject.LogFormatDO;
 import com.suzzxl.nginxlens.collection.dal.dataobject.LogSourceDO;
-import com.suzzxl.nginxlens.collection.dal.mysql.AgentMapper;
 import com.suzzxl.nginxlens.collection.dal.mysql.LogFormatMapper;
 import com.suzzxl.nginxlens.collection.dal.mysql.LogSourceMapper;
 import org.springframework.stereotype.Service;
@@ -19,12 +17,10 @@ import java.util.Map;
 
 @Service
 public class AgentConfigurationServiceImpl implements AgentConfigurationService {
-    private final AgentMapper agents;
     private final LogSourceMapper sources;
     private final LogFormatMapper formats;
 
-    public AgentConfigurationServiceImpl(AgentMapper agents, LogSourceMapper sources, LogFormatMapper formats) {
-        this.agents = agents;
+    public AgentConfigurationServiceImpl(LogSourceMapper sources, LogFormatMapper formats) {
         this.sources = sources;
         this.formats = formats;
     }
@@ -32,20 +28,16 @@ public class AgentConfigurationServiceImpl implements AgentConfigurationService 
     @Override
     @TenantIgnore
     @Transactional(readOnly = true, rollbackFor = Exception.class)
-    public List<AgentSourceConfigVO> getSources(Long serverId, String credential) {
-        if (serverId == null || credential == null || !credential.matches("^[A-Za-z0-9_-]{43}$")) return null;
-        AgentDO agent = agents.selectOne(new LambdaQueryWrapperX<AgentDO>()
-                .eq(AgentDO::getServerId, serverId)
-                .eq(AgentDO::getCredentialHash, AgentServiceImpl.hashCredential(credential))
-                .eq(AgentDO::getRevoked, false));
-        if (agent == null || agent.getTenantId() == null) return null;
+    public List<AgentSourceConfigVO> getSources(Long tenantId, Long serverId, boolean includePaused) {
         List<LogSourceDO> rows = sources.selectList(new LambdaQueryWrapperX<LogSourceDO>()
-                .eq(LogSourceDO::getTenantId, agent.getTenantId())
+                .eq(LogSourceDO::getTenantId, tenantId)
+                .eq(!includePaused, LogSourceDO::getPaused, false)
                 .eq(LogSourceDO::getServerId, serverId).orderByAsc(LogSourceDO::getId));
-        var contents = loadFormats(rows, agent.getTenantId());
+        var contents = loadFormats(rows, tenantId);
         List<AgentSourceConfigVO> result = new ArrayList<>();
         for (LogSourceDO source : rows) {
             AgentSourceConfigVO item = new AgentSourceConfigVO();
+            item.setPaused(source.getPaused());
             item.setId(source.getId().toString());
             item.setSiteId(source.getSiteId().toString());
             item.setPath(source.getPath());

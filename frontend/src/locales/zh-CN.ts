@@ -1,4 +1,13 @@
 export default {
+  version: {
+    current: '前端版本',
+    updateAvailable: '发现新版本',
+    newVersion: '发现新版本 {version}',
+    upToDate: '当前已是最新版本',
+    check: '检查更新',
+    checking: '正在检查更新',
+    retry: '检查失败，点击重试'
+  },
   adminList: {
     departments: '部门目录',
     selected: '已选择 {count} 项',
@@ -9,6 +18,16 @@ export default {
     loadError: '暂时无法加载列表'
   },
   ipBan: {
+    recheckAlreadyApplied: '名单当前已是目标状态，请核对并重载 Nginx。',
+    recheckReady: '名单已刷新，可再次确认执行。',
+    bulkExact: '已在单 IP 名单：{ips}',
+    bulkRanges: '命中 IP 段（不重复写入）：{ips}',
+    bulkNew: '准备新增：{ips}',
+    outcomeSummary: '本次结果：成功 {written} 台，未确认 {unconfirmed} 台。',
+    confirmVersionQuestion:
+      '确认已在服务器「{server}」校验并重载以下名单版本？\n{version}\n版本变化后需重新核对并重载。',
+    quickBlock: '拉黑',
+    retryUnconfirmed: '重新核对并重试',
     title: '黑名单',
     region: '国家或地区',
     allRegions: '全部地区',
@@ -66,6 +85,16 @@ export default {
     written: '名单已写入，请手动重载 Nginx。'
   },
   ipAreas: {
+    selectVisitSite: '请选择站点后查询',
+    detailsOff: '请求明细未开启',
+    noSavedVisit: '该站点没有已保存明细',
+    visitUnavailable: '暂时无法查询',
+    selectionHint: '已选 {count} 个，本页最多批量处理 100 个；翻页或重新查询会清除选择。',
+    reviewContext: '排查信息',
+    viewLogs: '查看该 IP 日志',
+    lastVisit: '最近访问（所选站点）',
+    loadingVisit: '查询中',
+    noVisit: '暂无已保存明细或无法查询',
     allSites: '全部站点',
     allTags: '全部标签',
     records: '归属地记录',
@@ -193,6 +222,7 @@ export default {
     noSketch: '去重数据不完整',
     change: '{value} 较昨天同时段',
     yesterday: '昨天',
+    liveGaps: '空档表示该分钟缺少已确认的数据',
     liveHint: '最近 30 个已结束分钟的请求数',
     perMinute: '次 / 分钟',
     seeLive: '看实时访问',
@@ -229,12 +259,14 @@ export default {
         missing: '所选范围缺少可确认的采集数据'
       },
       sources: '来源覆盖 {covered}/{total}',
+      diagnosis: '请检查日志来源、Agent 在线状态和采集进度；未覆盖区间的访问量尚不能确认。',
       through: '共同确认至 {time}',
       refreshError: '刷新失败，正在显示已加载的数据。'
     },
     updatedAt: '汇总最近更新：{time}',
     days: '天',
-    privacy: '默认仅保留汇总数据，请求明细需显式开启。',
+    privacy:
+      '默认关闭请求明细。系统仍保存汇总，长期保留客户端 IP、累计请求次数、访问站点关联及归属地和标记。这些 IP 数据不随明细到期清理。',
     refresh: '刷新',
     retry: '重试',
     selectSite: '选择站点',
@@ -403,7 +435,7 @@ export default {
       description: '在显式开启明细策略后筛选和查看请求。',
       export: '导出明细',
       disabled: '请求明细存储当前关闭',
-      disabledHint: '默认模式只保存汇总，不保存原始日志或逐条请求。',
+      disabledHint: '仍保存汇总和 IP 资料，包括累计次数与站点关联，不保存逐条请求。',
       search: '搜索 IP 或请求路径',
       allStatus: '全部状态码',
       filter: '筛选',
@@ -433,7 +465,9 @@ export default {
         '确认按已保存的保留期限清理过期汇总与请求明细？清理不可恢复，不删除服务器源日志。',
       cleanupResult: '已清理 {aggregate} 条汇总与 {details} 条请求明细。',
       lastCleanup: '最近清理：{time}，已删除 {aggregate} 条汇总与 {details} 条明细。',
-      cleanupPartial: '已达到单次清理上限，仍有过期数据待下次清理。',
+      cleanupPartial: '本次已达清理上限，系统每 5 分钟检查并继续清理。',
+      cleanupFailed: '本轮清理失败，系统将自动重试。请检查后端日志。',
+      backlog: '待清理 {count} 条，最早记录于 {time}。',
       cleanupLoadError: '最近清理结果加载失败。',
       title: '统计设置',
       description: '管理统计口径、数据保留与请求明细策略。',
@@ -447,7 +481,7 @@ export default {
       timezone: '统计时区',
       timezoneHint: '用于日报自然日边界',
       details: '请求明细存储',
-      detailsHint: '默认关闭，只保留汇总数据',
+      detailsHint: '明细默认关闭，IP 资料单独保留',
       storeDetails: '保存请求明细',
       storeDetailsHint: '开启前需要显式确认隐私和空间影响',
       detailRetention: '明细保留期限',
@@ -456,6 +490,8 @@ export default {
         '允许字段：请求时间、方法、去除查询参数的路径、状态码、客户端 IP 和请求耗时；不采集请求体、Cookie 或 Authorization。'
     },
     collection: {
+      troubleshooting:
+        '来源不可读时检查 Agent 日志、路径挂载和读取权限；解析失败时核对日志格式；批次积压时检查网络及中央服务。点击来源或服务器可进入对应页面。',
       progress: '采集状态',
       namesUnavailable: '部分来源路径或服务器名称加载失败，请检查后端版本和查询权限。',
       progressHint: '每 15 秒刷新，超过 2 分钟未上报时标记过期。',
@@ -514,6 +550,14 @@ export default {
     search: '搜索格式名称'
   },
   source: {
+    collectionState: '采集开关',
+    enabled: '已启用',
+    paused: '已停用',
+    pause: '停用',
+    resume: '恢复',
+    pauseConfirm:
+      '停用「{path}」？Agent 同步后停止读取，已生成的汇总仍会提交，历史数据按原期限保留。',
+    resumeConfirm: '恢复「{path}」？新版 Agent 会从已保存的位置继续，可能补采停用期间的日志。',
     userAgentHint: '浏览器、操作系统和设备识别需要日志包含 $http_user_agent。',
     userAgentMissing: '当前日志格式不含 $http_user_agent，这些分类将无法识别。',
     newOnlyHint: '首次接入时跳过已有内容；后续发现的新文件从头读取。',
@@ -552,6 +596,8 @@ export default {
     addFormat: '新建日志格式',
     formatName: '格式名称',
     formatContent: '格式内容',
+    invalidFormat:
+      '单行，最多 4096 字节，变量不可重复。必须包含 $remote_addr、$status、$time_local 或 $time_iso8601，以及 $request 或 $request_method 与 $uri。',
     formatHint:
       '格式必须与 Nginx 实际写入内容一致；来源由运行中的 Agent 读取，解析范围以 Agent 支持能力为准。',
     formatLoadError: '日志格式加载失败，请重试。',
@@ -569,6 +615,11 @@ export default {
     actions: '操作'
   },
   agent: {
+    serviceUrl: 'Agent 可访问的中央服务地址',
+    configExample: 'Agent 配置示例，请核对服务地址后保存为 config.json',
+    copyConfig: '复制配置',
+    configCopied: '配置已复制，请妥善保管其中的凭据。',
+    copyFailed: '复制失败，请手动选择配置内容。',
     title: 'Agent',
     serverId: '服务器 ID',
     status: '连接状态',
@@ -579,8 +630,8 @@ export default {
     heartbeatHint: '登记凭据不会自动安装 Agent；需在服务器部署并运行，心跳正常不代表采集完整。',
     rotate: '生成或轮换凭据',
     revoke: '撤销凭据',
-    rotateConfirm: '生成新凭据会立即使旧凭据失效，是否继续？',
-    revokeConfirm: '撤销后 Agent 将无法继续认证，是否继续？',
+    rotateConfirm: '为服务器「{server}」生成新凭据会立即使旧凭据失效，是否继续？',
+    revokeConfirm: '撤销服务器「{server}」的凭据后，Agent 将无法继续认证，是否继续？',
     states: {
       not_registered: '未登记',
       not_connected: '等待首次心跳',

@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import lombok.Data;
 import java.util.List;
 
-public record VisitorStatsRespVO(String timezone, List<Row> rows) {
+public record VisitorStatsRespVO(String timezone, List<Row> rows, ReportCoverageVO coverage) {
     @Data
     public static class Row {
         private String dimension;

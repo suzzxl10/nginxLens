@@ -56,6 +56,14 @@ public class LogSourceController {
         return success(true);
     }
 
+    @PutMapping("/pause")
+    @PreAuthorize("@ss.hasPermission('nginxlens:source:update')")
+    public CommonResult<Boolean> setPaused(@RequestParam Long id, @RequestParam Integer configVersion,
+                                           @RequestParam boolean paused) {
+        service.setPaused(id, configVersion, paused);
+        return success(true);
+    }
+
     @DeleteMapping("/delete")
     @PreAuthorize("@ss.hasPermission('nginxlens:source:delete')")
     public CommonResult<Boolean> delete(@RequestParam Long id, @RequestParam Integer configVersion) {

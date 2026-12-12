@@ -35,16 +35,15 @@ public class AgentConfigurationController {
     @TenantIgnore
     @ApiAccessLog(enable = false)
     public CommonResult<List<AgentSourceConfigVO>> sources(@RequestHeader("X-Agent-Id") Long serverId,
-            @RequestHeader("X-Agent-Token") String credential, HttpServletResponse response) {
+            @RequestHeader("X-Agent-Token") String credential,
+            @RequestHeader(value = "X-NginxLens-Source-Pause", defaultValue = "0") String pauseSupport,
+            HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store");
-        List<AgentSourceConfigVO> result = service.getSources(serverId, credential);
-        if (result == null) return error(401, "Agent 认证失败");
         var agent = credentials.authenticate(serverId, credential);
-        if (agent != null) {
-            String path = directories.requestedPath(agent.getTenantId(), serverId);
-            if (path != null) response.setHeader("X-NginxLens-Browse", path);
-        }
-        return success(result);
+        if (agent == null) return error(401, "Agent 认证失败");
+        String path = directories.requestedPath(agent.getTenantId(), serverId);
+        if (path != null) response.setHeader("X-NginxLens-Browse", path);
+        return success(service.getSources(agent.getTenantId(), serverId, "1".equals(pauseSupport)));
     }
 
     @PostMapping("/directories")

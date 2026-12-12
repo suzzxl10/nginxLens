@@ -5,7 +5,8 @@ import com.suzzxl.framework.apilog.core.annotation.ApiAccessLog;
 import com.suzzxl.framework.common.pojo.CommonResult;
 import com.suzzxl.framework.common.pojo.PageResult;
 import com.suzzxl.framework.common.pojo.PageParam;
-import com.suzzxl.framework.excel.core.util.ExcelUtils;
+import cn.idev.excel.FastExcelFactory;
+import com.suzzxl.framework.excel.core.handler.ColumnWidthMatchStyleStrategy;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
@@ -190,20 +191,41 @@ public class RequestDetailController {
                               @RequestParam(required = false) Boolean legacyBlocked,
                               @RequestParam(required = false) @jakarta.validation.constraints.Pattern(regexp = "foreign|unknown") String region) throws IOException {
         ipBans.checkFilter(banServerId, blocked);
-        var rows = ipRules.listFiltered(ip, status, reason, behaviorTag, requestCount, maxRequestCount, siteId, region, blocked, banServerId, legacyBlocked);
         List<List<String>> headers = List.of(List.of("IP"), List.of("国家或地区"), List.of("完整归属地"),
                 List.of("状态"), List.of("原因"));
-        List<List<Object>> values = rows.stream().map(row -> List.<Object>of(row.getIp(), row.getCountry(),
-                row.getArea(), row.getIsNormal() == null ? "" : row.getIsNormal() == 2 ? "一般" : row.getIsNormal() == 1 ? "正常" : "异常",
-                row.getReason() == null ? "" : row.getReason())).toList();
-        ExcelUtils.write(response, "ip-areas.xlsx", "IP归属地", headers, values);
+        // 框架动态表头的 write 需一次提供全部数据，沿用其 FastExcel 写入器分批填表。
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader("Content-Disposition", "attachment; filename=ip-areas.xlsx");
+        var sheet = FastExcelFactory.writerSheet("IP归属地").build();
+        var writer = FastExcelFactory.write(response.getOutputStream()).autoCloseStream(false)
+                .registerWriteHandler(new ColumnWidthMatchStyleStrategy()).head(headers).build();
+        boolean failed = true;
+        try {
+            Long beforeId = null;
+            while (true) {
+                var rows = ipRules.exportPage(beforeId, ip, status, reason, behaviorTag, requestCount,
+                        maxRequestCount, siteId, region, blocked, banServerId, legacyBlocked);
+                writer.write(rows.stream().map(row -> List.of(row.getIp(), row.getCountry(), row.getArea(),
+                        row.getIsNormal() == null ? "" : row.getIsNormal() == 2 ? "一般" : row.getIsNormal() == 1 ? "正常" : "异常",
+                        row.getReason() == null ? "" : row.getReason())).toList(), sheet);
+                if (rows.isEmpty()) break;
+                beforeId = rows.getLast().getId();
+            }
+            failed = false;
+        } finally {
+            writer.writeContext().finish(failed);
+            if (failed && !response.isCommitted()) response.reset();
+        }
     }
 
     @PostMapping("/ip-area/excel")
     @PreAuthorize("@ss.hasPermission('nginxlens:settings:update')")
     @ApiAccessLog(enable = false)
     public CommonResult<Integer> importIpAreas(@RequestParam("file") MultipartFile file) throws IOException {
-        return success(ipRules.importRows(ExcelUtils.read(file)));
+        if (file.isEmpty()) return success(0);
+        try (var input = file.getInputStream()) {
+            return success(ipRules.importRows(input));
+        }
     }
 
     @GetMapping("/policy")

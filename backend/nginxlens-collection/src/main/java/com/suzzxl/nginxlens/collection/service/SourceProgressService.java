@@ -44,7 +44,7 @@ public class SourceProgressService implements CollectionCoverage {
         long now = System.currentTimeMillis();
         for (var item : report.getSources()) {
             var source = available.get(item.getSourceId());
-            if (source == null || !Objects.equals(source.getConfigVersion(), item.getConfigVersion())
+            if (source == null || Boolean.TRUE.equals(source.getPaused()) || !Objects.equals(source.getConfigVersion(), item.getConfigVersion())
                     || item.getLastSuccessEpochMillis() > now + MAX_CLOCK_SKEW_MILLIS) continue;
             var row = new SourceProgressDO();
             row.setSourceId(source.getId()); row.setServerId(serverId); row.setTenantId(agent.getTenantId());

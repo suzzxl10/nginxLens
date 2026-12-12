@@ -90,6 +90,7 @@
 </template>
 <script setup lang="ts">
 import type { FormInstance } from 'element-plus'
+import { validLogFormat } from './validLogFormat'
 import * as api from '@/api/nginxlens/source'
 
 defineOptions({ name: 'NginxLensLogFormat' })
@@ -111,7 +112,14 @@ const formRef = ref<FormInstance>()
 const form = reactive({ name: '', content: '' })
 const rules = computed(() => ({
   name: [{ required: true, whitespace: true, message: t('source.required'), trigger: 'blur' }],
-  content: [{ required: true, whitespace: true, message: t('source.required'), trigger: 'blur' }]
+  content: [
+    { required: true, whitespace: true, message: t('source.required'), trigger: 'blur' },
+    {
+      validator: (_rule: unknown, value: string) => validLogFormat(value),
+      message: t('source.invalidFormat'),
+      trigger: 'blur'
+    }
+  ]
 }))
 const load = async () => {
   loading.value = true

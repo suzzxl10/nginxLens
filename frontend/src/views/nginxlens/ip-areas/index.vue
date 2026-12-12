@@ -3,7 +3,7 @@
     <header class="ip-heading">
       <h1><Icon icon="ep:location" aria-hidden="true" />{{ t('ipAreas.title') }}</h1>
       <div class="ip-actions">
-        <el-button v-if="canViewBans" :disabled="!query.banServerId" @click="openBanPanel">
+        <el-button v-if="canViewBans" @click="openBanPanel">
           {{ t('ipBan.title') }}
         </el-button>
         <el-button
@@ -115,13 +115,13 @@
           filterable
           remote
           :placeholder="t('analytics.allServers')"
-          :loading="banServersLoading"
-          :remote-method="loadBanServers"
-          :no-data-text="banServersFailed ? t('analytics.loadError') : undefined"
-          @visible-change="(visible) => visible && loadBanServers()"
+          :loading="serverOptions.loading"
+          :remote-method="serverOptions.load"
+          :no-data-text="serverOptions.failed ? t('analytics.loadError') : undefined"
+          @visible-change="(visible) => visible && serverOptions.load()"
         >
           <el-option
-            v-for="server in banServers"
+            v-for="server in serverOptions.list"
             :key="server.id"
             :label="server.name"
             :value="server.id"
@@ -157,6 +157,15 @@
       </div>
     </el-form>
     <section class="ip-results ip-surface">
+      <div v-if="activeFilters.length" class="ip-active-filters">
+        <el-tag
+          v-for="filter in activeFilters"
+          :key="filter.key"
+          closable
+          @close="clearAppliedFilter(filter.key)"
+          >{{ filter.label }}</el-tag
+        >
+      </div>
       <div v-if="canViewBans" class="ip-sync-status" role="status">
         <span v-if="syncStatesFailed">{{ t('ipBan.syncFailed') }}</span>
         <span v-else-if="!syncStates.length">{{ t('ipBan.noSyncServers') }}</span>
@@ -196,35 +205,14 @@
       <header class="ip-results-header">
         <h2>{{ t('ipAreas.records') }}</h2>
         <div v-if="canUpdate || canUpdateBans" class="ip-actions">
-          <el-button
-            v-if="canUpdate && canUpdateBans"
-            size="small"
-            :disabled="!selectedIps.length || loading || failed"
-            @click="clearLegacyMarks"
-          >
-            {{ t('ipBan.clearLegacy') }}
-          </el-button>
-          <el-button
-            v-if="canUpdateBans"
-            size="small"
-            type="danger"
-            plain
-            :disabled="!selectedIps.length || loading || failed"
-            @click="openBulkBan"
-          >
-            {{ t('ipBan.block') }}
-          </el-button>
-          <el-button
-            v-show="canUpdate"
-            v-for="action in batchActions"
-            :key="action"
-            size="small"
-            :disabled="failed || loading || batchSaving || !selectedIps.length"
-            @click="openBatch(action)"
-          >
-            {{ t('ipAreas.' + action)
-            }}<span v-if="selectedIps.length">（{{ selectedIps.length }}）</span>
-          </el-button>
+          <IpAreaBatchActions
+            :selected-ips="selectedIps"
+            :can-update="canUpdate"
+            :can-update-bans="canUpdateBans"
+            :disabled="failed || loading"
+            @block="classificationDialog?.openBan($event)"
+            @changed="load"
+          />
         </div>
       </header>
       <div v-if="failed" class="ip-error" role="alert">
@@ -324,15 +312,25 @@
         >
           <template #default="{ row }">
             <el-button
+              v-if="canUpdateBans"
+              link
+              type="danger"
+              @click="classificationDialog?.openBan([row.ip])"
+              >{{ t('ipBan.quickBlock') }}</el-button
+            >
+            <el-button
               v-if="canUpdate"
               link
               type="primary"
               @click="edit(row.ip, row.country, row.area)"
               >{{ t('action.edit') }}</el-button
             >
-            <el-button link type="primary" @click="classify(row as api.IpAreaRow)">{{
-              t('ipAreas.classify')
-            }}</el-button>
+            <el-button
+              link
+              type="primary"
+              @click="classificationDialog?.classify(row as api.IpAreaRow)"
+              >{{ t('ipAreas.classify') }}</el-button
+            >
           </template>
         </el-table-column>
       </el-table>
@@ -373,230 +371,46 @@
         </el-button>
       </template>
     </Dialog>
+    <IpAreaClassification
+      v-if="canUpdate || canUpdateBans"
+      ref="classificationDialog"
+      :can-update="canUpdate"
+      :can-view-bans="canViewBans"
+      :can-update-bans="canUpdateBans"
+      :can-view-requests="canViewRequests"
+      :site-id="appliedFilters.siteId"
+      :server-id="query.banServerId"
+      :server-options="serverOptions"
+      :load="load"
+      @open-requests="openRequests"
+      @synced="loadSyncStates"
+    />
     <Dialog
-      v-model="classificationVisible"
-      :title="t(bulkBanIps.length ? 'ipBan.block' : 'ipAreas.classify')"
-      width="min(520px, calc(100vw - 32px))"
-      :close-on-click-modal="false"
-      :close-on-press-escape="!saving"
-      :show-close="!saving"
+      v-model="banServerPickerVisible"
+      :title="t('ipBan.title')"
+      width="min(440px, calc(100vw - 32px))"
     >
-      <el-form label-position="top" @submit.prevent="saveClassification">
-        <el-form-item
-          v-if="bulkBanIps.length"
-          :label="t('ipBan.blockCount', { count: bulkBanIps.length })"
-        >
-          <span class="ip-ban-addresses">{{ bulkBanIps.join(', ') }}</span>
-        </el-form-item>
-        <el-form-item v-else label="IP"
-          ><el-input :model-value="classification.ip" disabled
-        /></el-form-item>
-        <el-form-item v-if="editClassification" :label="t('ipAreas.status')">
-          <el-radio-group v-model="classification.status" :disabled="saving">
-            <el-radio v-for="(_, status) in statusValues" :key="status" :value="status">
-              {{ t('ipAreas.' + status) }}
-            </el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item v-if="editClassification" :label="t('ipAreas.behaviorTags')">
-          <el-select v-model="classification.behaviorTags" multiple clearable :disabled="saving">
-            <el-option
-              v-for="tag in behaviorTags"
-              :key="tag"
-              :label="t('ipAreas.tags.' + tag)"
-              :value="tag"
-            />
-          </el-select>
-        </el-form-item>
-        <template v-if="canViewBans">
-          <el-form-item :label="t('ipBan.targetServer')">
-            <el-select
-              v-model="classificationServerIds"
-              multiple
-              filterable
-              remote
-              :remote-method="loadBanServers"
-              :loading="banServersLoading"
-              :disabled="saving"
-              :placeholder="t('source.selectServer')"
-              :no-data-text="banServersFailed ? t('analytics.loadError') : undefined"
-              @visible-change="(visible) => visible && loadBanServers()"
-            >
-              <el-option
-                v-for="server in banServers"
-                :key="server.id"
-                :label="server.name"
-                :value="server.id"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item v-if="classificationBanTargets.length" :label="t('ipAreas.nginxBlocked')">
-            <div class="ip-ban-targets">
-              <div
-                v-for="target in classificationBanTargets"
-                :key="target.id"
-                class="ip-ban-target"
-              >
-                <span>{{ banServerName(target.id) }}</span>
-                <el-text v-if="target.snapshot === null" type="warning" size="small">{{
-                  t('ipBan.noFile')
-                }}</el-text>
-                <el-text
-                  v-else-if="
-                    target.snapshot && !bulkBanIps.length && target.snapshot.matchedCidrs?.length
-                  "
-                  type="warning"
-                  size="small"
-                >
-                  {{ t('ipBan.cidrMatched', { cidrs: target.snapshot.matchedCidrs.join(', ') }) }}
-                </el-text>
-                <el-text
-                  v-else-if="
-                    target.snapshot &&
-                    !bulkBanIps.length &&
-                    !target.snapshot.complete &&
-                    !target.snapshot.ips.includes(classification.ip)
-                  "
-                  type="warning"
-                  size="small"
-                >
-                  {{ t('ipBan.unknownRule') }}
-                </el-text>
-                <template v-else-if="target.snapshot && !bulkBanIps.length">
-                  <el-text size="small">
-                    {{ t('ipBan.currentStatus') }}
-                    {{
-                      t(
-                        target.snapshot.ips.includes(classification.ip)
-                          ? 'ipAreas.blocked'
-                          : 'ipAreas.notBlocked'
-                      )
-                    }}
-                    <template
-                      v-if="target.blocked !== target.snapshot.ips.includes(classification.ip)"
-                    >
-                      → {{ t(target.blocked ? 'ipBan.willBlock' : 'ipBan.willUnblock') }}
-                    </template>
-                  </el-text>
-                  <el-button
-                    v-if="canUpdateBans"
-                    link
-                    type="primary"
-                    :disabled="saving"
-                    @click="toggleBanTarget(target)"
-                    >{{
-                      t(
-                        target.blocked !== target.snapshot.ips.includes(classification.ip)
-                          ? 'ipBan.cancelAction'
-                          : target.blocked
-                            ? 'ipBan.unblockAction'
-                            : 'ipBan.blockAction'
-                      )
-                    }}</el-button
-                  >
-                </template>
-                <el-text v-else-if="target.snapshot" size="small">
-                  {{
-                    t(
-                      targetIpsToAdd(target.snapshot).length
-                        ? 'ipBan.pendingWrite'
-                        : 'ipAreas.blocked'
-                    )
-                  }}
-                </el-text>
-                <Icon v-else icon="ep:loading" class="is-loading" />
-                <el-text
-                  v-if="target.outcome"
-                  :type="target.outcome === 'written' ? 'success' : 'danger'"
-                  size="small"
-                >
-                  {{
-                    t(
-                      target.outcome === 'written'
-                        ? 'ipBan.serverWritten'
-                        : 'ipBan.serverUnconfirmed'
-                    )
-                  }}
-                </el-text>
-              </div>
-            </div>
-          </el-form-item>
-          <el-alert
-            v-if="classificationBanTargets.some((target) => target.snapshot?.complete === false)"
-            :title="t('ipBan.partialFile')"
-            type="warning"
-            :closable="false"
-          />
-          <p v-if="classificationBanEdits.length" class="ip-ban-hint">{{
-            t('ipBan.confirmHint')
-          }}</p>
-        </template>
-        <el-form-item v-if="editClassification" :label="t('ipAreas.reason')"
-          ><el-input
-            v-model="classification.reason"
-            type="textarea"
-            :rows="3"
-            maxlength="500"
-            show-word-limit
-            :disabled="saving"
-        /></el-form-item>
-      </el-form>
+      <el-select
+        v-model="banPanelServerId"
+        filterable
+        remote
+        :remote-method="serverOptions.load"
+        :loading="serverOptions.loading"
+        :placeholder="t('source.selectServer')"
+        @visible-change="(open) => open && serverOptions.load()"
+      >
+        <el-option
+          v-for="server in serverOptions.list"
+          :key="server.id"
+          :label="server.name"
+          :value="server.id"
+        />
+      </el-select>
       <template #footer>
-        <el-button :disabled="saving" @click="classificationVisible = false">{{
-          t('common.cancel')
+        <el-button @click="banServerPickerVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :disabled="!banPanelServerId" @click="showBanPanel">{{
+          t('common.ok')
         }}</el-button>
-        <el-button
-          type="primary"
-          :loading="saving"
-          :disabled="
-            classificationBanLoading || (!editClassification && !classificationBanEdits.length)
-          "
-          @click="saveClassification"
-          >{{ classificationSaveLabel }}</el-button
-        >
-      </template>
-    </Dialog>
-    <Dialog
-      v-model="batchVisible"
-      :title="t('ipAreas.' + batchAction)"
-      width="min(520px, calc(100vw - 32px))"
-      :close-on-click-modal="false"
-      :close-on-press-escape="!batchSaving"
-      :show-close="!batchSaving"
-    >
-      <el-form label-position="top" @submit.prevent="saveBatch">
-        <el-form-item :label="t('ipAreas.' + batchAction + 'Count', { count: batchIps.length })">
-          <el-radio-group
-            v-if="batchAction === 'batchStatus'"
-            v-model="batchStatus"
-            :disabled="batchSaving"
-          >
-            <el-radio v-for="(_, status) in statusValues" :key="status" :value="status">
-              {{ t('ipAreas.' + status) }}
-            </el-radio>
-          </el-radio-group>
-          <el-select v-else v-model="batchTags" multiple clearable :disabled="batchSaving">
-            <el-option
-              v-for="tag in behaviorTags"
-              :key="tag"
-              :label="t('ipAreas.tags.' + tag)"
-              :value="tag"
-            />
-          </el-select>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button :disabled="batchSaving" @click="batchVisible = false">{{
-          t('common.cancel')
-        }}</el-button>
-        <el-button
-          type="primary"
-          :disabled="!canSaveBatch"
-          :loading="batchSaving"
-          @click="saveBatch"
-        >
-          {{ t('common.save') }}
-        </el-button>
       </template>
     </Dialog>
     <Dialog
@@ -652,13 +466,14 @@
 import { useRoute, useRouter } from 'vue-router'
 import * as api from '@/api/nginxlens/request'
 import {
-  changeIpBan,
   confirmIpBanReload,
-  getIpBanOverview,
-  getIpBanServers,
-  getIpBanSyncStatus
+  getIpBanSyncStatus,
+  type IpBanSyncState
 } from '@/api/nginxlens/request/ipBan'
-import type { IpBanChange, IpBanSnapshot, IpBanSyncState } from '@/api/nginxlens/request/ipBan'
+import IpAreaBatchActions from './IpAreaBatchActions.vue'
+import IpAreaClassification from './IpAreaClassification.vue'
+import { behaviorTags } from './ipAreaOptions'
+import { useIpAreaFilters } from './useIpAreaFilters'
 import { formatCount } from '../analytics/formatCount'
 import download from '@/utils/download'
 import CopyValueButton from '../analytics/components/CopyValueButton.vue'
@@ -687,115 +502,28 @@ const hasCidrBan = (statuses: api.IpAreaRow['banStatuses']) =>
 const canViewRequests =
   hasPermission(['nginxlens:request:query']) &&
   router.getRoutes().some((route) => route.path === '/nginxlens/request')
-const statusValues = { unmarked: null, normal: 1, general: 2, abnormal: 0 } as const
-type StatusKey = keyof typeof statusValues
 const selectedIps = ref<string[]>([])
-const batchIps = ref<string[]>([])
-const batchActions = ['batchStatus', 'batchTags'] as const
-const batchAction = ref<(typeof batchActions)[number]>('batchTags')
-const batchStatus = ref<StatusKey>()
-const batchTags = ref<string[]>([])
-const batchVisible = ref(false)
-const batchSaving = ref(false)
-const canSaveBatch = computed(() =>
-  batchAction.value === 'batchStatus' ? batchStatus.value !== undefined : batchTags.value.length > 0
-)
-const openBatch = (action: (typeof batchActions)[number]) => {
-  batchAction.value = action
-  batchIps.value = [...selectedIps.value]
-  batchStatus.value = undefined
-  batchTags.value = []
-  batchVisible.value = true
-}
-const saveBatch = async () => {
-  if (!canUpdate || batchSaving.value || !canSaveBatch.value || !batchIps.value.length) return
-  batchSaving.value = true
-  try {
-    if (batchAction.value === 'batchStatus' && batchStatus.value !== undefined) {
-      await api.setIpStatuses({ ips: batchIps.value, isNormal: statusValues[batchStatus.value] })
-    } else {
-      await api.addIpBehaviorTags({ ips: batchIps.value, behaviorTags: batchTags.value })
-    }
-    batchVisible.value = false
-    message.success(t('common.updateSuccess'))
-    await load()
-  } finally {
-    batchSaving.value = false
-  }
-}
-const query = reactive<{
-  ip: string
-  siteId?: string
-  banServerId?: string
-  blocked?: boolean
-  legacyBlocked?: boolean
-  region?: 'foreign' | 'unknown'
-  requestCount: string
-  maxRequestCount: string
-  reason: string
-  behaviorTag?: string
-  status: 'normal' | 'abnormal' | 'general' | 'unmarked' | ''
-  pageNo: number
-  pageSize: number
-}>({
-  ip: '',
-  requestCount: '',
-  maxRequestCount: '',
-  reason: '',
-  status: '',
-  pageNo: 1,
-  pageSize: 50
-})
-const moreFiltersVisible = ref(false)
-const advancedFilterCount = computed(
-  () =>
-    Number(Boolean(query.requestCount.trim() || query.maxRequestCount.trim())) +
-    Number(Boolean(query.legacyBlocked)) +
-    Number(Boolean(query.status)) +
-    Number(Boolean(query.behaviorTag)) +
-    Number(Boolean(query.reason.trim()))
-)
-const filters = () => ({
-  ip: query.ip.trim() || undefined,
-  siteId: query.siteId || undefined,
-  region: query.region || undefined,
-  banServerId: query.banServerId || undefined,
-  blocked: typeof query.blocked === 'boolean' ? query.blocked : undefined,
-  legacyBlocked: query.legacyBlocked || undefined,
-  requestCount: query.requestCount.trim() || undefined,
-  maxRequestCount: query.maxRequestCount.trim() || undefined,
-  reason: query.reason.trim() || undefined,
-  status: query.status || undefined,
-  behaviorTag: query.behaviorTag || undefined
-})
-const sites = ref<Awaited<ReturnType<typeof api.getIpAreaSites>>>([])
-const sitesLoading = ref(false)
-const sitesFailed = ref(false)
+const classificationDialog = ref<InstanceType<typeof IpAreaClassification>>()
+const {
+  query,
+  appliedFilters,
+  activeFilters,
+  clearAppliedFilter,
+  moreFiltersVisible,
+  advancedFilterCount,
+  sites,
+  sitesLoading,
+  sitesFailed,
+  loadSites,
+  requestSiteId,
+  serverOptions,
+  applyIp,
+  resetSearch,
+  search
+} = useIpAreaFilters(() => load())
 const requestSiteVisible = ref(false)
-const requestSiteId = ref('')
 const requestIp = ref('')
 const visitedSites = ref<api.IpAreaSite[]>([])
-let siteRequest = 0
-const loadSites = async (name = '') => {
-  const current = ++siteRequest
-  sitesLoading.value = true
-  sitesFailed.value = false
-  try {
-    const result = await api.getIpAreaSites({ pageNo: 1, pageSize: 50, name: name.trim() })
-    if (current !== siteRequest) return
-    const selected = sites.value.filter(
-      (site) =>
-        (site.id === query.siteId || site.id === requestSiteId.value) &&
-        !result.some((option) => option.id === site.id)
-    )
-    sites.value = [...selected, ...result]
-  } catch {
-    if (current === siteRequest) sitesFailed.value = true
-  } finally {
-    if (current === siteRequest) sitesLoading.value = false
-  }
-}
-const appliedFilters = ref(filters())
 const syncStates = ref<IpBanSyncState[]>([])
 const syncStatesFailed = ref(false)
 const syncClock = ref(Date.now())
@@ -830,41 +558,26 @@ onMounted(() => {
   syncTimer = setInterval(() => void loadSyncStates(), 10000)
 })
 onBeforeUnmount(() => clearInterval(syncTimer))
-const banServers = ref<Awaited<ReturnType<typeof getIpBanServers>>>([])
-const banServersLoading = ref(false)
-const banServersFailed = ref(false)
-const classificationServerIds = ref<string[]>([])
-let banServerRequest = 0
-const loadBanServers = async (name = '') => {
-  const current = ++banServerRequest
-  banServersLoading.value = true
-  banServersFailed.value = false
-  try {
-    const result = await getIpBanServers({ pageNo: 1, pageSize: 50, name: name.trim() })
-    if (current !== banServerRequest) return
-    const selected = banServers.value.filter(
-      (server) =>
-        (server.id === query.banServerId || classificationServerIds.value.includes(server.id)) &&
-        !result.some((option) => option.id === server.id)
-    )
-    banServers.value = [...selected, ...result]
-    return result
-  } catch {
-    if (current === banServerRequest) banServersFailed.value = true
-  } finally {
-    if (current === banServerRequest) banServersLoading.value = false
-  }
-}
 const banPanelVisible = ref(false)
+const banServerPickerVisible = ref(false)
 const banPanelServerId = ref('')
 const banPanelServerName = ref('')
-const banServerName = (id: string) =>
-  banServers.value.find((server) => server.id === id)?.name || id
 const openBanPanel = () => {
   const serverId = query.banServerId
-  if (!serverId) return
+  if (!serverId) {
+    banPanelServerId.value = ''
+    banServerPickerVisible.value = true
+    void serverOptions.load()
+    return
+  }
   banPanelServerId.value = serverId
-  banPanelServerName.value = banServerName(serverId)
+  showBanPanel()
+}
+const showBanPanel = () => {
+  const serverId = banPanelServerId.value
+  if (!serverId) return
+  banServerPickerVisible.value = false
+  banPanelServerName.value = serverOptions.name(serverId)
   banPanelVisible.value = true
 }
 const goToRequests = (ip: string, siteId: string) =>
@@ -897,42 +610,6 @@ const exporting = ref(false)
 const importing = ref(false)
 const fileInput = ref<HTMLInputElement>()
 const form = reactive({ ip: '', country: '', area: '' })
-const classificationVisible = ref(false)
-type BanTarget = {
-  id: string
-  snapshot: IpBanSnapshot | null | undefined
-  blocked: boolean
-  outcome?: 'written' | 'unconfirmed'
-}
-const classificationBanTargets = ref<BanTarget[]>([])
-const toggleBanTarget = (target: BanTarget) => {
-  target.blocked = !target.blocked
-  target.outcome = undefined
-}
-const bulkBanIps = ref<string[]>([])
-const editClassification = computed(() => canUpdate && !bulkBanIps.value.length)
-const classificationBanLoading = computed(() =>
-  classificationBanTargets.value.some((target) => target.snapshot === undefined)
-)
-const behaviorTags = [
-  'malicious_crawler',
-  'brute_force',
-  'vulnerability_scan',
-  'sensitive_path',
-  'request_flood',
-  'other'
-]
-const classification = reactive<{
-  behaviorTags: string[]
-  ip: string
-  status: StatusKey
-  reason: string
-}>({
-  ip: '',
-  status: 'unmarked',
-  reason: '',
-  behaviorTags: []
-})
 let version = 0
 const queryPage = () =>
   api.getIpAreaPage({
@@ -958,48 +635,6 @@ const load = async () => {
     if (current === version) loading.value = false
   }
 }
-const applySearch = () => {
-  query.pageNo = 1
-  appliedFilters.value = filters()
-  void load()
-}
-const search = () => {
-  const min = query.requestCount.trim()
-  const max = query.maxRequestCount.trim()
-  if (
-    [min, max].some(
-      (value) => value && (!/^\d{1,19}$/.test(value) || BigInt(value) > 9223372036854775807n)
-    )
-  ) {
-    message.warning(t('ipAreas.invalidRequestCount'))
-    return
-  }
-  if (min && max && BigInt(min) > BigInt(max)) {
-    message.warning(t('ipAreas.invalidRequestCountRange'))
-    return
-  }
-  if (route.query.ip !== undefined) {
-    const { ip: _ip, ...nextQuery } = route.query
-    void router.replace({ query: nextQuery, hash: route.hash })
-  }
-  applySearch()
-}
-const resetSearch = () => {
-  Object.assign(query, {
-    ip: '',
-    siteId: undefined,
-    banServerId: undefined,
-    blocked: undefined,
-    legacyBlocked: undefined,
-    region: undefined,
-    requestCount: '',
-    maxRequestCount: '',
-    status: '',
-    behaviorTag: undefined,
-    reason: ''
-  })
-  search()
-}
 const exportExcel = async () => {
   exporting.value = true
   try {
@@ -1007,20 +642,6 @@ const exportExcel = async () => {
   } finally {
     exporting.value = false
   }
-}
-const clearLegacyMarks = async () => {
-  if (!selectedIps.value.length || selectedIps.value.length > 100) {
-    message.warning(t('ipBan.noChange'))
-    return
-  }
-  try {
-    await message.confirm(t('ipBan.clearLegacyConfirm', { count: selectedIps.value.length }))
-  } catch {
-    return
-  }
-  await api.clearLegacyMarks(selectedIps.value)
-  message.success(t('common.updateSuccess'))
-  await load()
 }
 const importExcel = async (event: Event) => {
   const input = event.target as HTMLInputElement
@@ -1046,131 +667,6 @@ const edit = (ip: string, country: string, area: string) => {
   Object.assign(form, { ip, country, area })
   visible.value = true
 }
-const statusKey = (value: api.IpAreaRow['isNormal']) =>
-  value === null ? 'unmarked' : value === 2 ? 'general' : value === 1 ? 'normal' : 'abnormal'
-const targetIpsToAdd = (snapshot: IpBanSnapshot) =>
-  bulkBanIps.value.filter((ip) => !snapshot.ips.includes(ip))
-const classificationBanEdits = computed<IpBanChange[]>(() =>
-  canUpdateBans
-    ? classificationBanTargets.value.flatMap(({ id, snapshot, blocked }) => {
-        if (!snapshot) return []
-        const ips = bulkBanIps.value.length
-          ? targetIpsToAdd(snapshot)
-          : blocked !== snapshot.ips.includes(classification.ip)
-            ? [classification.ip]
-            : []
-        return ips.length ? [{ serverId: id, version: snapshot.version, ips, blocked }] : []
-      })
-    : []
-)
-const classificationSaveLabel = computed(() => {
-  const edits = classificationBanEdits.value
-  if (!edits.length) return t('common.save')
-  if (edits.every((edit) => edit.blocked)) return t('ipBan.confirmBlock')
-  if (edits.every((edit) => !edit.blocked)) return t('ipBan.confirmUnblock')
-  return t('ipBan.confirmChanges')
-})
-const loadBanTarget = async (target: BanTarget) => {
-  const ip = classification.ip
-  const bulk = bulkBanIps.value.length > 0
-  const snapshot = await getIpBanOverview(target.id, bulk ? undefined : ip).catch(() => null)
-  target.snapshot = snapshot
-  target.blocked = bulk || Boolean(snapshot?.ips.includes(ip))
-}
-watch([classificationVisible, classificationServerIds], ([open, ids]) => {
-  const previous = new Map(classificationBanTargets.value.map((target) => [target.id, target]))
-  classificationBanTargets.value =
-    open && canViewBans
-      ? ids.map((id) => previous.get(id) ?? { id, snapshot: undefined, blocked: false })
-      : []
-  for (const target of classificationBanTargets.value) {
-    if (!previous.has(target.id)) void loadBanTarget(target)
-  }
-})
-const openClassification = () => {
-  classificationBanTargets.value = []
-  classificationServerIds.value = query.banServerId ? [query.banServerId] : []
-  classificationVisible.value = true
-  if (canViewBans && !classificationServerIds.value.length) {
-    const selection = classificationServerIds.value
-    void loadBanServers().then((servers) => {
-      if (
-        servers?.length === 1 &&
-        classificationVisible.value &&
-        classificationServerIds.value === selection
-      ) {
-        classificationServerIds.value = [servers[0].id]
-      }
-    })
-  }
-}
-const openBulkBan = () => {
-  if (selectedIps.value.length > 100) {
-    message.warning(t('ipBan.noChange'))
-    return
-  }
-  bulkBanIps.value = [...selectedIps.value]
-  openClassification()
-}
-const classify = ({ ip, isNormal, reason, behaviorTags }: api.IpAreaRow) => {
-  Object.assign(classification, {
-    ip,
-    status: statusKey(isNormal),
-    reason: reason || '',
-    behaviorTags: [...(behaviorTags ?? [])]
-  })
-  bulkBanIps.value = []
-  openClassification()
-}
-const saveClassification = async () => {
-  if (saving.value || classificationBanLoading.value) return
-  const edits = classificationBanEdits.value
-  if (!editClassification.value && !edits.length) return
-  saving.value = true
-  try {
-    const targets = classificationBanTargets.value
-    const outcomes = await Promise.allSettled(edits.map(changeIpBan))
-    const byId = new Map(edits.map((edit, index) => [edit.serverId, outcomes[index]]))
-    const changedTargets = targets.filter((target) => byId.has(target.id))
-    for (const target of changedTargets) {
-      const outcome = byId.get(target.id)
-      target.outcome =
-        outcome?.status === 'fulfilled' && outcome.value === true ? 'written' : 'unconfirmed'
-    }
-    const written = changedTargets.some((target) => target.outcome === 'written')
-    const incomplete =
-      changedTargets.some((target) => target.outcome === 'unconfirmed') ||
-      Boolean(bulkBanIps.value.length && targets.some((target) => !target.snapshot))
-    if (written) message.success(t('ipBan.written'))
-    if (incomplete) {
-      await Promise.all([...changedTargets.map(loadBanTarget), load()])
-      return
-    }
-    if (editClassification.value) {
-      const saved = await api
-        .classifyIp({
-          ip: classification.ip,
-          isNormal: statusValues[classification.status],
-          reason: classification.reason,
-          behaviorTags: classification.behaviorTags
-        })
-        .catch(() => false)
-      if (!saved) {
-        if (written) await Promise.all([...changedTargets.map(loadBanTarget), load()])
-        return
-      }
-    }
-    if (!written) message.success(t('common.updateSuccess'))
-    if (changedTargets.length) {
-      await Promise.all([...changedTargets.map(loadBanTarget), load()])
-    } else {
-      classificationVisible.value = false
-      await load()
-    }
-  } finally {
-    saving.value = false
-  }
-}
 const save = async () => {
   if (saving.value || !form.ip.trim() || !form.country.trim() || !form.area.trim()) return
   saving.value = true
@@ -1190,18 +686,7 @@ watch(
   ([active, ip], [wasActive]) => {
     if (!active) return
     if (typeof ip === 'string' && ip.trim()) {
-      query.ip = ip.trim()
-      query.siteId = undefined
-      query.banServerId = undefined
-      query.blocked = undefined
-      query.legacyBlocked = undefined
-      query.region = undefined
-      query.requestCount = ''
-      query.maxRequestCount = ''
-      query.status = ''
-      query.behaviorTag = undefined
-      query.reason = ''
-      applySearch()
+      applyIp(ip.trim())
       return
     }
     if (!wasActive) void load()
@@ -1306,33 +791,6 @@ watch(
   gap: 8px;
 }
 
-.ip-ban-targets {
-  display: grid;
-  width: 100%;
-  max-height: 190px;
-  overflow: auto;
-}
-
-.ip-ban-target {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 12px;
-  align-items: center;
-  overflow-wrap: anywhere;
-}
-
-.ip-ban-addresses {
-  max-height: 90px;
-  overflow: auto;
-  overflow-wrap: anywhere;
-}
-
-.ip-ban-hint {
-  margin: 8px 0;
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-
 .ip-ban-filter-hint {
   font-size: 12px;
   line-height: 1.4;
@@ -1353,6 +811,14 @@ watch(
 
 .ip-results {
   overflow: hidden;
+}
+
+.ip-active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--workspace-line);
 }
 
 .ip-sync-status {

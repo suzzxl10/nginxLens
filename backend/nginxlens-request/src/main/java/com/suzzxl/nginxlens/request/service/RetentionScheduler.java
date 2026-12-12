@@ -17,10 +17,16 @@ public class RetentionScheduler {
     public RetentionScheduler(SettingsService settings, RetentionService retention) { this.settings = settings; this.retention = retention; }
 
     @Scheduled(cron = "${nginxlens.retention.cron:0 15 3 * * *}", zone = "UTC")
-    public void cleanup() {
+    public void cleanup() { run(false); }
+
+    @Scheduled(fixedDelay = 300_000, initialDelay = 300_000)
+    public void resume() { run(true); }
+
+    private void run(boolean retryOnly) {
         for (SettingsDO policy : settings.getAllTenants()) {
-            try { retention.cleanupTenant(policy.getTenantId()); }
-            catch (RuntimeException ex) {
+            try {
+                if (!retryOnly || retention.needsRetry(policy.getTenantId())) retention.cleanupTenant(policy.getTenantId());
+            } catch (RuntimeException ex) {
                 // 只记录错误类型；不记录SQL参数、IP、请求路径或响应内容。
                 LOG.warn("保留期清理失败，租户={}，错误类型={}", policy.getTenantId(), ex.getClass().getSimpleName());
             }

@@ -10,6 +10,7 @@
 .wb-panel {
   min-width: 0;
   padding: 22px 24px;
+  border: 1px solid var(--workspace-line);
   border-radius: var(--workspace-panel-radius);
   background: var(--workspace-surface);
   box-shadow: var(--workspace-shadow);

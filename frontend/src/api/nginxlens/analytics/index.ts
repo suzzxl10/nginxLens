@@ -76,7 +76,7 @@ export interface VisitorStatsRow {
 }
 
 export const getVisitorStats = (params: AnalyticsOverviewParams) =>
-  request.get<{ timezone: string; rows: VisitorStatsRow[] }>({
+  request.get<{ timezone: string; rows: VisitorStatsRow[]; coverage?: AnalyticsCoverage }>({
     url: '/nginxlens/analytics/visitors',
     params
   })

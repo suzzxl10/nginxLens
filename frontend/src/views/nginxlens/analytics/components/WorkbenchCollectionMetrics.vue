@@ -21,6 +21,8 @@ let version = 0
 async function load() {
   const current = ++version
   if (!allowed) return
+  rows.value = undefined
+  failed.value = false
   try {
     const result = await getCollectionProgress()
     if (current === version) {
@@ -34,7 +36,7 @@ async function load() {
     }
   }
 }
-onMounted(load)
+defineExpose({ load })
 onBeforeUnmount(() => {
   version++
 })

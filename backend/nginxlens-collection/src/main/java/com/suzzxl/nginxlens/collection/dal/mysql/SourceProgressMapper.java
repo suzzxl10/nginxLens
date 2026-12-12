@@ -28,7 +28,7 @@ public interface SourceProgressMapper extends BaseMapperX<SourceProgressDO> {
     String CURRENT_SOURCES = """
         FROM nl_log_source s LEFT JOIN nl_source_progress p ON p.source_id=s.id AND p.tenant_id=s.tenant_id
           AND p.server_id=s.server_id AND p.config_version=s.config_version AND p.deleted=0
-        WHERE s.tenant_id=#{tenantId} AND s.deleted=0
+        WHERE s.tenant_id=#{tenantId} AND s.deleted=0 AND s.paused=0
         <if test="siteId != null">AND s.site_id=#{siteId}</if>
         <if test="serverId != null">AND s.server_id=#{serverId}</if>
         """;

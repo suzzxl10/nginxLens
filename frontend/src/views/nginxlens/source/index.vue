@@ -75,42 +75,98 @@
         <el-button link type="primary" @click="loadSources">{{ t('source.retry') }}</el-button>
       </div>
       <el-table v-else v-loading="loading" :data="sources" row-key="id">
-        <el-table-column prop="siteName" :label="t('source.site')" min-width="140" />
-        <el-table-column prop="serverName" :label="t('source.server')" min-width="140" />
+        <el-table-column v-if="compact" :label="t('source.title')" min-width="180">
+          <template #default="{ row }">
+            <strong>{{ row.siteName }} · {{ row.serverName }}</strong>
+            <div class="source-path">{{ row.path }}</div>
+            <el-tag :type="row.paused ? 'info' : 'success'" size="small" effect="plain">
+              {{ t(row.paused ? 'source.paused' : 'source.enabled') }}
+            </el-tag>
+            <small>{{ formatName(row.format) }} · v{{ row.configVersion }}</small>
+            <div
+              ><small>{{ formatDate(row.createTime) }}</small></div
+            >
+          </template>
+        </el-table-column>
         <el-table-column
-          prop="path"
-          :label="t('source.logPath')"
-          min-width="220"
+          v-if="!compact"
+          prop="siteName"
+          :label="t('source.site')"
+          min-width="112"
           show-overflow-tooltip
         />
-        <el-table-column :label="t('source.format')" min-width="160">
+        <el-table-column
+          v-if="!compact"
+          prop="serverName"
+          :label="t('source.server')"
+          min-width="112"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          v-if="!compact"
+          prop="path"
+          :label="t('source.logPath')"
+          min-width="185"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          v-if="!compact"
+          :label="t('source.format')"
+          min-width="128"
+          show-overflow-tooltip
+        >
           <template #default="{ row }">{{ formatName(row.format) }}</template>
         </el-table-column>
-        <el-table-column prop="configVersion" :label="t('source.configVersion')" width="110" />
+        <el-table-column v-if="!compact" :label="t('source.collectionState')" width="102">
+          <template #default="{ row }">
+            <el-tag :type="row.paused ? 'info' : 'success'" effect="plain">
+              {{ t(row.paused ? 'source.paused' : 'source.enabled') }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column
+          v-if="!compact"
+          prop="configVersion"
+          :label="t('source.configVersion')"
+          width="90"
+        />
+        <el-table-column
+          v-if="!compact"
           prop="createTime"
           :label="t('common.createTime')"
           :formatter="dateFormatter"
           min-width="180"
         />
-        <el-table-column :label="t('source.actions')" width="140">
+        <el-table-column :label="t('source.actions')" :width="compact ? 90 : 190" fixed="right">
           <template #default="{ row }">
-            <el-button
-              link
-              type="primary"
-              v-hasPermi="['nginxlens:source:update']"
-              @click="openEdit(row as SourceApi.LogSourceVO)"
-            >
-              {{ t('source.edit') }}
-            </el-button>
-            <el-button
-              link
-              type="danger"
-              v-hasPermi="['nginxlens:source:delete']"
-              @click="remove(row as SourceApi.LogSourceVO)"
-            >
-              {{ t('source.delete') }}
-            </el-button>
+            <div :class="{ 'source-actions-compact': compact }">
+              <el-button
+                link
+                type="primary"
+                v-hasPermi="['nginxlens:source:update']"
+                @click="openEdit(row as SourceApi.LogSourceVO)"
+              >
+                {{ t('source.edit') }}
+              </el-button>
+              <el-button
+                link
+                type="primary"
+                v-hasPermi="['nginxlens:source:update']"
+                :loading="changingId === row.id"
+                :disabled="!!changingId"
+                @click="togglePaused(row as SourceApi.LogSourceVO)"
+              >
+                {{ t(row.paused ? 'source.resume' : 'source.pause') }}
+              </el-button>
+              <el-button
+                link
+                type="danger"
+                v-hasPermi="['nginxlens:source:delete']"
+                @click="remove(row as SourceApi.LogSourceVO)"
+              >
+                {{ t('source.delete') }}
+              </el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -136,6 +192,13 @@
         label-position="top"
         @submit.prevent="save"
       >
+        <el-alert
+          v-if="!form.id"
+          :title="t('analytics.privacy')"
+          type="info"
+          :closable="false"
+          class="mb-4"
+        />
         <el-form-item :label="t('source.site')" prop="siteId">
           <el-select
             v-model="form.siteId"
@@ -249,7 +312,8 @@
 <script setup lang="ts">
 import type { FormInstance } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
-import { dateFormatter } from '@/utils/formatTime'
+import { useMediaQuery } from '@vueuse/core'
+import { dateFormatter, formatDate } from '@/utils/formatTime'
 import * as SourceApi from '@/api/nginxlens/source'
 import * as SiteApi from '@/api/nginxlens/site'
 import * as ServerApi from '@/api/nginxlens/server'
@@ -257,6 +321,7 @@ import SourceDirectoryPicker from './SourceDirectoryPicker.vue'
 
 defineOptions({ name: 'NginxLensSource' })
 const { t } = useI18n()
+const compact = useMediaQuery('(max-width: 860px)')
 const message = useMessage()
 const route = useRoute()
 const router = useRouter()
@@ -490,6 +555,25 @@ const save = async () => {
     saving.value = false
   }
 }
+const changingId = ref('')
+const togglePaused = async (row: SourceApi.LogSourceVO) => {
+  if (changingId.value) return
+  try {
+    await message.confirm(
+      t(row.paused ? 'source.resumeConfirm' : 'source.pauseConfirm', { path: row.path })
+    )
+  } catch {
+    return
+  }
+  changingId.value = row.id
+  try {
+    await SourceApi.setSourcePaused(row.id, row.configVersion, !row.paused)
+    message.success(t('common.updateSuccess'))
+  } finally {
+    changingId.value = ''
+    await loadSources()
+  }
+}
 const remove = async (row: SourceApi.LogSourceVO) => {
   try {
     await message.confirm(t('source.deleteConfirm', { path: row.path }))
@@ -563,6 +647,19 @@ onBeforeUnmount(() => {
 <style scoped>
 .source-error {
   color: var(--el-color-danger);
+}
+
+.source-path {
+  overflow-wrap: anywhere;
+}
+
+.source-actions-compact {
+  display: grid;
+  gap: 6px;
+}
+
+.source-actions-compact .el-button {
+  margin: 0;
 }
 
 .source-filter-select {

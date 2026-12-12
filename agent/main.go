@@ -27,8 +27,11 @@ type source struct {
 	FormatContent string `json:"formatContent"`
 	HistoryMode   string `json:"historyMode"`
 	ConfigVersion int    `json:"configVersion"`
+	Paused        bool   `json:"paused,omitempty"`
 	Directory     string `json:"directory,omitempty"`
 }
+
+const sourcesPath = "/app-api/nginxlens/agent/sources"
 
 func (s source) checkpointKey() string {
 	if s.Directory != "" {
@@ -99,6 +102,12 @@ func (c *client) sendWithHeader(ctx context.Context, method, path string, payloa
 	}
 	req.Header.Set("X-Agent-Id", c.id)
 	req.Header.Set("X-Agent-Token", c.token)
+	limit := int64(1024 * 1024)
+	if path == sourcesPath {
+		req.Header.Set("X-NginxLens-Source-Pause", "1")
+		// 1024 个来源可能各带 4096 字节格式、路径及 JSON 转义。
+		limit = 32 * 1024 * 1024
+	}
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -114,7 +123,7 @@ func (c *client) sendWithHeader(ctx context.Context, method, path string, payloa
 		Code *int            `json:"code"`
 		Data json.RawMessage `json:"data"`
 	}
-	if err := json.NewDecoder(io.LimitReader(res.Body, 1024*1024)).Decode(&body); err != nil || body.Code == nil {
+	if err := json.NewDecoder(io.LimitReader(res.Body, limit)).Decode(&body); err != nil || body.Code == nil {
 		return errors.New("中央服务响应无效")
 	}
 	if *body.Code != 0 {

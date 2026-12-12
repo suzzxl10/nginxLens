@@ -22,6 +22,7 @@ export interface LogSourceVO {
   path: string
   format: string
   historyMode: string
+  paused: boolean
   configVersion: number
   createTime: number
 }
@@ -46,6 +47,8 @@ export const createSource = (data: LogSourceSave) =>
   request.post<string>({ url: '/nginxlens/source/create', data })
 export const updateSource = (data: LogSourceSave) =>
   request.put<boolean>({ url: '/nginxlens/source/update', data })
+export const setSourcePaused = (id: string, configVersion: number, paused: boolean) =>
+  request.put<boolean>({ url: '/nginxlens/source/pause', params: { id, configVersion, paused } })
 export const deleteSource = (id: string, configVersion: number) =>
   request.delete<boolean>({ url: '/nginxlens/source/delete', params: { id, configVersion } })
 

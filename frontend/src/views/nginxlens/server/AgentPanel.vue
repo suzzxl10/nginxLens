@@ -24,6 +24,14 @@
       <div v-if="credential" class="agent-credential">
         <p>{{ t('agent.once') }}</p>
         <el-input :model-value="credential" readonly type="textarea" :rows="2" />
+        <p>{{ t('agent.configExample') }}</p>
+        <el-input
+          v-model="serviceUrl"
+          :aria-label="t('agent.serviceUrl')"
+          :placeholder="t('agent.serviceUrl')"
+        />
+        <el-input :model-value="configExample" readonly type="textarea" :rows="6" />
+        <el-button link type="primary" @click="copyConfig">{{ t('agent.copyConfig') }}</el-button>
       </div>
       <p>{{ t('agent.heartbeatHint') }}</p>
     </div>
@@ -61,7 +69,29 @@ const loadError = ref(false)
 const serverId = ref('')
 const serverName = ref('')
 const credential = ref('')
+const serviceUrl = ref(window.location.origin)
 const status = ref<AgentApi.AgentStatus>()
+const message = useMessage()
+const configExample = computed(() =>
+  JSON.stringify(
+    {
+      url: serviceUrl.value.trim(),
+      contextPath: import.meta.env.VITE_BASE_PATH === '/nginxlens/' ? '/nginxlens' : '',
+      agentId: serverId.value,
+      agentToken: credential.value
+    },
+    null,
+    2
+  )
+)
+const copyConfig = async () => {
+  try {
+    await navigator.clipboard.writeText(configExample.value)
+    message.success(t('agent.configCopied'))
+  } catch {
+    message.warning(t('agent.copyFailed'))
+  }
+}
 const clear = () => {
   credential.value = ''
   serverId.value = ''
@@ -90,7 +120,11 @@ const open = async (id: string, name: string) => {
 defineExpose({ open })
 const rotate = async () => {
   try {
-    await ElMessageBox.confirm(t('agent.rotateConfirm'), t('agent.title'), { type: 'warning' })
+    await ElMessageBox.confirm(
+      t('agent.rotateConfirm', { server: serverName.value }),
+      t('agent.title'),
+      { type: 'warning' }
+    )
   } catch {
     return
   }
@@ -106,7 +140,11 @@ const rotate = async () => {
 }
 const revoke = async () => {
   try {
-    await ElMessageBox.confirm(t('agent.revokeConfirm'), t('agent.title'), { type: 'warning' })
+    await ElMessageBox.confirm(
+      t('agent.revokeConfirm', { server: serverName.value }),
+      t('agent.title'),
+      { type: 'warning' }
+    )
   } catch {
     return
   }

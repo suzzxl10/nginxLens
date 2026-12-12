@@ -41,6 +41,12 @@
         :closable="false"
         show-icon
       />
+      <el-alert
+        :title="t('analytics.collection.troubleshooting')"
+        type="info"
+        :closable="false"
+        show-icon
+      />
       <div v-if="error" class="progress-error" role="alert"
         >{{ t(lastLoaded ? 'analytics.coverage.refreshError' : 'analytics.loadError') }}
         <el-button link @click="load">{{ t('analytics.retry') }}</el-button></div

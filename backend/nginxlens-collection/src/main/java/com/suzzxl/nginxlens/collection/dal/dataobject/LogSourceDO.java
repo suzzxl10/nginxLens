@@ -20,5 +20,6 @@ public class LogSourceDO extends TenantBaseDO {
     @TableField("log_format")
     private String format;
     private String historyMode;
+    private Boolean paused;
     private Integer configVersion;
 }

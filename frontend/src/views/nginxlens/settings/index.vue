@@ -121,7 +121,10 @@
               /><small>{{ t('analytics.days') }}</small></el-form-item
             ></div
           >
-          <div class="privacy-box">{{ t('analytics.settings.fields') }}</div>
+          <div class="privacy-box">
+            <p>{{ t('analytics.privacy') }}</p>
+            <p>{{ t('analytics.settings.fields') }}</p>
+          </div>
           <p v-if="dirty" class="save-hint">{{ t('analytics.settings.saveHint') }}</p>
         </article>
       </div>
@@ -156,7 +159,23 @@
               details: latestCleanup.detailsDeleted
             })
           }}
-          <strong v-if="latestCleanup.partial">{{ t('analytics.settings.cleanupPartial') }}</strong>
+          <strong v-if="latestCleanup.failed" class="cleanup-error" role="alert">
+            {{ t('analytics.settings.cleanupFailed') }}
+          </strong>
+          <strong v-else-if="latestCleanup.partial">{{
+            t('analytics.settings.cleanupPartial')
+          }}</strong>
+          <span v-if="latestCleanup.expiredCount && latestCleanup.oldestExpiredEpochMillis != null">
+            {{
+              t('analytics.settings.backlog', {
+                count: latestCleanup.expiredCount > 100000 ? '100000+' : latestCleanup.expiredCount,
+                time: new Date(latestCleanup.oldestExpiredEpochMillis).toLocaleString()
+              })
+            }}
+          </span>
+          <el-button v-if="latestCleanup.partial" link @click="loadCleanup">{{
+            t('common.reload')
+          }}</el-button>
         </p>
       </div>
       <el-button
@@ -366,6 +385,7 @@ const cleanup = async () => {
   cleaning.value = true
   try {
     const result = await cleanupExpired()
+    cleanupError.value = false
     latestCleanup.value = result
     message.success(
       t('analytics.settings.cleanupResult', {
@@ -373,6 +393,8 @@ const cleanup = async () => {
         details: result.detailsDeleted
       })
     )
+  } catch {
+    await loadCleanup()
   } finally {
     cleaning.value = false
   }

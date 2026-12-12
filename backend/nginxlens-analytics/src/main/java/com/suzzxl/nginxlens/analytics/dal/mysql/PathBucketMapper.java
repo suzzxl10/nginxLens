@@ -28,14 +28,11 @@ public interface PathBucketMapper extends BaseMapperX<PathBucketDO> {
     Long selectResourceReference(@Param("type") String type, @Param("resourceId") Long resourceId,
             @Param("tenantId") Long tenantId);
 
-    @Select("""
-            SELECT path FROM nl_path_bucket
-            WHERE tenant_id = #{tenantId} AND source_id = #{sourceId}
-              AND site_id = #{siteId} AND server_id = #{serverId}
-              AND bucket_start = #{bucketStart} AND rule_version = #{ruleVersion}
-              AND deleted = b'0' FOR UPDATE
-            """)
-    List<String> selectPathsForUpdate(MetricBucketDO bucket);
+    @Select("<script>SELECT bucket_start, path FROM nl_path_bucket WHERE "
+            + MetricBucketMapper.SCOPE + "AND bucket_start IN " + MetricBucketMapper.STARTS
+            + "AND deleted = b'0' FOR UPDATE</script>")
+    List<PathBucketDO> selectPathsForUpdate(@Param("scope") MetricBucketDO scope,
+            @Param("starts") List<LocalDateTime> starts);
 
     @Insert("""
             <script>
@@ -69,7 +66,7 @@ public interface PathBucketMapper extends BaseMapperX<PathBucketDO> {
                    SUM(status5xx_count) AS status5xxCount,
                    SUM(total_request_time_millis) AS totalRequestTimeMillis,
                    SUM(timed_request_count) AS timedRequestCount
-            FROM nl_path_bucket WHERE site_id = #{siteId}
+            FROM nl_path_bucket WHERE tenant_id = #{tenantId} AND site_id = #{siteId}
               <if test="serverId != null">AND server_id = #{serverId}</if>
               AND rule_version = #{ruleVersion} AND bucket_start &gt;= #{start}
               AND bucket_start &lt; #{end} AND deleted = b'0'
@@ -90,7 +87,7 @@ public interface PathBucketMapper extends BaseMapperX<PathBucketDO> {
             LIMIT 20
             </script>
             """)
-    List<PathMetricRespVO> selectTopPaths(@Param("siteId") Long siteId,
+    List<PathMetricRespVO> selectTopPaths(@Param("tenantId") Long tenantId, @Param("siteId") Long siteId,
             @Param("serverId") Long serverId, @Param("ruleVersion") Integer ruleVersion,
             @Param("start") LocalDateTime start, @Param("end") LocalDateTime end,
             @Param("sort") String sort);

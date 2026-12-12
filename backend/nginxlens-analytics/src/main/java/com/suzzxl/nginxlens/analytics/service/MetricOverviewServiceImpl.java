@@ -17,6 +17,7 @@ import com.suzzxl.nginxlens.analytics.controller.admin.vo.SeriesReqVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.SeriesPointRespVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.PathMetricRespVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.PathsReqVO;
+import com.suzzxl.nginxlens.settings.dal.dataobject.SettingsDO;
 import com.suzzxl.nginxlens.settings.service.SettingsService;
 import com.suzzxl.nginxlens.settings.service.SettingsServiceImpl;
 import org.springframework.stereotype.Service;
@@ -55,11 +56,10 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
     @Transactional(rollbackFor = Exception.class)
     public OverviewRespVO getOverview(OverviewReqVO request) {
         validateRange(request);
-        long startMillis = request.getStartEpochMillis();
-        long endMillis = request.getEndEpochMillis();
-        LocalDateTime start = Instant.ofEpochMilli(startMillis).atOffset(ZoneOffset.UTC).toLocalDateTime();
-        LocalDateTime end = Instant.ofEpochMilli(endMillis).atOffset(ZoneOffset.UTC).toLocalDateTime();
-        MetricOverviewRow row = mapper.selectOverview(request.getSiteId(), request.getServerId(),
+        Long tenantId = SettingsServiceImpl.currentTenantId();
+        LocalDateTime start = utc(request.getStartEpochMillis());
+        LocalDateTime end = utc(request.getEndEpochMillis());
+        MetricOverviewRow row = mapper.selectOverview(tenantId, request.getSiteId(), request.getServerId(),
                 request.getRuleVersion(), start, end);
         OverviewRespVO response = new OverviewRespVO();
         response.setRuleVersion(request.getRuleVersion());
@@ -73,11 +73,9 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
         response.setBucketCount(row.getBucketCount());
         response.setUpdatedAtEpochMillis(row.getUpdatedAtEpochMillis());
         response.setPrecision("exact");
-        var policy = settings.getForTenant(SettingsServiceImpl.currentTenantId());
+        var policy = settings.getForTenant(tenantId);
         response.setTimezone(policy.getTimezone());
-        response.setCoverage(ReportCoverageVO.evaluate(coverage.forReport(request.getSiteId(), request.getServerId()),
-                startMillis, endMillis, System.currentTimeMillis(), policy.getAggregateRetentionDays(),
-                policy.getAggregateCoverageFloorMillis(), row.getBucketCount()));
+        response.setCoverage(reportCoverage(request, policy, row.getBucketCount()));
         if (!request.isIncludeDistinct()) {
             response.setDistinctComplete(false);
             return response;
@@ -87,7 +85,7 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
         boolean complete = row.getBucketCount() == 0 || Boolean.TRUE.equals(row.getAllSketchesComplete());
         long lastId = 0;
         while (complete && row.getBucketCount() > 0) {
-            List<MetricBucketDO> sketches = mapper.selectSketches(request.getSiteId(), request.getServerId(),
+            List<MetricBucketDO> sketches = mapper.selectSketches(tenantId, request.getSiteId(), request.getServerId(),
                     request.getRuleVersion(), start, end, lastId);
             if (sketches.isEmpty() && lastId == 0) complete = false;
             for (MetricBucketDO sketch : sketches) {
@@ -119,11 +117,32 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
 
     @Override
     @TenantIgnore
+    @Transactional(rollbackFor = Exception.class)
     public VisitorStatsRespVO getVisitors(OverviewReqVO request) {
         validateRange(request);
-        return new VisitorStatsRespVO(getTimezone(), VisitorRegions.merge(visitors.selectStats(SettingsServiceImpl.currentTenantId(),
-                request.getSiteId(), request.getServerId(), request.getRuleVersion(),
-                utc(request.getStartEpochMillis()), utc(request.getEndEpochMillis()))));
+        Long tenantId = SettingsServiceImpl.currentTenantId();
+        var policy = settings.getForTenant(tenantId);
+        var start = utc(request.getStartEpochMillis());
+        var end = utc(request.getEndEpochMillis());
+        var rows = visitors.selectStats(tenantId, request.getSiteId(), request.getServerId(),
+                request.getRuleVersion(), start, end);
+        var metrics = mapper.selectOverview(tenantId, request.getSiteId(), request.getServerId(),
+                request.getRuleVersion(), start, end);
+        var state = reportCoverage(request, policy, metrics.getBucketCount());
+        // 来源类别少于排名上限，每条已分类请求恰好计入一次。旧桶可能只有流量、没有访客维度。
+        long classified = rows.stream().filter(row -> "referrer".equals(row.getDimension()))
+                .mapToLong(VisitorStatsRespVO.Row::getRequestCount).sum();
+        if ("complete".equals(state.state()) && classified < metrics.getRequestCount()) {
+            state = new ReportCoverageVO("partial", state.sourceCount(), state.coveredSourceCount(),
+                    state.collectedThroughEpochMillis());
+        }
+        return new VisitorStatsRespVO(policy.getTimezone(), VisitorRegions.merge(rows), state);
+    }
+
+    private ReportCoverageVO reportCoverage(OverviewReqVO request, SettingsDO policy, long bucketCount) {
+        return ReportCoverageVO.evaluate(coverage.forReport(request.getSiteId(), request.getServerId()),
+                request.getStartEpochMillis(), request.getEndEpochMillis(), System.currentTimeMillis(),
+                policy.getAggregateRetentionDays(), policy.getAggregateCoverageFloorMillis(), bucketCount);
     }
 
     @Override
@@ -140,7 +159,8 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
         boolean hourly = !"minute".equals(request.getGranularity())
                 && zone.getRules().getOffset(rangeStart).getTotalSeconds() % 3600 == 0
                 && (transition == null || !transition.getInstant().isBefore(rangeEnd));
-        List<MinuteSeriesRow> rows = mapper.selectMinuteSeries(request.getSiteId(), request.getServerId(),
+        List<MinuteSeriesRow> rows = mapper.selectMinuteSeries(SettingsServiceImpl.currentTenantId(),
+                request.getSiteId(), request.getServerId(),
                 request.getRuleVersion(), utc(request.getStartEpochMillis()), utc(request.getEndEpochMillis()), hourly);
         TreeMap<Long, SeriesPointRespVO> grouped = new TreeMap<>();
         for (MinuteSeriesRow row : rows) {
@@ -171,8 +191,8 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
     public List<PathMetricRespVO> getPaths(PathsReqVO request) {
         validateRange(request);
         if (request.getSort() == null || !List.of("requests", "errors", "4xx", "5xx").contains(request.getSort())) throw exception(INVALID_RANGE);
-        return paths.selectTopPaths(request.getSiteId(), request.getServerId(), request.getRuleVersion(),
-                utc(request.getStartEpochMillis()), utc(request.getEndEpochMillis()), request.getSort());
+        return paths.selectTopPaths(SettingsServiceImpl.currentTenantId(), request.getSiteId(), request.getServerId(),
+                request.getRuleVersion(), utc(request.getStartEpochMillis()), utc(request.getEndEpochMillis()), request.getSort());
     }
 
     @Override

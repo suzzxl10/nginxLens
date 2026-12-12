@@ -190,8 +190,9 @@ export const demoAdapter: AxiosAdapter = async (config) => {
   } else if (path === '/nginxlens/analytics/series') {
     const start = Number(params.startEpochMillis) || now - 12 * 3600000
     const end = Number(params.endEpochMillis) || now
-    data = Array.from({ length: 12 }, (_, index) => ({
-      bucketStartEpochMillis: Math.floor(start + ((end - start) * index) / 12),
+    const length = params.granularity === 'minute' ? Math.ceil((end - start) / 60000) : 12
+    data = Array.from({ length }, (_, index) => ({
+      bucketStartEpochMillis: Math.floor(start + ((end - start) * index) / length),
       requestCount: String(60 + index * 7),
       pageViewCount: String(48 + index * 4),
       status4xxCount: String(index % 4),
@@ -211,6 +212,12 @@ export const demoAdapter: AxiosAdapter = async (config) => {
   } else if (path === '/nginxlens/analytics/visitors') {
     data = {
       timezone: 'UTC',
+      coverage: {
+        state: 'complete',
+        sourceCount: 1,
+        coveredSourceCount: 1,
+        collectedThroughEpochMillis: now
+      },
       rows: [
         { dimension: 'region', label: '中国', requestCount: '700' },
         { dimension: 'browser', label: 'Chrome', requestCount: '600' },
@@ -288,7 +295,17 @@ export const demoAdapter: AxiosAdapter = async (config) => {
   } else if (path === '/nginxlens/requests/get')
     data = records.find((row) => row.id === String(params.id))
   else if (path === '/nginxlens/ip-ban/servers') data = servers
-  else if (path === '/nginxlens/ip-ban/confirm-reload') {
+  else if (path === '/nginxlens/ip-ban/match-ranges') {
+    const list = demoBlacklist(String(body.serverId || '1'))
+    data = {
+      version: String(list.version),
+      matches: Object.fromEntries(
+        (body.ips as string[])
+          .map((ip) => [ip, matchingDemoCidrs(ip, list.cidrs)])
+          .filter(([, ranges]) => ranges.length)
+      )
+    }
+  } else if (path === '/nginxlens/ip-ban/confirm-reload') {
     const list = demoBlacklist(String(body.serverId || '1'))
     if (body.version === String(list.version)) {
       list.confirmedVersion = body.version
@@ -322,14 +339,17 @@ export const demoAdapter: AxiosAdapter = async (config) => {
       cidrs: list.cidrs,
       matchedCidrs: params.ip ? matchingDemoCidrs(params.ip, list.cidrs) : []
     }
-  } else if (path === '/nginxlens/ip-ban/change') {
+  } else if (
+    path === '/nginxlens/ip-ban/change' ||
+    path === '/nginxlens/ip-ban/change-with-version'
+  ) {
     const changes = Array.isArray(body.ips) ? (body.ips as string[]) : []
     const list = demoBlacklist(String(body.serverId || '1'))
     list.ips = body.blocked
       ? [...new Set([...list.ips, ...changes])]
       : list.ips.filter((ip) => !changes.includes(ip))
     list.version++
-    data = true
+    data = path.endsWith('change-with-version') ? String(list.version) : true
   } else if (
     path === '/nginxlens/requests/ip-area/classification' ||
     path === '/nginxlens/requests/ip-area/status' ||
@@ -393,6 +413,7 @@ export const demoAdapter: AxiosAdapter = async (config) => {
     sources.push({
       ...body,
       id,
+      paused: false,
       configVersion: 1,
       createTime: Date.now(),
       siteName: sites.find((site) => site.id === body.siteId)?.name || '',
@@ -408,6 +429,16 @@ export const demoAdapter: AxiosAdapter = async (config) => {
         serverName: servers.find((server) => server.id === body.serverId)?.name || ''
       })
     data = Boolean(item)
+  } else if (path === '/nginxlens/source/pause') {
+    const item = sources.find((source) => source.id === String(params.id))
+    if (!item || item.configVersion !== Number(params.configVersion)) {
+      code = 1010002003
+      msg = '日志来源已变化，请刷新'
+    } else {
+      item.paused = String(params.paused) === 'true'
+      item.configVersion++
+      data = true
+    }
   } else if (path === '/nginxlens/source/delete') {
     const index = sources.findIndex((source) => source.id === String(params.id))
     if (index >= 0) sources.splice(index, 1)

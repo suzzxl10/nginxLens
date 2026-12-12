@@ -79,7 +79,6 @@ public class RequestDetailServiceImpl implements RequestDetailService {
         if (!Boolean.TRUE.equals(policy.getDetailsEnabled())
                 || !Objects.equals(policy.getVersion(), request.getPolicyVersion())) throw exception(POLICY_REJECTED);
         long now = System.currentTimeMillis();
-        long oldest = now - Duration.ofDays(policy.getDetailRetentionDays()).toMillis();
         List<RequestDetailDO> records = normalizeRecords(request.getRecords(), now);
         String hash = payloadHash(request, records);
         DetailBatchDO existing = batches.find(agent.getTenantId(), serverId, request.getBatchId(), false);
@@ -90,15 +89,14 @@ public class RequestDetailServiceImpl implements RequestDetailService {
         LogSourceDO source = sources.selectOne(new LambdaQueryWrapperX<LogSourceDO>()
                 .eq(LogSourceDO::getTenantId, agent.getTenantId()).eq(LogSourceDO::getServerId, serverId)
                 .eq(LogSourceDO::getId, sourceId).last("FOR UPDATE"));
-        if (source == null || !Objects.equals(source.getConfigVersion(), request.getSourceConfigVersion())) {
+        if (source == null || Boolean.TRUE.equals(source.getPaused()) || !Objects.equals(source.getConfigVersion(), request.getSourceConfigVersion())) {
             throw exception(SOURCE_CONFLICT);
         }
         // 锁顺序同汇总通道：source→settings。与删除来源、切换开关串行化，防止关闭后仍入库。
-        policy = settings.lockForTenant(agent.getTenantId());
+        policy = settings.shareForTenant(agent.getTenantId());
         if (!Boolean.TRUE.equals(policy.getDetailsEnabled())
                 || !Objects.equals(policy.getVersion(), request.getPolicyVersion())) throw exception(POLICY_REJECTED);
-        oldest = now - Duration.ofDays(policy.getDetailRetentionDays()).toMillis();
-        long retentionStart = oldest;
+        long retentionStart = now - Duration.ofDays(policy.getDetailRetentionDays()).toMillis();
         List<RequestDetailDO> retained = records.stream().filter(row -> row.getTimestampEpochMillis() >= retentionStart).toList();
         DetailBatchDO batch = new DetailBatchDO();
         batch.setTenantId(agent.getTenantId());

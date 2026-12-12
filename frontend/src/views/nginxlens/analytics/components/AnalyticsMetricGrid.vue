@@ -60,28 +60,11 @@ const visibleItems = computed(() =>
   padding: 16px 18px;
   container-type: inline-size;
   overflow: hidden;
-  border-radius: 16px;
-  color: white;
-  background: var(--gradient);
-  box-shadow: 0 16px 26px -18px var(--shadow);
-  --gradient: var(--workspace-brand-gradient);
-  --shadow: var(--el-color-primary);
-}
-.metric-card:nth-child(4n + 2) {
-  --gradient: linear-gradient(135deg, #6a32ca, #a1288e 70%, #b32e78);
-  --shadow: #9628c8;
-}
-.metric-card:nth-child(4n + 3) {
-  --gradient: linear-gradient(135deg, #af2247, #b44012 65%, #ab5314);
-  --shadow: #d4420b;
-}
-.metric-card:nth-child(4n) {
-  --gradient: linear-gradient(135deg, #096d6b, #10714f 70%, #167342);
-  --shadow: #0b7f64;
-}
-.metric-card:nth-child(5) {
-  --gradient: linear-gradient(135deg, #272d69, #454da1);
-  --shadow: #343e81;
+  border: 1px solid var(--workspace-line);
+  border-radius: var(--workspace-panel-radius);
+  color: var(--workspace-ink);
+  background: var(--workspace-surface);
+  box-shadow: var(--workspace-shadow);
 }
 .metric-card::after {
   position: absolute;
@@ -91,7 +74,8 @@ const visibleItems = computed(() =>
   width: 190px;
   height: 190px;
   border-radius: 50%;
-  background: rgb(8 10 50 / 10%);
+  background: var(--workspace-accent-bg);
+  opacity: 0.55;
   content: '';
 }
 .metric-label {
@@ -99,6 +83,7 @@ const visibleItems = computed(() =>
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
+  color: var(--workspace-muted);
   overflow-wrap: anywhere;
 }
 .metric-card .metric-icon {
@@ -109,10 +94,10 @@ const visibleItems = computed(() =>
   place-items: center;
   min-width: 32px;
   min-height: 32px;
-  color: inherit;
+  color: var(--workspace-accent);
   border: 0;
   cursor: help;
-  background: rgb(255 255 255 / 20%);
+  background: var(--workspace-accent-bg);
   border-radius: 12px;
 }
 .metric-icon:focus-visible {
@@ -132,6 +117,7 @@ const visibleItems = computed(() =>
   grid-column: 1/-1;
   font-size: 12px;
   line-height: 1.4;
+  color: var(--workspace-muted);
 }
 .metric-card .metric-text {
   font-size: clamp(18px, 1.6vw, 24px);
@@ -145,11 +131,11 @@ const visibleItems = computed(() =>
   width: min(24cqi, 80px);
   height: 36px;
   fill: none;
-  stroke: white;
+  stroke: var(--workspace-accent);
   stroke-width: 2;
 }
 .metric-spark polygon {
-  fill: rgb(255 255 255 / 22%);
+  fill: var(--workspace-accent-bg);
   stroke: none;
 }
 @media (width <= 520px) {

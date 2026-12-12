@@ -21,6 +21,9 @@
       ></i
     ></div>
     <p v-if="failed" role="status">{{ t('analytics.coverage.refreshError') }}</p>
+    <p v-else-if="points.some((point) => point.requestCount == null)" role="status">
+      {{ t('workbench.liveGaps') }}
+    </p>
     <router-link
       :to="{ path: '/nginxlens/realtime', query: { siteId, serverId: serverId || undefined } }"
       class="wb-link"
@@ -29,14 +32,13 @@
   </section>
 </template>
 <script setup lang="ts">
-import { getSeries, type AnalyticsSeriesPoint } from '@/api/nginxlens/analytics'
+import { loadRealtimeTrend } from '../useAnalyticsReport'
 import { formatCount } from '../formatCount'
 const props = defineProps<{ siteId: string; serverId: string; timezone: string }>()
 const { t } = useI18n()
 const paused = ref(false),
   failed = ref(false),
-  points = ref<AnalyticsSeriesPoint[]>([]),
-  end = ref(0)
+  points = ref<Awaited<ReturnType<typeof loadRealtimeTrend>>>([])
 let version = 0,
   busy = false,
   timer: ReturnType<typeof setInterval> | undefined
@@ -46,18 +48,9 @@ async function refresh() {
   busy = true
   const until = Math.floor(Date.now() / 60000) * 60000
   try {
-    const rows = await getSeries({
-      siteId: props.siteId,
-      serverId: props.serverId || undefined,
-      ruleVersion: 1,
-      timezone: props.timezone,
-      granularity: 'minute',
-      startEpochMillis: until - 30 * 60000,
-      endEpochMillis: until
-    })
+    const rows = await loadRealtimeTrend(props.siteId, props.serverId, props.timezone, until)
     if (current === version) {
       points.value = rows
-      end.value = until
       failed.value = false
     }
   } catch {
@@ -66,21 +59,14 @@ async function refresh() {
     if (current === version) busy = false
   }
 }
-const latest = computed(
-  () => points.value.find((row) => row.bucketStartEpochMillis === end.value - 60000)?.requestCount
-)
+const latest = computed(() => points.value.at(-1)?.requestCount)
 const bars = computed(() => {
-  const maximum = Math.max(1, ...points.value.map((row) => Number(row.requestCount)))
-  const counts = new Map(points.value.map((row) => [row.bucketStartEpochMillis, row.requestCount]))
-  return Array.from({ length: 30 }, (_, i) => {
-    const time = end.value - (30 - i) * 60000,
-      count = counts.get(time)
-    return {
-      time,
-      title: formatCount(count),
-      height: count === undefined ? 0 : (100 * Number(count)) / maximum
-    }
-  })
+  const maximum = Math.max(1, ...points.value.map((row) => Number(row.requestCount ?? 0)))
+  return points.value.map(({ bucketStartEpochMillis, requestCount }) => ({
+    time: bucketStartEpochMillis,
+    title: requestCount == null ? t('workbench.unconfirmed') : formatCount(requestCount),
+    height: requestCount == null ? 0 : Math.max(2, (100 * Number(requestCount)) / maximum)
+  }))
 })
 function stop() {
   clearInterval(timer)
@@ -100,7 +86,6 @@ watch(
   () => [props.siteId, props.serverId, props.timezone],
   () => {
     points.value = []
-    end.value = 0
     failed.value = false
     if (active) start()
   }

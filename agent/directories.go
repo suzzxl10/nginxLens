@@ -104,8 +104,6 @@ func listDirectories(path string) directoryListing {
 }
 
 func (r *runner) directorySources(src source) []source {
-	existing := r.state.Checkpoints[src.ID]
-	firstScan := existing == nil || existing.Config.Path != src.Path
 	folder := groupFolder(src.Path)
 	if !strings.HasPrefix(folder, "/") || !filepath.IsAbs(folder) || folder == "/" ||
 		strings.ContainsAny(folder, "*?[]") ||
@@ -143,6 +141,12 @@ func (r *runner) directorySources(src source) []source {
 			break
 		}
 	}
+	return r.reconcileDirectory(src, present)
+}
+
+func (r *runner) reconcileDirectory(src source, present map[string]source) []source {
+	existing := r.state.Checkpoints[src.ID]
+	firstScan := existing == nil || existing.Config.Path != src.Path
 	next := r.copyState()
 	if existing != nil && !groupedPath(existing.Config.Path) && matchesGroup(src.Path, existing.Config.Path) {
 		moved := cloneCheckpoint(existing)
@@ -156,30 +160,24 @@ func (r *runner) directorySources(src source) []source {
 		names = append(names, filepath.Base(file.Path))
 	}
 	slices.Sort(names)
-	if firstScan || existing.Config.ConfigVersion != src.ConfigVersion || !slices.Equal(names, existing.DirectoryFiles) {
-		next.Checkpoints[src.ID] = &sourceCheckpoint{
-			Config: src, DirectoryFiles: names, CoverageStart: time.Now().UnixMilli(),
-		}
+	parent := &sourceCheckpoint{Config: src}
+	if !firstScan && existing.Config.ConfigVersion == src.ConfigVersion {
+		parent = cloneCheckpoint(existing)
 	}
-	tracked := 0
-	for _, cp := range next.Checkpoints {
-		if cp.Config.ID == src.ID && cp.Config.Directory != "" && matchesGroup(src.Path, cp.Config.Path) {
-			tracked++
-		}
+	if parent.CoverageStart == 0 || !slices.Equal(names, parent.DirectoryFiles) {
+		parent.DirectoryFiles = names
+		parent.CoverageStart = time.Now().UnixMilli()
+		r.moveRenamedFiles(src, next, present)
 	}
+	next.Checkpoints[src.ID] = parent
 	files := make([]source, 0, len(present))
 	for key, file := range present {
 		cp := next.Checkpoints[key]
 		if cp == nil {
-			if tracked == maxDirectoryFiles {
-				r.errors[src.ID] = "source_unreadable"
-				continue
-			}
 			if !firstScan {
 				file.HistoryMode = "from_beginning"
 			}
 			next.Checkpoints[key] = &sourceCheckpoint{Config: file}
-			tracked++
 		} else {
 			file.HistoryMode = cp.Config.HistoryMode
 			if cp.Config.Directory != src.Path {
@@ -190,27 +188,99 @@ func (r *runner) directorySources(src source) []source {
 		}
 		files = append(files, file)
 	}
-	for key, f := range r.files {
-		cp := next.Checkpoints[key]
-		if cp == nil || cp.Config.ID != src.ID || cp.Config.Directory != src.Path || present[key].ID != "" {
+	// 上限只约束本轮匹配的文件。已消失文件排空两轮后回收，未确认批次始终保留。
+	for key, cp := range next.Checkpoints {
+		if cp.Config.ID != src.ID || cp.Config.Directory != src.Path || present[key].ID != "" || cp.Pending != nil {
 			continue
 		}
-		// Drain the old file once more, then release the handle while keeping its checkpoint.
-		if info, err := f.Stat(); err == nil && cp.Offset < info.Size() {
-			file := src
-			file.Directory, file.Path, file.HistoryMode = src.Path, cp.Config.Path, cp.Config.HistoryMode
-			files = append(files, file)
-		} else {
-			f.Close()
-			delete(r.files, key)
-			delete(r.errors, key)
+		f := r.files[key]
+		if f == nil && cp.Identity != "" {
+			// 重启时旧文件可能已轮转到不再匹配的文件名。
+			tracked := cloneCheckpoint(cp)
+			if old, err := openTracked(cp.Config, tracked); err == nil {
+				if tracked.Identity == cp.Identity {
+					f = old
+					r.files[key] = old
+				} else {
+					old.Close()
+				}
+			}
 		}
+		if f != nil {
+			info, err := f.Stat()
+			if err != nil {
+				r.errors[key] = "source_unreadable"
+				continue
+			}
+			if cp.Offset < info.Size() {
+				file := src
+				file.Directory, file.Path, file.HistoryMode = src.Path, cp.Config.Path, cp.Config.HistoryMode
+				files = append(files, file)
+				continue
+			}
+		}
+		if cp.Drained == 0 {
+			updated := cloneCheckpoint(cp)
+			updated.Drained = 1
+			next.Checkpoints[key] = updated
+			continue
+		}
+		if cp.Config.ConfigVersion == src.ConfigVersion {
+			parent.ParseFailures += cp.ParseFailures
+			parent.GapCount += cp.GapCount
+			parent.DroppedDetails += cp.DroppedDetails
+			parent.LastSuccess = max(parent.LastSuccess, cp.LastSuccess)
+		}
+		delete(next.Checkpoints, key)
+		r.releaseFile(key)
 	}
 	if err := r.commit(next); err != nil {
 		r.errors[src.ID] = "checkpoint_failed"
 		return nil
 	}
 	return files
+}
+
+// 轮转后的文件名仍匹配同一来源时，偏移和待发批次跟随文件身份，避免从头再读。
+func (r *runner) moveRenamedFiles(src source, next *journalState, present map[string]source) {
+	byIdentity := make(map[string]string)
+	for key, cp := range next.Checkpoints {
+		if cp.Config.ID == src.ID && cp.Config.Directory == src.Path && cp.Identity != "" {
+			byIdentity[cp.Identity] = key
+		}
+	}
+	for key, file := range present {
+		if len(byIdentity) == 0 || next.Checkpoints[key] != nil {
+			continue
+		}
+		f, err := openSourceLog(file, file.Path)
+		if err != nil {
+			continue
+		}
+		id, err := fileIdentity(f)
+		info, statErr := f.Stat()
+		f.Close()
+		oldKey, found := byIdentity[id]
+		if err != nil || statErr != nil || !found {
+			continue
+		}
+		cp := next.Checkpoints[oldKey]
+		if old, err := os.Stat(cp.Config.Path); err == nil && os.SameFile(old, info) {
+			continue
+		}
+		moved := cloneCheckpoint(cp)
+		moved.Config.Path = file.Path
+		moved.Drained = 0
+		next.Checkpoints[key] = moved
+		delete(next.Checkpoints, oldKey)
+		delete(byIdentity, id)
+		r.moveFileHandle(oldKey, key)
+		if retry, ok := r.rejected[oldKey]; ok {
+			r.rejected[key] = retry
+			delete(r.rejected, oldKey)
+		}
+		delete(r.errors, oldKey)
+	}
 }
 
 func openDirectory(path string) (*os.File, error) {
@@ -233,6 +303,12 @@ func openDirectory(path string) (*os.File, error) {
 }
 
 func (r *runner) directoryProgress(src source, active []source, item *sourceProgress) {
+	if parent := r.state.Checkpoints[src.ID]; parent != nil && parent.Config.ConfigVersion == src.ConfigVersion {
+		item.ParseFailures = parent.ParseFailures
+		item.GapCount = parent.GapCount
+		item.DroppedDetails = parent.DroppedDetails
+		item.LastSuccess = parent.LastSuccess
+	}
 	for key, cp := range r.state.Checkpoints {
 		if cp.Config.ID != src.ID || cp.Config.Directory != src.Path || cp.Config.ConfigVersion != src.ConfigVersion {
 			continue

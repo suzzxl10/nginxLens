@@ -84,6 +84,23 @@ public class LogSourceServiceImpl implements LogSourceService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public void setPaused(Long id, Integer configVersion, boolean paused) {
+        LogSourceDO source = lockSource(id);
+        if (configVersion == null || !Objects.equals(source.getConfigVersion(), configVersion) || configVersion == Integer.MAX_VALUE) {
+            throw exception(SOURCE_VERSION_CONFLICT);
+        }
+        if (Objects.equals(source.getPaused(), paused)) return;
+        mapper.archiveRevision(source);
+        if (mapper.update(null, new LambdaUpdateWrapper<LogSourceDO>()
+                .eq(LogSourceDO::getId, id).eq(LogSourceDO::getConfigVersion, configVersion)
+                .set(LogSourceDO::getPaused, paused)
+                .set(LogSourceDO::getConfigVersion, configVersion + 1)) != 1) {
+            throw exception(SOURCE_VERSION_CONFLICT);
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void deleteSource(Long id, Integer configVersion) {
         if (id == null) throw exception(SOURCE_NOT_FOUND);
         if (configVersion == null || configVersion < 1) throw exception(SOURCE_VERSION_CONFLICT);

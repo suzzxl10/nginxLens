@@ -10,5 +10,6 @@ public class AgentSourceConfigVO {
     private String format;
     private String formatContent;
     private String historyMode;
+    private Boolean paused;
     private Integer configVersion;
 }

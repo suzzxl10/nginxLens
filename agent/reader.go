@@ -42,27 +42,14 @@ func openTracked(src source, cp *sourceCheckpoint) (*os.File, error) {
 			return f, nil
 		}
 	}
-	// 重启后在同一目录中寻找尚未读完的 rename 轮转文件。
-	d, dirErr := os.Open(filepath.Dir(src.Path))
-	if dirErr == nil {
-		names, _ := d.Readdirnames(1024)
-		d.Close()
-		for _, name := range names {
-			candidate, openErr := openSourceLog(src, filepath.Join(filepath.Dir(src.Path), name))
-			if openErr != nil {
-				continue
+	if cp.Identity != "" {
+		files := make(map[string]*os.File)
+		restoreRotated(src, map[string]string{cp.Identity: src.ID}, files)
+		if old := files[src.ID]; old != nil {
+			if f != nil {
+				f.Close()
 			}
-			info, statErr := candidate.Stat()
-			if statErr == nil && info.Mode().IsRegular() {
-				id, _ := fileIdentity(candidate)
-				if id == cp.Identity {
-					if f != nil {
-						f.Close()
-					}
-					return candidate, nil
-				}
-			}
-			candidate.Close()
+			return old, nil
 		}
 	}
 	if err != nil {
@@ -75,6 +62,35 @@ func openTracked(src source, cp *sourceCheckpoint) (*os.File, error) {
 	cp.Skipping = false
 	cp.GapCount++
 	return f, nil
+}
+
+// 重启时一次搜索同目录全部失去活动路径的检查点。
+func restoreRotated(src source, missing map[string]string, files map[string]*os.File) {
+	dir := filepath.Dir(src.Path)
+	d, err := os.Open(dir)
+	if err != nil {
+		return
+	}
+	names, _ := d.Readdirnames(1024)
+	d.Close()
+	for _, name := range names {
+		f, err := openSourceLog(src, filepath.Join(dir, name))
+		if err != nil {
+			continue
+		}
+		if info, err := f.Stat(); err == nil && info.Mode().IsRegular() {
+			id, _ := fileIdentity(f)
+			if key, ok := missing[id]; ok {
+				files[key] = f
+				delete(missing, id)
+				if len(missing) == 0 {
+					return
+				}
+				continue
+			}
+		}
+		f.Close()
+	}
 }
 
 func openSourceLog(src source, path string) (*os.File, error) {

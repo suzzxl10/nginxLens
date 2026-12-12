@@ -18,6 +18,7 @@ public class LogSourceRespVO {
     private String path;
     private String format;
     private String historyMode;
+    private Boolean paused;
     private Integer configVersion;
     private LocalDateTime createTime;
 }

@@ -26,6 +26,8 @@ type runner struct {
 	geoPending []netip.Addr
 	rejected   map[string]sourceRetry
 	lastScan   map[string]int64
+	parsers    map[string]*logParser
+	idleDirty  bool
 	geo        visitorGeo
 	fatal      bool
 	more       bool
@@ -69,7 +71,8 @@ func newRunner(cfg config, c *client) (*runner, error) {
 		return nil, err
 	}
 	r := &runner{client: c, journal: j, state: state, interval: time.Duration(cfg.IntervalSeconds) * time.Second,
-		files: map[string]*os.File{}, errors: map[string]string{}, rejected: map[string]sourceRetry{}, lastScan: map[string]int64{}}
+		files: map[string]*os.File{}, errors: map[string]string{}, rejected: map[string]sourceRetry{}, lastScan: map[string]int64{},
+		parsers: map[string]*logParser{}}
 	if err := r.geo.configure(cfg); err != nil {
 		j.unlock()
 		return nil, err
@@ -85,6 +88,16 @@ func (r *runner) close() {
 		f.Close()
 	}
 	r.journal.unlock()
+}
+
+func (r *runner) releaseFile(id string) {
+	if f := r.files[id]; f != nil {
+		f.Close()
+		delete(r.files, id)
+	}
+	delete(r.errors, id)
+	delete(r.lastScan, id)
+	delete(r.rejected, id)
 }
 
 func (r *runner) discardPending(id string) error {
@@ -107,7 +120,7 @@ func (r *runner) copyState() *journalState {
 	return &next
 }
 func (r *runner) commit(next *journalState) error {
-	if reflect.DeepEqual(r.state, next) {
+	if !r.idleDirty && reflect.DeepEqual(r.state, next) {
 		return nil
 	}
 	if err := r.journal.save(next); err != nil {
@@ -115,9 +128,13 @@ func (r *runner) commit(next *journalState) error {
 		return err
 	}
 	r.state = next
+	r.idleDirty = false
 	return nil
 }
 func (r *runner) checkpoint(id string, cp *sourceCheckpoint) error {
+	if reflect.DeepEqual(r.state.Checkpoints[id], cp) {
+		return nil
+	}
 	next := r.copyState()
 	next.Checkpoints[id] = cp
 	return r.commit(next)
@@ -136,7 +153,7 @@ func (r *runner) sync(ctx context.Context) error {
 	}
 	var sources []source
 	var headers http.Header
-	if err := r.client.sendWithHeader(ctx, http.MethodGet, "/app-api/nginxlens/agent/sources", nil, &sources, &headers); err != nil {
+	if err := r.client.sendWithHeader(ctx, http.MethodGet, sourcesPath, nil, &sources, &headers); err != nil {
 		return err
 	}
 	if len(sources) > 1024 {
@@ -154,16 +171,22 @@ func (r *runner) sync(ctx context.Context) error {
 	next.Sources = sources
 	for id, cp := range next.Checkpoints {
 		current := seen[cp.Config.ID]
+		if current.Paused {
+			if cp.CoverageStart != 0 || cp.CoverageEnd != 0 || cp.PendingCoverageEnd != 0 {
+				updated := cloneCheckpoint(cp)
+				updated.resetCoverage()
+				next.Checkpoints[id] = updated
+			}
+			if r.files[id] != nil {
+				r.releaseFile(id)
+			}
+			continue
+		}
 		if cp.Pending == nil && (current.ID == "" || cp.Config.Directory != "" &&
 			current.Path != cp.Config.Directory && current.Path != cp.Config.Path &&
 			(!groupedPath(current.Path) || !matchesGroup(current.Path, cp.Config.Path))) {
 			delete(next.Checkpoints, id)
-			delete(r.lastScan, id)
-			delete(r.rejected, id)
-			if f := r.files[id]; f != nil {
-				f.Close()
-				delete(r.files, id)
-			}
+			r.releaseFile(id)
 		}
 	}
 	for id := range r.errors {
@@ -251,8 +274,19 @@ func (r *runner) flush(ctx context.Context, id string) string {
 	r.network = retry{}
 	return ""
 }
-func (r *runner) collect(src source) ([]logRecord, error) {
-	return r.collectWithContext(context.Background(), src)
+func (r *runner) parser(format string) (*logParser, error) {
+	if p := r.parsers[format]; p != nil {
+		return p, nil
+	}
+	p, err := compileParser(format)
+	if err != nil {
+		return nil, err
+	}
+	if len(r.parsers) >= 64 {
+		clear(r.parsers)
+	}
+	r.parsers[format] = p
+	return p, nil
 }
 func (r *runner) collectWithContext(ctx context.Context, src source) ([]logRecord, error) {
 	r.more = false
@@ -284,7 +318,7 @@ func (r *runner) collectWithContext(ctx context.Context, src source) ([]logRecor
 		return nil, errors.New("source_unreadable")
 	}
 	next.Config = src
-	p, err := compileParser(src.FormatContent)
+	p, err := r.parser(src.FormatContent)
 	if err != nil {
 		return nil, err
 	}
@@ -390,6 +424,13 @@ func (r *runner) collectWithContext(ctx context.Context, src source) ([]logRecor
 		}
 		if len(rows) == 0 {
 			if next.CoverageEnd == 0 || scanStartedAt/60000 > next.CoverageEnd/60000 {
+				// 只有空闲覆盖时间可延迟至本轮统一落盘，偏移和待发批次仍须立即提交。
+				if cp.CoverageEnd != 0 && reflect.DeepEqual(cp, next) {
+					r.idleDirty = true
+					cp.CoverageEnd = scanStartedAt
+					r.lastScan[key] = scanStartedAt
+					return nil, nil
+				}
 				next.CoverageEnd = scanStartedAt
 			}
 		} else {
@@ -504,6 +545,9 @@ type sourceProgress struct {
 func (r *runner) report(ctx context.Context, directoryFiles map[string][]source) {
 	items := make([]sourceProgress, 0, len(r.state.Sources))
 	for _, src := range r.state.Sources {
+		if src.Paused {
+			continue
+		}
 		item := sourceProgress{SourceID: src.ID, ConfigVersion: src.ConfigVersion, State: "waiting"}
 		if groupedPath(src.Path) {
 			r.directoryProgress(src, directoryFiles[src.ID], &item)
@@ -581,6 +625,9 @@ func (r *runner) tick(ctx context.Context) bool {
 	var files []source
 	directoryFiles := make(map[string][]source)
 	for _, src := range r.state.Sources {
+		if src.Paused {
+			continue
+		}
 		if groupedPath(src.Path) {
 			if cp := r.state.Checkpoints[src.ID]; cp != nil && cp.Pending != nil {
 				continue
@@ -639,6 +686,11 @@ func (r *runner) tick(ctx context.Context) bool {
 			}
 		}
 		if r.fatal {
+			return false
+		}
+	}
+	if r.idleDirty {
+		if err := r.commit(r.state); err != nil {
 			return false
 		}
 	}

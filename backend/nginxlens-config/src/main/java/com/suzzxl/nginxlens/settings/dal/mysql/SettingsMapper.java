@@ -25,6 +25,9 @@ public interface SettingsMapper extends BaseMapperX<SettingsDO> {
     @Select("SELECT * FROM nl_settings WHERE tenant_id = #{tenantId} AND deleted = b'0' FOR UPDATE")
     SettingsDO lockForTenant(@Param("tenantId") Long tenantId);
 
+    @Select("SELECT * FROM nl_settings WHERE tenant_id = #{tenantId} AND deleted = b'0' FOR SHARE")
+    SettingsDO shareForTenant(@Param("tenantId") Long tenantId);
+
     @Select("SELECT * FROM nl_settings WHERE deleted = b'0' ORDER BY tenant_id")
     List<SettingsDO> findAllTenants();
 

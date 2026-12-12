@@ -3,6 +3,9 @@
     <header>
       <h2>{{ title }}</h2>
       <p v-if="description">{{ description }}</p>
+      <p v-if="realtime && points.some((point) => point.requestCount == null)" role="status">
+        {{ t('workbench.liveGaps') }}
+      </p>
     </header>
     <Echart v-if="points.length" :options="options" height="300px" @point-click="selectPoint" />
     <el-empty v-else :description="t('analytics.noData')" :image-size="80" />
@@ -21,7 +24,7 @@ const props = withDefaults(
   defineProps<{
     title: string
     description?: string
-    points: AnalyticsSeriesPoint[]
+    points: (Pick<AnalyticsSeriesPoint, 'bucketStartEpochMillis'> & Partial<AnalyticsSeriesPoint>)[]
     timezone: string
     errors?: boolean
     daily?: boolean
@@ -62,7 +65,9 @@ const options = computed<EChartsOption>(() => {
   const peak = props.daily
     ? props.points.reduce(
         (max, point, index) =>
-          BigInt(point.pageViewCount) > BigInt(props.points[max]?.pageViewCount ?? 0) ? index : max,
+          BigInt(point.pageViewCount ?? 0) > BigInt(props.points[max]?.pageViewCount ?? 0)
+            ? index
+            : max,
         0
       )
     : -1
@@ -82,6 +87,11 @@ const options = computed<EChartsOption>(() => {
         const index = entries[0]?.dataIndex
         const point = typeof index === 'number' ? props.points[index] : undefined
         if (!point) return ''
+        if (props.realtime && point.requestCount == null) {
+          return [formatter.format(point.bucketStartEpochMillis), t('workbench.unconfirmed')].join(
+            '\n'
+          )
+        }
         return [
           formatter.format(point.bucketStartEpochMillis),
           ...definitions.map(({ key, name }) => `${name}: ${formatCount(point[key])}`)
@@ -105,6 +115,7 @@ const options = computed<EChartsOption>(() => {
       name,
       type: props.errors || props.daily || props.realtime ? ('bar' as const) : ('line' as const),
       stack: props.errors ? 'errors' : undefined,
+      barMinHeight: props.realtime ? 2 : 0,
       itemStyle: { borderRadius: [3, 3, 0, 0] },
       showSymbol: props.errors,
       smooth: !props.errors,
@@ -114,7 +125,9 @@ const options = computed<EChartsOption>(() => {
       data: props.points.map((point, position) =>
         position === peak
           ? { value: String(point[key]), itemStyle: { color: '#d6247a' } }
-          : String(point[key])
+          : point[key] == null
+            ? '-'
+            : String(point[key])
       )
     }))
   }

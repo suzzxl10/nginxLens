@@ -103,4 +103,37 @@ class ServerBlacklistStoreTest {
         org.junit.jupiter.api.Assertions.assertNull(report.completeV2());
         org.junit.jupiter.api.Assertions.assertNull(report.cidrs());
     }
+
+    @Test
+    void matchesBatchRangesAgainstTheSnapshotVersion() {
+        var service = new IpBanService(mock(com.suzzxl.nginxlens.collection.service.ServerService.class),
+                mock(ServerBlacklistMapper.class), mock(ServerBlacklistStore.class));
+        service.sync(0L, 7L, new com.suzzxl.nginxlens.request.controller.app.vo.IpBanReportVO(
+                "snapshot", false, true, List.of(), null, List.of("192.0.2.0/24"), null));
+        var matches = service.matchingRanges(7L, List.of("192.0.2.1", "198.51.100.1"));
+        org.junit.jupiter.api.Assertions.assertEquals("snapshot", matches.version());
+        org.junit.jupiter.api.Assertions.assertEquals(List.of("192.0.2.0/24"), matches.matches().get("192.0.2.1"));
+        org.junit.jupiter.api.Assertions.assertFalse(matches.matches().containsKey("198.51.100.1"));
+    }
+
+    @Test
+    void changeReturnsTheVersionConfirmedByAgent() throws Exception {
+        var service = new IpBanService(mock(com.suzzxl.nginxlens.collection.service.ServerService.class),
+                mock(ServerBlacklistMapper.class), mock(ServerBlacklistStore.class));
+        var before = new com.suzzxl.nginxlens.request.controller.app.vo.IpBanReportVO(
+                "before", true, true, List.of(), null, List.of(), null);
+        service.sync(0L, 7L, before);
+        var future = java.util.concurrent.CompletableFuture.supplyAsync(() -> service.change(
+                new com.suzzxl.nginxlens.request.controller.admin.vo.IpBanChangeReqVO(7L, "before", List.of("192.0.2.1"), true)));
+        IpBanService.Edit edit = null;
+        for (int i = 0; i < 100 && edit == null; i++) {
+            edit = service.sync(0L, 7L, before);
+            if (edit == null) Thread.sleep(10);
+        }
+        org.junit.jupiter.api.Assertions.assertNotNull(edit);
+        service.sync(0L, 7L, new com.suzzxl.nginxlens.request.controller.app.vo.IpBanReportVO(
+                "after", true, true, List.of("192.0.2.1"),
+                new com.suzzxl.nginxlens.request.controller.app.vo.IpBanReportVO.Result(edit.id(), "written"), List.of(), null));
+        org.junit.jupiter.api.Assertions.assertEquals("after", future.get(2, java.util.concurrent.TimeUnit.SECONDS));
+    }
 }

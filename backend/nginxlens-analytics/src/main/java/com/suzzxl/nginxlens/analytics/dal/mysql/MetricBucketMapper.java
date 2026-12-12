@@ -74,41 +74,66 @@ public interface MetricBucketMapper extends BaseMapperX<MetricBucketDO> {
             """)
     int upsert(@Param("buckets") List<MetricBucketDO> buckets);
 
+    String SCOPE = """
+            tenant_id = #{scope.tenantId} AND site_id = #{scope.siteId} AND server_id = #{scope.serverId}
+            AND source_id = #{scope.sourceId} AND rule_version = #{scope.ruleVersion}
+            """;
+    String STARTS = """
+            <foreach collection="starts" item="start" open="(" separator="," close=")">#{start}</foreach>
+            """;
+
+    @Select("<script>SELECT id, bucket_start, ip_sketch, visitor_sketch FROM nl_metric_bucket WHERE "
+            + SCOPE + "AND bucket_start IN " + STARTS + "AND deleted = b'0' FOR UPDATE</script>")
+    List<MetricBucketDO> selectForMerge(@Param("scope") MetricBucketDO scope,
+            @Param("starts") List<LocalDateTime> starts);
+
+    @Select("<script>SELECT anchor_id AS id, hour_start AS bucket_start, ip_sketch, visitor_sketch "
+            + "FROM nl_hour_sketch WHERE " + SCOPE + "AND hour_start IN " + STARTS + "FOR UPDATE</script>")
+    List<MetricBucketDO> lockHours(@Param("scope") MetricBucketDO scope,
+            @Param("starts") List<LocalDateTime> starts);
+
     @Select("""
-            SELECT * FROM nl_metric_bucket
-            WHERE tenant_id = #{tenantId} AND source_id = #{sourceId}
-              AND site_id = #{siteId} AND server_id = #{serverId}
-              AND bucket_start = #{bucketStart} AND rule_version = #{ruleVersion}
-              AND deleted = b'0' FOR UPDATE
+            <script>
+            SELECT id, bucket_start, ip_sketch, visitor_sketch FROM nl_metric_bucket WHERE
+            """ + SCOPE + """
+            AND deleted = b'0' AND
+            <foreach collection="starts" item="start" open="(" separator=" OR " close=")">
+              (bucket_start &gt;= #{start} AND bucket_start &lt; #{start} + INTERVAL 1 HOUR)
+            </foreach>
+            ORDER BY id FOR UPDATE
+            </script>
             """)
-    MetricBucketDO selectForMerge(MetricBucketDO bucket);
-
-    String HOUR_SCOPE = "tenant_id = #{tenantId} AND site_id = #{siteId} AND server_id = #{serverId} "
-            + "AND source_id = #{sourceId} AND rule_version = #{ruleVersion} ";
-
-    @Select("SELECT anchor_id AS id, ip_sketch, visitor_sketch FROM nl_hour_sketch WHERE "
-            + HOUR_SCOPE + "AND hour_start = #{bucketStart} FOR UPDATE")
-    MetricBucketDO lockHour(MetricBucketDO hour);
-
-    @Select("SELECT id, ip_sketch, visitor_sketch FROM nl_metric_bucket WHERE " + HOUR_SCOPE
-            + "AND bucket_start >= #{bucketStart} AND bucket_start < #{bucketStart} + INTERVAL 1 HOUR "
-            + "AND deleted = b'0' ORDER BY id FOR UPDATE")
-    List<MetricBucketDO> readHourMinutes(MetricBucketDO hour);
+    List<MetricBucketDO> readHourMinutes(@Param("scope") MetricBucketDO scope,
+            @Param("starts") List<LocalDateTime> starts);
 
     @Insert("""
+            <script>
             INSERT INTO nl_hour_sketch
               (tenant_id, site_id, server_id, source_id, rule_version, hour_start, anchor_id, ip_sketch, visitor_sketch)
-            VALUES (#{tenantId}, #{siteId}, #{serverId}, #{sourceId}, #{ruleVersion}, #{bucketStart},
-                    #{id}, #{ipSketch}, #{visitorSketch})
+            VALUES
+            <foreach collection="hours" item="hour" separator=",">
+              (#{scope.tenantId}, #{scope.siteId}, #{scope.serverId}, #{scope.sourceId}, #{scope.ruleVersion},
+               #{hour.bucketStart}, #{hour.id}, #{hour.ipSketch}, #{hour.visitorSketch})
+            </foreach>
             ON DUPLICATE KEY UPDATE ip_sketch = VALUES(ip_sketch), visitor_sketch = VALUES(visitor_sketch)
+            </script>
             """)
-    int saveHour(MetricBucketDO hour);
+    int saveHours(@Param("scope") MetricBucketDO scope, @Param("hours") List<MetricBucketDO> hours);
 
     @Update("""
-            UPDATE nl_metric_bucket SET ip_sketch = #{ipSketch}, visitor_sketch = #{visitorSketch}
-            WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = b'0'
+            <script>
+            UPDATE nl_metric_bucket SET
+              ip_sketch = CASE id
+                <foreach collection="rows" item="row">WHEN #{row.id} THEN #{row.ipSketch,jdbcType=VARBINARY}</foreach>
+                END,
+              visitor_sketch = CASE id
+                <foreach collection="rows" item="row">WHEN #{row.id} THEN #{row.visitorSketch,jdbcType=VARBINARY}</foreach>
+                END
+            WHERE tenant_id = #{tenantId} AND deleted = b'0' AND id IN
+            <foreach collection="rows" item="row" open="(" separator="," close=")">#{row.id}</foreach>
+            </script>
             """)
-    int updateSketches(MetricBucketDO bucket);
+    int updateSketches(@Param("tenantId") Long tenantId, @Param("rows") List<MetricBucketDO> rows);
 
     @Select("""
             <script>
@@ -120,7 +145,7 @@ public interface MetricBucketMapper extends BaseMapperX<MetricBucketDO> {
               AND h.source_id = m.source_id AND h.rule_version = m.rule_version
               AND h.hour_start = DATE_FORMAT(m.bucket_start, '%Y-%m-%d %H:00:00')
               AND h.hour_start &gt;= #{start} AND h.hour_start + INTERVAL 1 HOUR &lt;= #{end}
-            WHERE m.site_id = #{siteId}
+            WHERE m.tenant_id = #{tenantId} AND m.site_id = #{siteId}
               <if test="serverId != null">AND m.server_id = #{serverId}</if>
               AND m.rule_version = #{ruleVersion} AND m.bucket_start &gt;= #{start}
               AND m.bucket_start &lt; #{end} AND m.deleted = b'0'
@@ -128,7 +153,7 @@ public interface MetricBucketMapper extends BaseMapperX<MetricBucketDO> {
             ORDER BY m.id LIMIT 1000
             </script>
             """)
-    List<MetricBucketDO> selectSketches(@Param("siteId") Long siteId,
+    List<MetricBucketDO> selectSketches(@Param("tenantId") Long tenantId, @Param("siteId") Long siteId,
             @Param("serverId") Long serverId, @Param("ruleVersion") Integer ruleVersion,
             @Param("start") LocalDateTime start, @Param("end") LocalDateTime end, @Param("afterId") Long afterId);
 
@@ -137,14 +162,14 @@ public interface MetricBucketMapper extends BaseMapperX<MetricBucketDO> {
             SELECT <choose><when test="hourly">CAST(DATE_FORMAT(bucket_start, '%Y-%m-%d %H:00:00') AS DATETIME)</when><otherwise>bucket_start</otherwise></choose> AS bucketStart, SUM(request_count) AS requestCount,
                    SUM(page_view_count) AS pageViewCount, SUM(status4xx_count) AS status4xxCount,
                    SUM(status5xx_count) AS status5xxCount
-            FROM nl_metric_bucket WHERE site_id = #{siteId}
+            FROM nl_metric_bucket WHERE tenant_id = #{tenantId} AND site_id = #{siteId}
               <if test="serverId != null">AND server_id = #{serverId}</if>
               AND rule_version = #{ruleVersion} AND bucket_start &gt;= #{start}
               AND bucket_start &lt; #{end} AND deleted = b'0'
             GROUP BY bucketStart ORDER BY bucketStart LIMIT 44641
             </script>
             """)
-    List<MinuteSeriesRow> selectMinuteSeries(@Param("siteId") Long siteId,
+    List<MinuteSeriesRow> selectMinuteSeries(@Param("tenantId") Long tenantId, @Param("siteId") Long siteId,
             @Param("serverId") Long serverId, @Param("ruleVersion") Integer ruleVersion,
             @Param("start") LocalDateTime start, @Param("end") LocalDateTime end, @Param("hourly") boolean hourly);
 
@@ -161,7 +186,7 @@ public interface MetricBucketMapper extends BaseMapperX<MetricBucketDO> {
                    MIN(CAST(distinct_complete AS UNSIGNED)) AS allSketchesComplete,
                    CAST(UNIX_TIMESTAMP(MAX(update_time)) * 1000 AS UNSIGNED) AS updatedAtEpochMillis
             FROM nl_metric_bucket
-            WHERE site_id = #{siteId}
+            WHERE tenant_id = #{tenantId} AND site_id = #{siteId}
               <if test="serverId != null">AND server_id = #{serverId}</if>
               AND rule_version = #{ruleVersion}
               AND bucket_start &gt;= #{start}
@@ -169,7 +194,7 @@ public interface MetricBucketMapper extends BaseMapperX<MetricBucketDO> {
               AND deleted = b'0'
             </script>
             """)
-    MetricOverviewRow selectOverview(@Param("siteId") Long siteId,
+    MetricOverviewRow selectOverview(@Param("tenantId") Long tenantId, @Param("siteId") Long siteId,
             @Param("serverId") Long serverId, @Param("ruleVersion") Integer ruleVersion,
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end);

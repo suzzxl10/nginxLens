@@ -12,5 +12,7 @@ public interface SettingsService {
     SettingsDO getForTenant(Long tenantId);
     /** 调用方必须处于事务中，用于与开关切换串行化明细接收。 */
     SettingsDO lockForTenant(Long tenantId);
+    /** 采集事务共享读，策略变更和清理仍持排他锁。 */
+    SettingsDO shareForTenant(Long tenantId);
     List<SettingsDO> getAllTenants();
 }

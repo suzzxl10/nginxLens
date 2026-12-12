@@ -9,10 +9,10 @@
   );
   --workspace-panel-radius: 18px;
   --workspace-gold: #946922;
-  --workspace-subtle: #f4f7f8;
-  --app-content-bg-color: #f4f7f8;
-  --workspace-shadow: 0 1px 2px rgb(20 26 61 / 5%), 0 12px 28px -16px rgb(20 26 61 / 20%);
-  --workspace-line: #e3eaed;
+  --workspace-subtle: #f2f7f6;
+  --app-content-bg-color: #f2f7f6;
+  --workspace-shadow: 0 2px 6px rgb(22 60 62 / 3%), 0 12px 32px -20px rgb(22 60 62 / 18%);
+  --workspace-line: #e1ebe9;
   --workspace-ink: #1d3541;
   --workspace-muted: #586e78;
   --workspace-accent: var(--el-color-primary);
@@ -175,6 +175,12 @@ a:focus-visible,
     background-color: var(--workspace-surface);
     box-shadow: 0 0 0 1px var(--el-border-color) inset;
     transition: box-shadow 160ms ease;
+  }
+
+  .el-input__wrapper:hover,
+  .el-select__wrapper:hover,
+  .el-textarea__inner:hover {
+    box-shadow: 0 0 0 1px var(--el-color-primary-light-5) inset;
   }
 
   .el-input__wrapper.is-focus,

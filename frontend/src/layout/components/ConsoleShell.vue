@@ -39,6 +39,7 @@
         workspace-first
         class="console-shell__menu"
       />
+      <VersionInfo class="console-shell__version" />
     </nav>
 
     <main class="console-shell__main">
@@ -64,6 +65,7 @@ import { LocaleDropdown } from './LocaleDropdown'
 import { Message } from './Message'
 import TenantVisit from './TenantVisit/index.vue'
 import AppView from './AppView.vue'
+import VersionInfo from './VersionInfo.vue'
 import { useMediaQuery } from '@vueuse/core'
 
 defineOptions({ name: 'ConsoleShell' })
@@ -94,6 +96,7 @@ const canVisitTenant = computed(
     min-width: 0;
     background: var(--workspace-surface);
     border-bottom: 1px solid var(--workspace-line);
+    box-shadow: 0 4px 20px -18px rgb(22 60 62 / 25%);
   }
   &__account {
     display: flex;
@@ -116,6 +119,14 @@ const canVisitTenant = computed(
     background: var(--left-menu-bg-color);
     border-inline-end: 1px solid var(--workspace-line);
     color: var(--left-menu-text-color);
+  }
+  &__version {
+    align-self: flex-start;
+    margin: 8px 18px 14px;
+  }
+  &.is-collapsed &__version {
+    align-self: center;
+    margin-inline: 0;
   }
   &__brand {
     grid-area: 1/1;
@@ -197,6 +208,7 @@ const canVisitTenant = computed(
   & &__menu :deep(.el-menu-item.is-active) {
     color: var(--left-menu-text-active-color) !important;
     background: var(--left-menu-bg-active-color) !important;
+    box-shadow: inset 3px 0 0 color-mix(in srgb, currentColor 65%, transparent);
   }
   &__main {
     grid-area: 2/2;
@@ -222,6 +234,9 @@ const canVisitTenant = computed(
       padding: 4px 0;
       border-inline-end: 0;
       border-bottom: 1px solid var(--workspace-line);
+    }
+    &__version {
+      margin: 2px 14px;
     }
     &__brand,
     &.is-collapsed &__brand {

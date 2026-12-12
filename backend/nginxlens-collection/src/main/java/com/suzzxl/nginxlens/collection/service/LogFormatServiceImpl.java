@@ -21,6 +21,8 @@ public class LogFormatServiceImpl implements LogFormatService {
             + "$status $body_bytes_sent \"$http_referer\" \"$http_user_agent\"";
     private static final ErrorCode NOT_FOUND = new ErrorCode(1010003001, "日志格式不存在");
     private static final ErrorCode IN_USE = new ErrorCode(1010003002, "日志格式已被来源使用，不能修改或删除");
+    private static final java.util.regex.Pattern VARIABLE = java.util.regex.Pattern.compile("\\$[A-Za-z_][A-Za-z0-9_]*");
+    private static final ErrorCode INVALID_FORMAT = new ErrorCode(1010003003, "格式应为单行且不超过 4096 字节，变量不得重复，须包含 IP、时间、请求和状态码");
     private final LogFormatMapper mapper;
     private final LogSourceMapper sourceMapper;
     public LogFormatServiceImpl(LogFormatMapper mapper, LogSourceMapper sourceMapper) { this.mapper = mapper; this.sourceMapper = sourceMapper; }
@@ -52,7 +54,7 @@ public class LogFormatServiceImpl implements LogFormatService {
     public String create(LogFormatSaveReqVO request) {
         LogFormatDO format = new LogFormatDO();
         format.setName(request.getName().trim());
-        format.setContent(request.getContent().trim());
+        format.setContent(validateContent(request.getContent()));
         mapper.insert(format);
         return "custom_" + format.getId();
     }
@@ -69,7 +71,7 @@ public class LogFormatServiceImpl implements LogFormatService {
         LogFormatDO format = lockFormat(id);
         ensureUnused(id);
         format.setName(request.getName().trim());
-        format.setContent(request.getContent().trim());
+        format.setContent(validateContent(request.getContent()));
         mapper.updateById(format);
     }
 
@@ -79,6 +81,23 @@ public class LogFormatServiceImpl implements LogFormatService {
         LogFormatDO format = lockFormat(id);
         ensureUnused(id);
         mapper.deleteById(format.getId());
+    }
+
+    static String validateContent(String input) {
+        String content = input.trim();
+        if (content.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 4096
+                || content.contains("\n") || content.contains("\r")) throw exception(INVALID_FORMAT);
+        var names = new java.util.HashSet<String>();
+        var matcher = VARIABLE.matcher(content);
+        while (matcher.find()) {
+            if (!names.add(matcher.group().substring(1))) throw exception(INVALID_FORMAT);
+        }
+        if (!names.contains("remote_addr") || !names.contains("status")
+                || !(names.contains("time_local") || names.contains("time_iso8601"))
+                || !(names.contains("request") || names.contains("request_method") && names.contains("uri"))) {
+            throw exception(INVALID_FORMAT);
+        }
+        return content;
     }
 
     private void ensureUnused(String id) {

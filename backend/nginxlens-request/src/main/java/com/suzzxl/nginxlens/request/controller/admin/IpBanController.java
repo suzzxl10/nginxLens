@@ -22,6 +22,9 @@ public class IpBanController {
     private final IpBanService service;
     private final ServerService servers;
     public record Target(String id, String name) {}
+    public record RangeQuery(@jakarta.validation.constraints.NotNull @Positive Long serverId,
+            @jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(max = 100)
+            List<@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 45) String> ips) {}
     public record ReloadConfirmation(@jakarta.validation.constraints.NotNull @Positive Long serverId,
             @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Pattern(regexp = "[a-f0-9]{64}") String version) {}
 
@@ -52,12 +55,26 @@ public class IpBanController {
         return success(service.syncStates(serverId));
     }
 
+    @PostMapping("/match-ranges")
+    @ApiAccessLog(enable = false)
+    @PreAuthorize("@ss.hasAnyPermissions('nginxlens:ip-ban:query', 'nginxlens:ip-ban:update')")
+    public CommonResult<IpBanService.RangeMatches> matchingRanges(@Valid @RequestBody RangeQuery request) {
+        return success(service.matchingRanges(request.serverId(), request.ips()));
+    }
+
     @PostMapping("/change")
     @ApiAccessLog(enable = false)
     @PreAuthorize("@ss.hasPermission('nginxlens:ip-ban:update')")
     public CommonResult<Boolean> change(@Valid @RequestBody IpBanChangeReqVO request) {
         service.change(request);
         return success(true);
+    }
+
+    @PostMapping("/change-with-version")
+    @ApiAccessLog(enable = false)
+    @PreAuthorize("@ss.hasPermission('nginxlens:ip-ban:update')")
+    public CommonResult<String> changeWithVersion(@Valid @RequestBody IpBanChangeReqVO request) {
+        return success(service.change(request));
     }
 
     @PostMapping("/confirm-reload")

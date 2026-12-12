@@ -54,7 +54,7 @@ test('demo filters, simulates bans and blocks unsupported operations', async () 
   })
   const createdFormat = await request('/nginxlens/log-format/create', {
     method: 'post',
-    data: JSON.stringify({ name: 'demo', content: '$remote_addr' })
+    data: JSON.stringify({ name: 'demo', content: '$remote_addr $time_local $request $status' })
   })
   const createdSource = await request('/nginxlens/source/create', {
     method: 'post',
@@ -70,6 +70,19 @@ test('demo filters, simulates bans and blocks unsupported operations', async () 
     params: { siteId: createdSite.data }
   })
   assert.ok(sourceList.data.list.some((source) => source.id === createdSource.data))
+  for (const [configVersion, paused] of [
+    [1, true],
+    [2, false]
+  ]) {
+    const params = { id: createdSource.data, configVersion, paused }
+    assert.equal((await request('/nginxlens/source/pause', { method: 'put', params })).data, true)
+    const page = await request('/nginxlens/source/page', { params: { siteId: createdSite.data } })
+    assert.equal(page.data.list.find((row) => row.id === createdSource.data).paused, paused)
+    assert.equal(
+      (await request('/nginxlens/source/pause', { method: 'put', params })).code,
+      1010002003
+    )
+  }
   await request('/nginxlens/ip-ban/change', {
     method: 'post',
     data: JSON.stringify({ serverId: createdServer.data, ips: ['192.0.2.1'], blocked: true })
@@ -83,6 +96,12 @@ test('demo filters, simulates bans and blocks unsupported operations', async () 
     params: { serverId: '1', ip: '203.0.113.3' }
   })
   assert.deepEqual(range.data.matchedCidrs, ['203.0.113.0/24'])
+  const rangeBatch = await request('/nginxlens/ip-ban/match-ranges', {
+    method: 'post',
+    data: JSON.stringify({ serverId: '1', ips: ['203.0.113.3', '192.0.2.1'] })
+  })
+  assert.equal(rangeBatch.data.version, range.data.version)
+  assert.deepEqual(rangeBatch.data.matches, { '203.0.113.3': ['203.0.113.0/24'] })
   assert.equal(
     (
       await request('/nginxlens/ip-ban/confirm-reload', {

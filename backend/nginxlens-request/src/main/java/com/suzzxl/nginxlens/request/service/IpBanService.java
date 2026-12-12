@@ -36,7 +36,8 @@ public class IpBanService {
     private static final ErrorCode PROTECTED = new ErrorCode(1012001024, "不能封禁本机、链路本地或广播地址");
 
     private record Key(Long tenantId, Long serverId) {}
-    private record Pending(Edit edit, CompletableFuture<String> result) {}
+    private record WriteResult(String outcome, String version) {}
+    private record Pending(Edit edit, CompletableFuture<WriteResult> result) {}
     public record Snapshot(String version, Set<String> ips, boolean complete, List<String> cidrs, List<String> matchedCidrs) {}
     public record IpStatus(String serverName, String matchedCidr) {}
     public record Edit(String id, String serverId, String version, List<String> ips, boolean blocked, long expiresAt) {}
@@ -61,6 +62,20 @@ public class IpBanService {
         String normalized = RequestDetailServiceImpl.normalizeIp(ip.strip());
         var matches = snapshot.cidrs().stream().filter(cidr -> BlacklistNetwork.parse(cidr).contains(normalized)).toList();
         return new Snapshot(snapshot.version(), snapshot.ips(), snapshot.complete(), snapshot.cidrs(), matches);
+    }
+
+    public record RangeMatches(String version, Map<String, List<String>> matches) {}
+    public RangeMatches matchingRanges(Long serverId, List<String> ips) {
+        servers.getServer(serverId);
+        var snapshot = requireSnapshot(new Key(SettingsServiceImpl.currentTenantId(), serverId));
+        var networks = snapshot.cidrs().stream().map(BlacklistNetwork::parse).toList();
+        var matches = new HashMap<String, List<String>>();
+        for (String ip : ips) {
+            String normalized = RequestDetailServiceImpl.normalizeIp(ip.strip());
+            var ranges = networks.stream().filter(network -> network.contains(normalized)).map(BlacklistNetwork::cidr).toList();
+            if (!ranges.isEmpty()) matches.put(ip, ranges);
+        }
+        return new RangeMatches(snapshot.version(), matches);
     }
 
     public List<ServerBlacklistMapper.ServerState> syncStates(Long serverId) {
@@ -96,7 +111,7 @@ public class IpBanService {
         return results;
     }
 
-    public void change(IpBanChangeReqVO request) {
+    public String change(IpBanChangeReqVO request) {
         servers.getServer(request.serverId());
         Key key = new Key(SettingsServiceImpl.currentTenantId(), request.serverId());
         var ips = canonical(request.ips());
@@ -110,9 +125,10 @@ public class IpBanService {
         if (pending.putIfAbsent(key, write) != null) throw exception(BUSY);
         try {
             long remaining = Math.max(0, edit.expiresAt() - System.currentTimeMillis());
-            String outcome = write.result().get(remaining, TimeUnit.MILLISECONDS);
-            if ("conflict".equals(outcome)) throw exception(CONFLICT);
-            if (!"written".equals(outcome)) throw exception(WRITE_FAILED);
+            WriteResult outcome = write.result().get(remaining, TimeUnit.MILLISECONDS);
+            if ("conflict".equals(outcome.outcome())) throw exception(CONFLICT);
+            if (!"written".equals(outcome.outcome()) || outcome.version() == null) throw exception(WRITE_FAILED);
+            return outcome.version();
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw exception(WRITE_FAILED);
@@ -144,7 +160,7 @@ public class IpBanService {
             if ("written".equals(outcome) && edit.ips().stream().anyMatch(ip -> ips.contains(ip) != edit.blocked())) {
                 outcome = "conflict";
             }
-            write.result().complete(outcome);
+            write.result().complete(new WriteResult(outcome, report.version()));
             return null;
         }
         return report.version() != null && edit.expiresAt() > System.currentTimeMillis() ? edit : null;

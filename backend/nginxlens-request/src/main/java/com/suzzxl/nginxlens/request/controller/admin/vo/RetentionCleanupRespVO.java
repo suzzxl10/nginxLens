@@ -8,4 +8,7 @@ public class RetentionCleanupRespVO {
     private Long detailsDeleted = 0L;
     private Long completedAtEpochMillis;
     private Boolean partial = false;
+    private boolean failed;
+    private long expiredCount;
+    private Long oldestExpiredEpochMillis;
 }

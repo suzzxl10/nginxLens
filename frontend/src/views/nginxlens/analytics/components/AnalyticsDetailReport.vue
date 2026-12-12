@@ -87,7 +87,7 @@
               ? undefined
               : t(kind === 'errors' ? 'analytics.errors.trendHint' : 'workbench.liveHint')
           "
-          :points="series"
+          :points="kind === 'realtime' ? livePoints : series"
           :timezone="timezone"
           @select-bucket="bucket = $event"
         />
@@ -179,7 +179,7 @@ import AnalyticsReportFilters from './AnalyticsReportFilters.vue'
 import AnalyticsReportState from './AnalyticsReportState.vue'
 import { readReportScope, useAnalyticsReport } from '../useAnalyticsReport'
 import { formatCount as number } from '../formatCount'
-import { dateInTimezone, shiftDate } from '../timeRange'
+import { dateInTimezone, dayPartTotals, shiftDate } from '../timeRange'
 
 const props = defineProps<{ kind: 'daily' | 'realtime' | 'errors' }>()
 const route = useRoute()
@@ -200,6 +200,7 @@ const {
   data,
   metricData,
   series,
+  livePoints,
   paths,
   servers,
   timezone,
@@ -249,12 +250,7 @@ const nodeRows = computed(() =>
 const slices = computed(() => {
   if (props.kind === 'daily') {
     if (!metricData.value) return []
-    const totals = [0n, 0n, 0n, 0n]
-    for (const row of series.value) {
-      const i = Math.floor(Number(clock(row.bucketStartEpochMillis).slice(0, 2)) / 6)
-      totals[i] = totals[i]! + BigInt(row.pageViewCount)
-    }
-    return totals.map((count, i) => ({
+    return dayPartTotals(series.value, timezone.value).map((count, i) => ({
       label: ['00–06', '06–12', '12–18', '18–24'][i]!,
       count: count.toString()
     }))
@@ -320,11 +316,7 @@ const metrics = computed(() => {
     return [
       metric(
         'workbench.minuteTrend',
-        number(
-          series.value.find(
-            (row) => row.bucketStartEpochMillis === (range.value?.endEpochMillis ?? 0) - 120000
-          )?.requestCount
-        ),
+        number(livePoints.value.at(-1)?.requestCount),
         'workbench.lastMinute',
         'timer'
       ),

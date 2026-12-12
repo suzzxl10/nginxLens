@@ -19,6 +19,9 @@ export interface CleanupResult {
   detailsDeleted: number
   completedAtEpochMillis: number
   partial: boolean
+  failed: boolean
+  expiredCount: number
+  oldestExpiredEpochMillis?: number | null
 }
 
 export const getLatestCleanup = () =>

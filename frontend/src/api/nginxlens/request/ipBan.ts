@@ -42,3 +42,12 @@ export const getIpBanOverview = (serverId: string, ip?: string) =>
 
 export const changeIpBan = (data: IpBanChange) =>
   request.post<boolean>({ url: '/nginxlens/ip-ban/change', data })
+
+export const changeIpBanWithVersion = (data: IpBanChange) =>
+  request.post<string>({ url: '/nginxlens/ip-ban/change-with-version', data })
+
+export const matchIpBanRanges = (serverId: string, ips: string[]) =>
+  request.post<{ version: string; matches: Record<string, string[]> }>({
+    url: '/nginxlens/ip-ban/match-ranges',
+    data: { serverId, ips }
+  })

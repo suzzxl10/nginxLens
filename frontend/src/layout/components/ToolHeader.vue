@@ -4,6 +4,7 @@ import { Message } from '@/layout/components/Message'
 import { moduleConfig } from '@/config/modules'
 import { Collapse } from '@/layout/components/Collapse'
 import { UserInfo } from '@/layout/components/UserInfo'
+import VersionInfo from './VersionInfo.vue'
 import { Breadcrumb } from '@/layout/components/Breadcrumb'
 import { LocaleDropdown } from '@/layout/components/LocaleDropdown'
 import TenantVisit from '@/layout/components/TenantVisit/index.vue'
@@ -76,6 +77,7 @@ export default defineComponent({
           {message.value ? (
             <Message class="custom-hover" color="var(--top-header-text-color)"></Message>
           ) : undefined}
+          <VersionInfo />
           <UserInfo></UserInfo>
         </div>
       </div>

@@ -73,6 +73,14 @@ public class SettingsServiceImpl implements SettingsService {
 
     @Override
     @TenantIgnore
+    public SettingsDO shareForTenant(Long tenantId) {
+        requireTenant(tenantId);
+        SettingsDO policy = mapper.shareForTenant(tenantId);
+        return policy == null ? lockForTenant(tenantId) : policy;
+    }
+
+    @Override
+    @TenantIgnore
     public SettingsDO lockForTenant(Long tenantId) {
         getForTenant(tenantId);
         SettingsDO policy = mapper.lockForTenant(tenantId);

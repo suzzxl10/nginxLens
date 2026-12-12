@@ -6,6 +6,7 @@
       >
     </header>
     <WorkbenchCollectionMetrics
+      ref="collectionMetrics"
       kind="servers"
       :total="loading || loadError ? undefined : total"
       :servers="servers"
@@ -181,8 +182,10 @@ const agentPanel = ref<InstanceType<typeof AgentPanel>>()
 const rules = computed(() => ({
   name: [{ required: true, whitespace: true, message: t('server.nameRequired'), trigger: 'blur' }]
 }))
+const collectionMetrics = ref<InstanceType<typeof WorkbenchCollectionMetrics>>()
 let requestVersion = 0
 const loadServers = async () => {
+  void collectionMetrics.value?.load()
   const version = ++requestVersion
   const name = query.name.trim()
   loading.value = true

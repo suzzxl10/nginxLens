@@ -11,6 +11,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 @Service
@@ -32,7 +35,20 @@ public class RetentionServiceImpl implements RetentionService {
     }
 
     @Override
-    public RetentionCleanupRespVO cleanupCurrent() { return cleanupTenant(SettingsServiceImpl.currentTenantId()); }
+    public RetentionCleanupRespVO cleanupCurrent() {
+        Long tenant = SettingsServiceImpl.currentTenantId();
+        var result = cleanupTenant(tenant);
+        if (result.getPartial()) measureBacklog(tenant, result);
+        return result;
+    }
+
+    @Override
+    public boolean needsRetry(Long tenantId) {
+        return !jdbc.queryForList("""
+                SELECT 1 FROM (SELECT partial FROM nl_cleanup_run WHERE tenant_id = ? ORDER BY id DESC LIMIT 1) last_run
+                WHERE partial = b'1'
+                """, Integer.class, tenantId).isEmpty();
+    }
 
     @Override
     public RetentionCleanupRespVO cleanupTenant(Long tenantId) {
@@ -40,10 +56,25 @@ public class RetentionServiceImpl implements RetentionService {
         RetentionCleanupRespVO result = new RetentionCleanupRespVO();
         for (int page = 1; page <= MAX_PAGES; page++) {
             boolean lastPage = page == MAX_PAGES;
-            pageTransaction.executeWithoutResult(status -> {
-                cleanupPage(tenantId, now, result);
-                if (lastPage || !result.getPartial()) recordRun(tenantId, now, result);
-            });
+            long aggregates = result.getAggregateDeleted();
+            long details = result.getDetailsDeleted();
+            try {
+                pageTransaction.executeWithoutResult(status -> {
+                    cleanupPage(tenantId, now, result);
+                    if (lastPage || !result.getPartial()) recordRun(tenantId, now, result);
+                });
+            } catch (RuntimeException failure) {
+                result.setAggregateDeleted(aggregates);
+                result.setDetailsDeleted(details);
+                result.setFailed(true);
+                result.setPartial(true);
+                try {
+                    pageTransaction.executeWithoutResult(status -> recordRun(tenantId, now, result));
+                } catch (RuntimeException recordingFailure) {
+                    failure.addSuppressed(recordingFailure);
+                }
+                throw failure;
+            }
             if (!result.getPartial()) break;
         }
         return result;
@@ -58,7 +89,7 @@ public class RetentionServiceImpl implements RetentionService {
             jdbc.update("UPDATE nl_settings SET aggregate_coverage_floor_millis = GREATEST(aggregate_coverage_floor_millis, ?) WHERE tenant_id = ?",
                     aggregateCutoff, tenantId);
         }
-        int details = jdbc.update("DELETE FROM nl_request_detail WHERE tenant_id = ? AND timestamp_epoch_millis < ? LIMIT " + PAGE_SIZE,
+        int details = jdbc.update("DELETE FROM nl_request_detail WHERE tenant_id = ? AND timestamp_epoch_millis < ? ORDER BY timestamp_epoch_millis, id LIMIT " + PAGE_SIZE,
                 tenantId, detailCutoff);
         result.setAggregateDeleted(result.getAggregateDeleted() + aggregate.deletedCount());
         result.setDetailsDeleted(result.getDetailsDeleted() + details);
@@ -70,9 +101,9 @@ public class RetentionServiceImpl implements RetentionService {
         // 批次身份永久保留为轻量元数据，防止清理或显式删除后旧批次复活。
         jdbc.update("""
                 INSERT INTO nl_cleanup_run
-                  (tenant_id, aggregate_deleted, details_deleted, partial, completed_at_epoch_millis)
-                VALUES (?, ?, ?, ?, ?)
-                """, tenantId, result.getAggregateDeleted(), result.getDetailsDeleted(), result.getPartial(), result.getCompletedAtEpochMillis());
+                  (tenant_id, aggregate_deleted, details_deleted, partial, failed, completed_at_epoch_millis)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, tenantId, result.getAggregateDeleted(), result.getDetailsDeleted(), result.getPartial(), result.isFailed(), result.getCompletedAtEpochMillis());
         jdbc.update("DELETE FROM nl_cleanup_run WHERE tenant_id = ? AND completed_at_epoch_millis < ?",
                 tenantId, now - Duration.ofDays(30).toMillis());
     }
@@ -80,16 +111,51 @@ public class RetentionServiceImpl implements RetentionService {
     @Override
     public RetentionCleanupRespVO latest() {
         List<RetentionCleanupRespVO> rows = jdbc.query("""
-                SELECT aggregate_deleted, details_deleted, partial, completed_at_epoch_millis
+                SELECT aggregate_deleted, details_deleted, partial, failed, completed_at_epoch_millis
                 FROM nl_cleanup_run WHERE tenant_id = ? ORDER BY id DESC LIMIT 1
                 """, (rs, index) -> {
             RetentionCleanupRespVO result = new RetentionCleanupRespVO();
             result.setAggregateDeleted(rs.getLong("aggregate_deleted"));
             result.setDetailsDeleted(rs.getLong("details_deleted"));
             result.setPartial(rs.getBoolean("partial"));
+            result.setFailed(rs.getBoolean("failed"));
             result.setCompletedAtEpochMillis(rs.getLong("completed_at_epoch_millis"));
             return result;
         }, SettingsServiceImpl.currentTenantId());
-        return rows.isEmpty() ? null : rows.get(0);
+        if (rows.isEmpty()) return null;
+        var latest = rows.getFirst();
+        if (latest.getPartial()) measureBacklog(SettingsServiceImpl.currentTenantId(), latest);
+        return latest;
+    }
+
+    private void measureBacklog(Long tenant, RetentionCleanupRespVO result) {
+        var policy = settings.getForTenant(tenant);
+        Instant now = Instant.now();
+        var cutoff = LocalDateTime.ofInstant(now.minus(Duration.ofDays(policy.getAggregateRetentionDays())), ZoneOffset.UTC);
+        long details = now.minus(Duration.ofDays(policy.getDetailRetentionDays())).toEpochMilli();
+        // 每张表只读最早的十万零一条，避免监控大积压时再次扫描整表。
+        jdbc.query("""
+                SELECT SUM(n) AS total, MIN(oldest) AS first_expired FROM (
+                    SELECT COUNT(*) n, TIMESTAMPDIFF(SECOND, '1970-01-01', MIN(bucket_start))*1000 oldest
+                    FROM (SELECT bucket_start FROM nl_metric_bucket WHERE tenant_id=? AND bucket_start<?
+                          ORDER BY bucket_start LIMIT 100001) m
+                    UNION ALL
+                    SELECT COUNT(*), TIMESTAMPDIFF(SECOND, '1970-01-01', MIN(bucket_start))*1000
+                    FROM (SELECT bucket_start FROM nl_path_bucket WHERE tenant_id=? AND bucket_start<?
+                          ORDER BY bucket_start LIMIT 100001) p
+                    UNION ALL
+                    SELECT COUNT(*), TIMESTAMPDIFF(SECOND, '1970-01-01', MIN(hour_start))*1000
+                    FROM (SELECT hour_start FROM nl_hour_sketch WHERE tenant_id=? AND hour_start<?
+                          ORDER BY hour_start LIMIT 100001) h
+                    UNION ALL
+                    SELECT COUNT(*), MIN(timestamp_epoch_millis)
+                    FROM (SELECT timestamp_epoch_millis FROM nl_request_detail WHERE tenant_id=? AND timestamp_epoch_millis<?
+                          ORDER BY timestamp_epoch_millis LIMIT 100001) d
+                ) backlog
+                """, rs -> {
+            result.setExpiredCount(Math.min(100001, rs.getLong("total")));
+            long first = rs.getLong("first_expired");
+            if (!rs.wasNull()) result.setOldestExpiredEpochMillis(first);
+        }, tenant, cutoff, tenant, cutoff, tenant, cutoff, tenant, details);
     }
 }

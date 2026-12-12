@@ -3,7 +3,7 @@ import type { LocationQuery } from 'vue-router'
 import * as SiteApi from '@/api/nginxlens/site'
 import * as ServerApi from '@/api/nginxlens/server'
 import { hasPermission } from '@/directives/permission/hasPermi'
-import { dailyRange, dateInTimezone, periodRange } from './timeRange'
+import { dailyRange, dateInTimezone, minuteSlots, periodRange } from './timeRange'
 import { defaultSiteRevision, resolveDefaultSite } from './defaultSite'
 
 type OverviewPanel = 'series' | 'paths' | 'visitors'
@@ -18,6 +18,26 @@ export const readReportScope = (query: LocationQuery): ReportScope | undefined =
     return
   if (period !== undefined && period !== 'today' && period !== 'week' && period !== 'month') return
   return { siteId, serverId: serverId ?? '', period: period ?? 'today' }
+}
+
+export const loadRealtimeTrend = async (
+  siteId: string,
+  serverId: string,
+  timezone: string,
+  endEpochMillis: number
+) => {
+  const params = {
+    siteId,
+    serverId: serverId || undefined,
+    ruleVersion: 1,
+    startEpochMillis: endEpochMillis - 30 * 60_000,
+    endEpochMillis
+  }
+  const [rows, report] = await Promise.all([
+    AnalyticsApi.getSeries({ ...params, timezone, granularity: 'minute' }),
+    AnalyticsApi.getOverview({ ...params, includeDistinct: false }).catch(() => undefined)
+  ])
+  return minuteSlots(rows, endEpochMillis, report?.coverage)
 }
 
 export const useAnalyticsReport = (
@@ -40,6 +60,8 @@ export const useAnalyticsReport = (
   const date = ref(dateInTimezone(Date.now(), timezone.value))
   const data = ref<AnalyticsApi.AnalyticsOverviewVO>()
   const series = ref<AnalyticsApi.AnalyticsSeriesPoint[]>([])
+  const livePoints = ref<ReturnType<typeof minuteSlots>>([])
+  const visitorCoverage = ref<AnalyticsApi.AnalyticsCoverage>()
   const paths = ref<AnalyticsApi.AnalyticsPath[]>([])
   const visitorRows = ref<AnalyticsApi.VisitorStatsRow[]>()
   const serverMetrics = ref<AnalyticsApi.ServerMetric[]>()
@@ -123,6 +145,8 @@ export const useAnalyticsReport = (
     if (!keepVisible || !siteId.value) {
       data.value = undefined
       series.value = []
+      livePoints.value = []
+      visitorCoverage.value = undefined
       paths.value = []
       serverMetrics.value = undefined
       visitorRows.value = undefined
@@ -164,6 +188,7 @@ export const useAnalyticsReport = (
         return await refreshReport(keepVisible)
       }
       if ('rows' in report) {
+        visitorCoverage.value = report.coverage
         visitorRows.value = report.rows
         range.value = selectedRange
         return
@@ -173,9 +198,7 @@ export const useAnalyticsReport = (
       const fetchSeries = () =>
         AnalyticsApi.getSeries({
           ...params,
-          startEpochMillis:
-            mode === 'realtime' ? params.endEpochMillis - 30 * 60000 : params.startEpochMillis,
-          granularity: mode === 'realtime' ? 'minute' : 'hour',
+          granularity: 'hour',
           timezone: report.timezone || timezone.value
         })
       const fetchPaths = () => AnalyticsApi.getPaths({ ...params, sort: 'requests' })
@@ -216,8 +239,16 @@ export const useAnalyticsReport = (
         ])
         return
       }
-      const [points, ranking, nodes] = await Promise.all([
-        fetchSeries(),
+      const [points, live, ranking, nodes] = await Promise.all([
+        mode === 'realtime' ? [] : fetchSeries(),
+        mode === 'realtime'
+          ? loadRealtimeTrend(
+              siteId.value,
+              serverId.value,
+              timezone.value,
+              params.endEpochMillis - 60_000
+            )
+          : [],
         mode === 'realtime' ? fetchPaths() : [],
         mode === 'errors' || mode === 'realtime'
           ? AnalyticsApi.getServerMetrics({ ...params, errors: mode === 'errors' }).catch(
@@ -227,6 +258,7 @@ export const useAnalyticsReport = (
       ])
       if (version !== requestVersion || disposed) return
       series.value = points
+      livePoints.value = live
       paths.value = ranking
       serverMetrics.value = nodes
     } catch {
@@ -336,7 +368,7 @@ export const useAnalyticsReport = (
     loading: loading.value,
     error: error.value,
     hasData: data.value !== undefined || visitorRows.value !== undefined,
-    coverage: data.value?.coverage,
+    coverage: data.value?.coverage ?? visitorCoverage.value,
     timezone: timezone.value
   }))
   return {
@@ -359,6 +391,7 @@ export const useAnalyticsReport = (
     data,
     metricData,
     series,
+    livePoints,
     paths,
     visitorRows,
     serverMetrics,

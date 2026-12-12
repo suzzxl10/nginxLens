@@ -1,4 +1,13 @@
 export default {
+  version: {
+    current: 'Frontend version',
+    updateAvailable: 'Update available',
+    newVersion: 'New version {version} available',
+    upToDate: 'Up to date',
+    check: 'Check for updates',
+    checking: 'Checking for updates',
+    retry: 'Check failed, retry'
+  },
   adminList: {
     departments: 'Departments',
     selected: '{count} selected',
@@ -9,6 +18,16 @@ export default {
     loadError: 'Unable to load records'
   },
   ipBan: {
+    recheckAlreadyApplied: 'The list now matches the requested state. Check and reload Nginx.',
+    recheckReady: 'The list was refreshed. You can confirm and retry.',
+    bulkExact: 'Already listed as single IP: {ips}',
+    bulkRanges: 'Covered by a range (skipped): {ips}',
+    bulkNew: 'To add: {ips}',
+    outcomeSummary: 'Results: {written} written, {unconfirmed} unconfirmed.',
+    confirmVersionQuestion:
+      'Have you validated and reloaded this blacklist version on “{server}”?\n{version}\nRecheck and reload if the version changed.',
+    quickBlock: 'Block',
+    retryUnconfirmed: 'Recheck and retry',
     title: 'IP blacklist',
     region: 'Country or region',
     allRegions: 'All regions',
@@ -71,6 +90,17 @@ export default {
     written: 'Blacklist updated. Reload Nginx manually.'
   },
   ipAreas: {
+    selectVisitSite: 'Select a site to search',
+    detailsOff: 'Request details are disabled',
+    noSavedVisit: 'No saved details for this site',
+    visitUnavailable: 'Unable to query',
+    selectionHint:
+      '{count} selected. Up to 100 per operation; changing pages or searching clears selection.',
+    reviewContext: 'Investigation',
+    viewLogs: 'View IP logs',
+    lastVisit: 'Latest visit (selected site)',
+    loadingVisit: 'Loading',
+    noVisit: 'No saved details or unavailable',
     allSites: 'All sites',
     allTags: 'All tags',
     records: 'Location records',
@@ -198,6 +228,7 @@ export default {
     noSketch: 'Incomplete distinct counts',
     change: '{value} vs. yesterday at this time',
     yesterday: 'Yesterday',
+    liveGaps: 'Gaps indicate minutes without confirmed data',
     liveHint: 'Requests in the last 30 completed minutes',
     perMinute: 'requests / min',
     seeLive: 'View live traffic',
@@ -236,12 +267,15 @@ export default {
         missing: 'Collection coverage is unavailable for this range'
       },
       sources: '{covered}/{total} sources covered',
+      diagnosis:
+        'Check log sources, Agent status and collection progress. Traffic for uncovered periods is not yet confirmed.',
       through: 'Confirmed through {time}',
       refreshError: 'Refresh failed. Showing available data.'
     },
     updatedAt: 'Aggregates last updated: {time}',
     days: 'days',
-    privacy: 'Only aggregates are retained by default. Request records require explicit opt-in.',
+    privacy:
+      'Request records are off by default. The system stores aggregates and retains client IPs, counts, site associations, locations and labels beyond the request retention period.',
     refresh: 'Refresh',
     retry: 'Retry',
     selectSite: 'Select a site',
@@ -420,7 +454,7 @@ export default {
       description: 'Filter requests after explicitly enabling the detail policy.',
       export: 'Export',
       disabled: 'Request storage is off',
-      disabledHint: 'Default mode stores aggregates only.',
+      disabledHint: 'Aggregates, IP addresses, counts and site associations are still stored.',
       search: 'Search IP or path',
       allStatus: 'All statuses',
       filter: 'Filter',
@@ -453,7 +487,9 @@ export default {
       lastCleanup:
         'Last cleanup: {time}. Removed {aggregate} aggregate rows and {details} request records.',
       cleanupPartial:
-        'The per-run limit was reached. More expired data remains for a later cleanup.',
+        'Cleanup reached its limit. The system checks for remaining work every 5 minutes.',
+      cleanupFailed: 'Cleanup failed. An automatic retry is pending. Check the server logs.',
+      backlog: 'Pending rows {count}. Oldest record {time}.',
       cleanupLoadError: 'Unable to load the latest cleanup result.',
       title: 'Analytics settings',
       description: 'Manage counting rules, retention, and request-record policy.',
@@ -467,7 +503,7 @@ export default {
       timezone: 'Analytics timezone',
       timezoneHint: 'Defines daily-report boundaries',
       details: 'Request-record storage',
-      detailsHint: 'Off by default; aggregates only',
+      detailsHint: 'Off by default. IP data is retained separately.',
       storeDetails: 'Store request records',
       storeDetailsHint: 'Requires explicit privacy and storage confirmation',
       detailRetention: 'Record retention',
@@ -476,6 +512,8 @@ export default {
         'Allowed fields: time, method, query-free path, status, client IP, and request duration. Bodies, Cookie, and Authorization are excluded.'
     },
     collection: {
+      troubleshooting:
+        'For unreadable sources, check Agent logs, path mounts and read permissions. For parse failures, check the log format. For backlog, check the network and central service. Select a source or server to inspect it.',
       progress: 'Collection health',
       namesUnavailable:
         'Some source paths or server names could not be loaded. Check the server version and permissions.',
@@ -536,6 +574,15 @@ export default {
     search: 'Search format names'
   },
   source: {
+    collectionState: 'Collection',
+    enabled: 'Enabled',
+    paused: 'Paused',
+    pause: 'Pause',
+    resume: 'Resume',
+    pauseConfirm:
+      'Pause {path}? The Agent will stop reading after sync. Pending aggregates will still be sent. Existing retention rules apply.',
+    resumeConfirm:
+      'Resume {path}? Updated Agents continue from the saved position and may collect logs written during the pause.',
     userAgentHint: 'Browser, operating system and device detection requires $http_user_agent.',
     userAgentMissing:
       'This format lacks $http_user_agent, so these categories cannot be identified.',
@@ -578,6 +625,8 @@ export default {
     addFormat: 'New log format',
     formatName: 'Format name',
     formatContent: 'Format content',
+    invalidFormat:
+      'Use one line up to 4096 bytes with no repeated variables. Include $remote_addr, $status, $time_local or $time_iso8601, and either $request or both $request_method and $uri.',
     formatHint:
       'Match the format written by Nginx. A running Agent reads the source; parsing is limited to the formats supported by that Agent.',
     formatLoadError: 'Could not load log formats. Please retry.',
@@ -595,6 +644,12 @@ export default {
     actions: 'Actions'
   },
   agent: {
+    serviceUrl: 'Central service address accessible to the Agent',
+    configExample:
+      'Agent configuration example. Check the service URL before saving as config.json.',
+    copyConfig: 'Copy configuration',
+    configCopied: 'Configuration copied. Keep the credential secure.',
+    copyFailed: 'Copy failed. Select the configuration manually.',
     title: 'Agent',
     serverId: 'Server ID',
     status: 'Connection',
@@ -607,8 +662,8 @@ export default {
     rotate: 'Generate or rotate credential',
     revoke: 'Revoke credential',
     rotateConfirm:
-      'Generating a new credential immediately invalidates the previous one. Continue?',
-    revokeConfirm: 'The Agent will no longer be able to authenticate. Continue?',
+      'Generating a new credential for “{server}” immediately invalidates the previous one. Continue?',
+    revokeConfirm: 'The Agent on “{server}” will no longer be able to authenticate. Continue?',
     states: {
       not_registered: 'Not registered',
       not_connected: 'Awaiting first heartbeat',

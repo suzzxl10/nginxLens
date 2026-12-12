@@ -15,10 +15,10 @@ import com.suzzxl.nginxlens.collection.controller.app.vo.AgentPathMetricReqVO;
 import com.suzzxl.nginxlens.collection.dal.dataobject.AgentDO;
 import com.suzzxl.nginxlens.collection.dal.dataobject.AggregateBatchDO;
 import com.suzzxl.nginxlens.collection.dal.dataobject.LogSourceDO;
-import com.suzzxl.nginxlens.collection.dal.mysql.AgentMapper;
 import com.suzzxl.nginxlens.collection.dal.mysql.AggregateBatchMapper;
 import com.suzzxl.nginxlens.collection.dal.mysql.LogSourceMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -50,14 +50,14 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
     private static final ErrorCode SOURCE_VERSION_CONFLICT = new ErrorCode(1010004002, "日志来源配置版本已变化，请同步配置后重新聚合");
     private static final ErrorCode BATCH_CONFLICT = new ErrorCode(1010004003, "批次标识已用于不同载荷");
     private static final ErrorCode INVALID_BATCH = new ErrorCode(1010004004, "汇总批次格式无效");
-    private final AgentMapper agents;
+    private final AgentCredentialService credentials;
     private final LogSourceMapper sources;
     private final AggregateBatchMapper batches;
     private final AggregateIngestService analytics;
 
-    public AgentAggregateBatchServiceImpl(AgentMapper agents, LogSourceMapper sources,
+    public AgentAggregateBatchServiceImpl(AgentCredentialService credentials, LogSourceMapper sources,
             AggregateBatchMapper batches, AggregateIngestService analytics) {
-        this.agents = agents;
+        this.credentials = credentials;
         this.sources = sources;
         this.batches = batches;
         this.analytics = analytics;
@@ -65,10 +65,10 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
 
     @Override
     @TenantIgnore
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public AgentAggregateBatchRespVO ingest(Long serverId, String credential,
             AgentAggregateBatchReqVO request) {
-        AgentDO agent = authenticate(serverId, credential);
+        AgentDO agent = credentials.authenticate(serverId, credential);
         if (agent == null) return null;
         List<AgentMetricBucketReqVO> sortedBuckets = validateAndSort(request);
         String hash = payloadHash(request, sortedBuckets);
@@ -80,7 +80,8 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
         LogSourceDO source = sources.selectOne(new LambdaQueryWrapperX<LogSourceDO>()
                 .eq(LogSourceDO::getTenantId, agent.getTenantId())
                 .eq(LogSourceDO::getId, sourceId).last("FOR UPDATE"));
-        if (source == null) throw exception(SOURCE_NOT_AVAILABLE);
+        if (source == null || (Boolean.TRUE.equals(source.getPaused())
+                && Objects.equals(source.getConfigVersion(), request.getSourceConfigVersion()))) throw exception(SOURCE_NOT_AVAILABLE);
         if (!Objects.equals(source.getConfigVersion(), request.getSourceConfigVersion())) {
             source = sources.selectRevision(agent.getTenantId(), sourceId, serverId, request.getSourceConfigVersion());
             if (source == null) throw exception(SOURCE_VERSION_CONFLICT);
@@ -109,14 +110,6 @@ public class AgentAggregateBatchServiceImpl implements AgentAggregateBatchServic
             batches.registerIpSites(agent.getTenantId(), source.getSiteId(), request.getIpCounts().keySet());
         }
         return new AgentAggregateBatchRespVO(request.getBatchId(), false);
-    }
-
-    private AgentDO authenticate(Long serverId, String credential) {
-        if (serverId == null || credential == null || !credential.matches("^[A-Za-z0-9_-]{43}$")) return null;
-        return agents.selectOne(new LambdaQueryWrapperX<AgentDO>()
-                .eq(AgentDO::getServerId, serverId)
-                .eq(AgentDO::getCredentialHash, AgentServiceImpl.hashCredential(credential))
-                .eq(AgentDO::getRevoked, false));
     }
 
     private static List<AgentMetricBucketReqVO> validateAndSort(AgentAggregateBatchReqVO request) {

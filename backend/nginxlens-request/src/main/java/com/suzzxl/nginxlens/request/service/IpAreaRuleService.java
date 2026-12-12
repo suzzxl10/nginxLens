@@ -11,7 +11,12 @@ import com.suzzxl.nginxlens.settings.service.SettingsServiceImpl;
 import com.suzzxl.nginxlens.settings.service.SettingsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import cn.idev.excel.FastExcelFactory;
+import cn.idev.excel.read.listener.PageReadListener;
+import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.stream.Collectors;
 import com.suzzxl.framework.common.pojo.PageParam;
@@ -61,12 +66,13 @@ public class IpAreaRuleService {
         return mapper.selectPage(page, query);
     }
 
-    public List<IpAreaRuleDO> listFiltered(String ip, String status, String reason, String behaviorTag,
+    public List<IpAreaRuleDO> exportPage(Long beforeId, String ip, String status, String reason, String behaviorTag,
                                          Long minRequestCount, Long maxRequestCount, Long siteId, String region,
                                          Boolean blocked, Long banServerId, Boolean legacyBlocked) {
         var query = filter(ip, status, reason, behaviorTag, minRequestCount, maxRequestCount, siteId, region);
         applyBanFilter(query, blocked, banServerId);
         if (Boolean.TRUE.equals(legacyBlocked)) query.eq(IpAreaRuleDO::getNginxBlocked, true);
+        query.lt(beforeId != null, IpAreaRuleDO::getId, beforeId).last("LIMIT 1000");
         return mapper.selectList(query);
     }
 
@@ -225,11 +231,17 @@ public class IpAreaRuleService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public int importRows(List<java.util.Map<Integer, String>> rows) {
+    public int importRows(InputStream input) {
         Long tenantId = SettingsServiceImpl.currentTenantId();
-        settings.lockForTenant(tenantId);
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        int count = 0;
+        settings.getForTenant(tenantId);
+        Set<String> seen = new java.util.HashSet<>();
+        var listener = new PageReadListener<Map<Integer, String>>(rows -> importPage(tenantId, rows, seen), 500);
+        FastExcelFactory.read(input, listener).autoCloseStream(false).headRowNumber(1).sheet().doRead();
+        return seen.size();
+    }
+
+    void importPage(Long tenantId, List<Map<Integer, String>> rows, Set<String> seen) {
+        var batch = new ArrayList<IpAreaRuleDO>(rows.size());
         for (var row : rows) {
             String ip = RequestDetailServiceImpl.normalizeIp(java.util.Objects.toString(row.get(0), "").trim());
             String country = java.util.Objects.toString(row.get(1), "").trim();
@@ -248,10 +260,18 @@ public class IpAreaRuleService {
                 case "一般" -> 2;
                 default -> null;
             };
-            mapper.saveFromExcel(tenantId, ip, country, area, normal, reason);
-            count++;
+            var rule = new IpAreaRuleDO();
+            rule.setIp(ip);
+            rule.setCountry(country);
+            rule.setArea(area);
+            rule.setIsNormal(normal);
+            rule.setReason(reason);
+            batch.add(rule);
         }
-        return count;
+        if (batch.isEmpty()) return;
+        batch.sort(java.util.Comparator.comparing(IpAreaRuleDO::getIp));
+        mapper.saveFromExcel(tenantId, batch);
+        mapper.fillRegionTokens(tenantId, batch.stream().map(IpAreaRuleDO::getIp).toList());
     }
 
     @TenantIgnore
@@ -264,7 +284,11 @@ public class IpAreaRuleService {
             value.setArea(rule.getArea().trim());
             return value;
         }).sorted(java.util.Comparator.comparing(IpAreaRuleSaveVO::getIp)).toList();
-        if (!normalized.isEmpty()) mapper.insertAutomatic(tenantId, normalized);
+        if (!normalized.isEmpty()) {
+            settings.shareForTenant(tenantId);
+            mapper.insertAutomatic(tenantId, normalized);
+            mapper.fillRegionTokens(tenantId, normalized.stream().map(IpAreaRuleSaveVO::getIp).toList());
+        }
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -274,6 +298,7 @@ public class IpAreaRuleService {
         settings.lockForTenant(tenantId);
         try {
             mapper.insertManual(tenantId, ip, request.getCountry().trim(), request.getArea().trim());
+            mapper.fillRegionTokens(tenantId, List.of(ip));
         } catch (org.springframework.dao.DuplicateKeyException ex) {
             throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
                     new com.suzzxl.framework.common.exception.ErrorCode(1012001012, "IP 记录已存在"));
@@ -286,5 +311,6 @@ public class IpAreaRuleService {
         Long tenantId = SettingsServiceImpl.currentTenantId();
         settings.lockForTenant(tenantId);
         mapper.saveManual(tenantId, ip, request.getCountry().trim(), request.getArea().trim());
+        mapper.fillRegionTokens(tenantId, List.of(ip));
     }
 }

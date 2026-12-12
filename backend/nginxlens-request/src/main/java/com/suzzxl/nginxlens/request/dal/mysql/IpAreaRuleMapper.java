@@ -37,15 +37,28 @@ public interface IpAreaRuleMapper extends BaseMapperX<IpAreaRuleDO> {
     int insertManual(@Param("tenantId") Long tenantId, @Param("ip") String ip,
                      @Param("country") String country, @Param("area") String area);
 
+    @Update("""
+            <script>
+            UPDATE nl_ip_area_rule a JOIN nl_settings s ON s.tenant_id = a.tenant_id AND s.deleted = b'0'
+            SET a.region_token = SHA2(CONCAT(FROM_BASE64(s.visitor_hash_key), 'nginxlens:region:', INET6_ATON(a.ip)), 256)
+            WHERE a.tenant_id = #{tenantId} AND a.deleted = b'0' AND a.country != '' AND a.region_token IS NULL
+              AND a.ip IN <foreach collection="ips" item="ip" open="(" separator="," close=")">#{ip}</foreach>
+            </script>
+            """)
+    void fillRegionTokens(@Param("tenantId") Long tenantId, @Param("ips") List<String> ips);
+
     @Insert("""
-            INSERT INTO nl_ip_area_rule (tenant_id, ip, country, area, is_normal, reason)
-            VALUES (#{tenantId}, #{ip}, #{country}, #{area}, #{normal}, #{reason})
+            <script>
+            INSERT INTO nl_ip_area_rule (tenant_id, ip, country, area, is_normal, reason) VALUES
+            <foreach collection="rows" item="row" separator=",">
+              (#{tenantId}, #{row.ip}, #{row.country}, #{row.area}, #{row.isNormal,jdbcType=TINYINT}, #{row.reason})
+            </foreach>
             ON DUPLICATE KEY UPDATE country = VALUES(country), area = VALUES(area),
                 is_normal = VALUES(is_normal), reason = VALUES(reason), deleted = b'0'
+            </script>
             """)
-    int saveFromExcel(@Param("tenantId") Long tenantId, @Param("ip") String ip,
-                        @Param("country") String country, @Param("area") String area,
-                        @Param("normal") Integer normal, @Param("reason") String reason);
+    int saveFromExcel(@Param("tenantId") Long tenantId, @Param("rows") List<IpAreaRuleDO> rows);
+
     @Update("""
             UPDATE nl_ip_area_rule SET is_normal = #{isNormal}, reason = #{reason},
               behavior_tags = COALESCE(#{behaviorTags,jdbcType=VARCHAR}, behavior_tags)

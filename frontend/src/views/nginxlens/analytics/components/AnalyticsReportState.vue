@@ -27,6 +27,18 @@
         }}</span>
       </div>
     </div>
+    <el-alert
+      v-if="
+        coverage &&
+        (coverage.state === 'partial' ||
+          coverage.state === 'missing' ||
+          coverage.state === 'collecting')
+      "
+      :title="t('analytics.coverage.diagnosis')"
+      type="warning"
+      :closable="false"
+      show-icon
+    />
     <div v-if="error && !hasData" class="report-state" role="alert">
       <strong>{{ t('analytics.loadError') }}</strong>
       <el-button link type="primary" @click="$emit('retry')">{{ t('analytics.retry') }}</el-button>
