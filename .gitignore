@@ -1,14 +1,17 @@
-# 本次和后续任务的隔离检查缓存；不纳入产品交付。
+# 本地缓存与 Agent 运行数据
 /.task-cache/
-# Agent 默认状态只含汇总与必要元数据，仍需保护密钥和本机采集进度。
 /agent/data/
 /agent/nginxlens-agent*
+
+# 本地配置
 /backend/nginxlens-server/.env
 /AGENTS.md
 /backend/AGENTS.md
 /frontend/AGENTS.md
 /.codex/
 /backend/local.env
+
+# 内部文档
 /agent/README.md
 /backend/README.md
 /backend/doc/sql/README.md
