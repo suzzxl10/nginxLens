@@ -65,8 +65,8 @@ public interface ServerBlacklistMapper {
             UNION ALL
             SELECT a.ip, s.name AS server_name, MIN(c.cidr) AS matched_cidr FROM nl_ip_area_rule a
             JOIN nl_server_blacklist_cidr c ON c.tenant_id=a.tenant_id
-              AND OCTET_LENGTH(INET6_ATON(a.ip))=OCTET_LENGTH(c.first_ip)
-              AND INET6_ATON(a.ip) BETWEEN c.first_ip AND c.last_ip
+              AND OCTET_LENGTH(a.ip_binary)=OCTET_LENGTH(c.first_ip)
+              AND a.ip_binary BETWEEN c.first_ip AND c.last_ip
             JOIN nl_server s ON s.id=c.server_id AND s.tenant_id=c.tenant_id AND s.deleted=b'0'
             WHERE a.tenant_id=#{tenant} AND a.deleted=b'0'
             <if test="server != null">AND c.server_id=#{server}</if>

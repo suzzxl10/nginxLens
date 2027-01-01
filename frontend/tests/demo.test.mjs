@@ -136,3 +136,49 @@ test('demo filters, simulates bans and blocks unsupported operations', async () 
   exitDemo()
   assert.equal(storage.has('nginxlens-demo'), false)
 })
+
+test('工作台复用访客统计，实时趋势排除当前分钟并支持跳过排行', async () => {
+  const endEpochMillis = 3600000
+  const get = async (name, options = {}) =>
+    (
+      await demoAdapter({
+        url: '/nginxlens/analytics/' + name,
+        method: 'get',
+        params: { endEpochMillis, startEpochMillis: endEpochMillis - 300000, ...options }
+      })
+    ).data.data
+  const workbench = await get('workbench')
+  assert.ok(workbench.visitors.rows.length)
+  assert.ok(workbench.overview.coverage)
+  const classified = workbench.visitors.rows
+    .filter((row) => row.dimension === 'referrer')
+    .reduce((sum, row) => sum + BigInt(row.requestCount), 0n)
+  assert.equal(classified, BigInt(workbench.overview.requestCount))
+  assert.ok(workbench.visitors.rows.every((row) => BigInt(row.requestCount) <= classified))
+  const earliest = await get('realtime', {
+    endEpochMillis: 31 * 60000,
+    startEpochMillis: 26 * 60000
+  })
+  assert.equal(earliest.points.length, 30)
+  assert.equal(earliest.points[0].bucketStartEpochMillis, 0)
+  const live = await get('realtime', { rankings: true })
+  assert.equal(live.points.length, 30)
+  assert.equal(live.points.at(-1).bucketStartEpochMillis, endEpochMillis - 120000)
+  assert.ok(live.servers.length)
+  assert.equal((await get('realtime')).paths, undefined)
+  assert.equal((await get('realtime', { trendOnly: true })).overview, undefined)
+})
+
+test('排行返回对应分母，重复确认清理返回原回执', async () => {
+  const request = async (url, params, method = 'get') =>
+    (await demoAdapter({ url, method, params })).data.data
+  const url = '/nginxlens/analytics/ranking'
+  assert.equal((await request(url, {})).total, '1200')
+  assert.equal((await request(url, { errors: true })).total, '20')
+  const clear = (requestId) =>
+    request('/nginxlens/requests/clear-task', { siteId: '1', requestId }, 'post')
+  const receipt = await clear('a'.repeat(32))
+  assert.ok(receipt.deletedCount > 0)
+  assert.equal((await clear('b'.repeat(32))).deletedCount, 0)
+  assert.deepEqual(await clear('a'.repeat(32)), receipt)
+})

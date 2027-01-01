@@ -38,8 +38,10 @@ export interface AnalyticsOverviewParams {
   endEpochMillis: number
 }
 
-export const getOverview = (params: AnalyticsOverviewParams & { includeDistinct?: boolean }) =>
-  request.get<AnalyticsOverviewVO>({ url: '/nginxlens/analytics/overview', params })
+export const getOverview = (
+  params: AnalyticsOverviewParams & { includeDistinct?: boolean },
+  signal?: AbortSignal
+) => request.get<AnalyticsOverviewVO>({ url: '/nginxlens/analytics/overview', params, signal })
 
 export interface AnalyticsSeriesPoint {
   bucketStartEpochMillis: number
@@ -59,12 +61,14 @@ export interface AnalyticsPath {
 }
 
 export const getSeries = (
-  params: AnalyticsOverviewParams & { granularity: 'minute' | 'hour' | 'day'; timezone: string }
-) => request.get<AnalyticsSeriesPoint[]>({ url: '/nginxlens/analytics/series', params })
+  params: AnalyticsOverviewParams & { granularity: 'minute' | 'hour' | 'day'; timezone: string },
+  signal?: AbortSignal
+) => request.get<AnalyticsSeriesPoint[]>({ url: '/nginxlens/analytics/series', params, signal })
 
 export const getPaths = (
-  params: AnalyticsOverviewParams & { sort?: 'requests' | 'errors' | '4xx' | '5xx' }
-) => request.get<AnalyticsPath[]>({ url: '/nginxlens/analytics/paths', params })
+  params: AnalyticsOverviewParams & { sort?: 'requests' | 'errors' | '4xx' | '5xx' },
+  signal?: AbortSignal
+) => request.get<AnalyticsPath[]>({ url: '/nginxlens/analytics/paths', params, signal })
 
 export const getAnalyticsTimezone = () =>
   request.get<string>({ url: '/nginxlens/analytics/timezone' })
@@ -75,10 +79,11 @@ export interface VisitorStatsRow {
   requestCount: AnalyticsCount
 }
 
-export const getVisitorStats = (params: AnalyticsOverviewParams) =>
+export const getVisitorStats = (params: AnalyticsOverviewParams, signal?: AbortSignal) =>
   request.get<{ timezone: string; rows: VisitorStatsRow[]; coverage?: AnalyticsCoverage }>({
     url: '/nginxlens/analytics/visitors',
-    params
+    params,
+    signal
   })
 
 export interface ServerMetric {
@@ -87,5 +92,43 @@ export interface ServerMetric {
   status5xxCount: AnalyticsCount
 }
 
-export const getServerMetrics = (params: AnalyticsOverviewParams & { errors: boolean }) =>
-  request.get<ServerMetric[]>({ url: '/nginxlens/analytics/servers', params })
+export const getServerMetrics = (
+  params: AnalyticsOverviewParams & { errors: boolean },
+  signal?: AbortSignal
+) => request.get<ServerMetric[]>({ url: '/nginxlens/analytics/servers', params, signal })
+
+export const getWorkbench = (params: AnalyticsOverviewParams, signal: AbortSignal) =>
+  request.get<{
+    overview: AnalyticsOverviewVO
+    visitors: Awaited<ReturnType<typeof getVisitorStats>>
+  }>({
+    url: '/nginxlens/analytics/workbench',
+    params,
+    signal
+  })
+
+export const getRealtime = (
+  params: AnalyticsOverviewParams & { rankings?: boolean; trendOnly?: boolean },
+  signal: AbortSignal
+) =>
+  request.get<{
+    overview?: AnalyticsOverviewVO
+    points: AnalyticsSeriesPoint[]
+    trendCoverage: AnalyticsCoverage
+    paths?: AnalyticsPath[]
+    servers?: ServerMetric[]
+  }>({
+    url: '/nginxlens/analytics/realtime',
+    params,
+    signal
+  })
+
+export const getRanking = (
+  params: AnalyticsOverviewParams & { errors: boolean },
+  signal: AbortSignal
+) =>
+  request.get<{ total: AnalyticsCount; paths: AnalyticsPath[]; servers: ServerMetric[] }>({
+    url: '/nginxlens/analytics/ranking',
+    params,
+    signal
+  })

@@ -1,6 +1,9 @@
 package com.suzzxl.nginxlens.analytics.service;
 
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.ServerMetricRespVO;
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.WorkbenchRespVO;
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.RankingRespVO;
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.RealtimeRespVO;
 import com.suzzxl.framework.common.exception.ErrorCode;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.OverviewReqVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.OverviewRespVO;
@@ -22,6 +25,7 @@ import com.suzzxl.nginxlens.settings.service.SettingsService;
 import com.suzzxl.nginxlens.settings.service.SettingsServiceImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -53,9 +57,14 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(isolation = Isolation.REPEATABLE_READ, rollbackFor = Exception.class)
     public OverviewRespVO getOverview(OverviewReqVO request) {
         validateRange(request);
+        var policy = settings.getForTenant(SettingsServiceImpl.currentTenantId());
+        return overview(request, policy, coverage.forReport(request.getSiteId(), request.getServerId()));
+    }
+
+    private OverviewRespVO overview(OverviewReqVO request, SettingsDO policy, List<CollectionCoverage.Source> sources) {
         Long tenantId = SettingsServiceImpl.currentTenantId();
         LocalDateTime start = utc(request.getStartEpochMillis());
         LocalDateTime end = utc(request.getEndEpochMillis());
@@ -73,9 +82,8 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
         response.setBucketCount(row.getBucketCount());
         response.setUpdatedAtEpochMillis(row.getUpdatedAtEpochMillis());
         response.setPrecision("exact");
-        var policy = settings.getForTenant(tenantId);
         response.setTimezone(policy.getTimezone());
-        response.setCoverage(reportCoverage(request, policy, row.getBucketCount()));
+        response.setCoverage(reportCoverage(request, policy, row.getBucketCount(), sources));
         if (!request.isIncludeDistinct()) {
             response.setDistinctComplete(false);
             return response;
@@ -113,39 +121,106 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
     }
 
     @Override
+    @TenantIgnore
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public RankingRespVO getRanking(OverviewReqVO request, boolean errors) {
+        validateRange(request);
+        var tenant = SettingsServiceImpl.currentTenantId();
+        var start = utc(request.getStartEpochMillis());
+        var end = utc(request.getEndEpochMillis());
+        var counts = mapper.selectOverview(tenant, request.getSiteId(), request.getServerId(),
+                request.getRuleVersion(), start, end);
+        if (errors) {
+            return new RankingRespVO(counts.getStatus5xxCount().toString(), List.of(), getServers(request, true));
+        }
+        var top = paths.selectTopPaths(tenant, request.getSiteId(), request.getServerId(),
+                request.getRuleVersion(), mapper.windows(tenant, start, end, false), "requests");
+        return new RankingRespVO(counts.getRequestCount().toString(), top, List.of());
+    }
+
+    @Override
     public String getTimezone() { return settings.get().getTimezone(); }
 
     @Override
     @TenantIgnore
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(isolation = Isolation.REPEATABLE_READ, rollbackFor = Exception.class)
     public VisitorStatsRespVO getVisitors(OverviewReqVO request) {
         validateRange(request);
         Long tenantId = SettingsServiceImpl.currentTenantId();
         var policy = settings.getForTenant(tenantId);
         var start = utc(request.getStartEpochMillis());
         var end = utc(request.getEndEpochMillis());
-        var rows = visitors.selectStats(tenantId, request.getSiteId(), request.getServerId(),
-                request.getRuleVersion(), start, end);
         var metrics = mapper.selectOverview(tenantId, request.getSiteId(), request.getServerId(),
                 request.getRuleVersion(), start, end);
-        var state = reportCoverage(request, policy, metrics.getBucketCount());
+        var state = reportCoverage(request, policy, metrics.getBucketCount(),
+                coverage.forReport(request.getSiteId(), request.getServerId()));
+        return visitorStats(request, policy.getTimezone(), metrics.getRequestCount(), state);
+    }
+
+    @Override
+    @TenantIgnore
+    @Transactional(isolation = Isolation.REPEATABLE_READ, rollbackFor = Exception.class)
+    public WorkbenchRespVO getWorkbench(OverviewReqVO request) {
+        var report = getOverview(request);
+        return new WorkbenchRespVO(report, visitorStats(request, report.getTimezone(),
+                report.getRequestCount(), report.getCoverage()));
+    }
+
+    @Override
+    @TenantIgnore
+    @Transactional(isolation = Isolation.REPEATABLE_READ, rollbackFor = Exception.class)
+    public RealtimeRespVO getRealtime(OverviewReqVO request, boolean rankings, boolean trendOnly) {
+        validateRange(request);
+        long end = request.getEndEpochMillis();
+        if (end % 60_000 != 0 || end < 31 * 60_000L || end - request.getStartEpochMillis() != 300_000L) {
+            throw exception(INVALID_RANGE);
+        }
+        Long tenant = SettingsServiceImpl.currentTenantId();
+        var policy = settings.getForTenant(tenant);
+        var sources = coverage.forReport(request.getSiteId(), request.getServerId());
+        request.setIncludeDistinct(false);
+        // 概览含当前分钟，趋势只包含 30 个已经结束的分钟。
+        var report = trendOnly ? null : overview(request, policy, sources);
+        var trend = new SeriesReqVO();
+        trend.setSiteId(request.getSiteId());
+        trend.setServerId(request.getServerId());
+        trend.setRuleVersion(request.getRuleVersion());
+        trend.setTimezone(policy.getTimezone());
+        trend.setGranularity("minute");
+        trend.setStartEpochMillis(end - 31 * 60_000L);
+        trend.setEndEpochMillis(end - 60_000L);
+        var points = getSeries(trend);
+        var state = reportCoverage(trend, policy, points.size(), sources);
+        if (trendOnly || !rankings) return new RealtimeRespVO(report, points, state, null, null);
+        var top = paths.selectTopPaths(tenant, request.getSiteId(), request.getServerId(),
+                request.getRuleVersion(), mapper.windows(tenant, utc(request.getStartEpochMillis()), utc(end), false), "requests");
+        return new RealtimeRespVO(report, points, state, top, getServers(request, false));
+    }
+
+    private VisitorStatsRespVO visitorStats(OverviewReqVO request, String timezone, long requestCount,
+                                            ReportCoverageVO state) {
+        var tenant = SettingsServiceImpl.currentTenantId();
+        var windows = mapper.windows(tenant, utc(request.getStartEpochMillis()), utc(request.getEndEpochMillis()), false);
+        var rows = visitors.selectStats(tenant, request.getSiteId(), request.getServerId(), request.getRuleVersion(), windows);
         // 来源类别少于排名上限，每条已分类请求恰好计入一次。旧桶可能只有流量、没有访客维度。
         long classified = rows.stream().filter(row -> "referrer".equals(row.getDimension()))
                 .mapToLong(VisitorStatsRespVO.Row::getRequestCount).sum();
-        if ("complete".equals(state.state()) && classified < metrics.getRequestCount()) {
+        if ("complete".equals(state.state()) && classified < requestCount) {
             state = new ReportCoverageVO("partial", state.sourceCount(), state.coveredSourceCount(),
                     state.collectedThroughEpochMillis());
         }
-        return new VisitorStatsRespVO(policy.getTimezone(), VisitorRegions.merge(rows), state);
+        return new VisitorStatsRespVO(timezone, VisitorRegions.merge(rows), state);
     }
 
-    private ReportCoverageVO reportCoverage(OverviewReqVO request, SettingsDO policy, long bucketCount) {
-        return ReportCoverageVO.evaluate(coverage.forReport(request.getSiteId(), request.getServerId()),
+    private ReportCoverageVO reportCoverage(OverviewReqVO request, SettingsDO policy, long bucketCount,
+                                             List<CollectionCoverage.Source> sources) {
+        return ReportCoverageVO.evaluate(sources,
                 request.getStartEpochMillis(), request.getEndEpochMillis(), System.currentTimeMillis(),
                 policy.getAggregateRetentionDays(), policy.getAggregateCoverageFloorMillis(), bucketCount);
     }
 
     @Override
+    @Transactional(isolation = Isolation.REPEATABLE_READ, rollbackFor = Exception.class)
     public List<SeriesPointRespVO> getSeries(SeriesReqVO request) {
         validateRange(request);
         if (request.getGranularity() == null
@@ -188,15 +263,20 @@ public class MetricOverviewServiceImpl implements MetricOverviewService {
     }
 
     @Override
+    @TenantIgnore
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<PathMetricRespVO> getPaths(PathsReqVO request) {
         validateRange(request);
         if (request.getSort() == null || !List.of("requests", "errors", "4xx", "5xx").contains(request.getSort())) throw exception(INVALID_RANGE);
-        return paths.selectTopPaths(SettingsServiceImpl.currentTenantId(), request.getSiteId(), request.getServerId(),
-                request.getRuleVersion(), utc(request.getStartEpochMillis()), utc(request.getEndEpochMillis()), request.getSort());
+        var tenant = SettingsServiceImpl.currentTenantId();
+        var windows = mapper.windows(tenant, utc(request.getStartEpochMillis()), utc(request.getEndEpochMillis()), false);
+        return paths.selectTopPaths(tenant, request.getSiteId(), request.getServerId(),
+                request.getRuleVersion(), windows, request.getSort());
     }
 
     @Override
     @TenantIgnore
+    @Transactional(isolation = Isolation.REPEATABLE_READ, rollbackFor = Exception.class)
     public List<ServerMetricRespVO> getServers(OverviewReqVO request, boolean errors) {
         validateRange(request);
         return mapper.selectServers(SettingsServiceImpl.currentTenantId(), request.getSiteId(), request.getServerId(),

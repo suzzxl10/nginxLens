@@ -105,10 +105,17 @@ class MaintenanceTest {
         var retention = mock(RetentionService.class);
         when(settings.getAllTenants()).thenReturn(List.of(policy(true)));
         when(retention.needsRetry(0L)).thenReturn(true, false);
-        var scheduler = new RetentionScheduler(settings, retention);
+        var redis = mock(org.redisson.api.RedissonClient.class);
+        var lock = mock(org.redisson.api.RLock.class);
+        when(redis.getLock("nginxlens:retention:0")).thenReturn(lock);
+        when(lock.tryLock()).thenReturn(false, true, true);
+        var scheduler = new RetentionScheduler(settings, retention, redis);
+        scheduler.cleanup();
+        verify(retention, never()).cleanupTenant(0L);
         scheduler.resume();
         scheduler.resume();
         verify(retention).cleanupTenant(0L);
+        verify(lock, times(2)).unlock();
     }
 
     @Test
@@ -130,7 +137,7 @@ class MaintenanceTest {
         when(mapper.selectList(any())).thenReturn(rows, List.of());
         var response = new MockHttpServletResponse();
         controller.exportIpAreas(response, null, null, null, null, null, null, null, null, null, null, null);
-        assertEquals(501, service.importRows(new ByteArrayInputStream(response.getContentAsByteArray())));
+        assertEquals(501, service.importRows(IpAreaImport.read(new ByteArrayInputStream(response.getContentAsByteArray()))));
         verify(mapper).saveFromExcel(eq(0L), argThat(list -> list.size() == 500 && list.getFirst().getIsNormal() == 2));
         verify(mapper).saveFromExcel(eq(0L), argThat(list -> list.size() == 1));
         verify(mapper, times(2)).fillRegionTokens(eq(0L), anyList());
@@ -138,7 +145,9 @@ class MaintenanceTest {
         when(mapper.selectList(any())).thenReturn(rows, List.of());
         var duplicate = new MockHttpServletResponse();
         controller.exportIpAreas(duplicate, null, null, null, null, null, null, null, null, null, null, null);
+        clearInvocations(mapper);
         assertThrows(ServiceException.class,
-                () -> service.importRows(new ByteArrayInputStream(duplicate.getContentAsByteArray())));
+                () -> service.importRows(IpAreaImport.read(new ByteArrayInputStream(duplicate.getContentAsByteArray()))));
+        verifyNoInteractions(mapper);
     }
 }

@@ -15,8 +15,12 @@ export interface ServerPageParams {
   name?: string
 }
 
-export const getServerPage = (params: ServerPageParams) =>
-  request.get<{ list: ServerVO[]; total: number }>({ url: '/nginxlens/server/page', params })
+export const getServerPage = (params: ServerPageParams, signal?: AbortSignal) =>
+  request.get<{ list: ServerVO[]; total: number }>({
+    url: '/nginxlens/server/page',
+    params,
+    signal
+  })
 export const createServer = (name: string, description: string) =>
   request.post<string>({ url: '/nginxlens/server/create', data: { name, description } })
 export const updateServer = (id: string, name: string, description: string) =>

@@ -31,7 +31,21 @@ public class AnalyticsRetentionServiceImpl implements AnalyticsRetentionService 
                 tenantId, cutoff);
         long paths = jdbc.update("DELETE FROM nl_path_bucket WHERE tenant_id = ? AND bucket_start < ? ORDER BY bucket_start LIMIT " + PAGE_SIZE,
                 tenantId, cutoff);
-        boolean partial = metrics == PAGE_SIZE || paths == PAGE_SIZE;
+        // 外层在同一事务推进覆盖边界。跨边界周期始终回读分钟表，分批释放旧缓存。
+        var rollupLimit = cutoff;
+        if (metrics == 0 && paths == 0) {
+            Long floor = jdbc.queryForObject("SELECT aggregate_coverage_floor_millis FROM nl_settings WHERE tenant_id = ?",
+                    Long.class, tenantId);
+            rollupLimit = LocalDateTime.ofInstant(Instant.ofEpochMilli(floor == null ? 0 : floor), ZoneOffset.UTC);
+        }
+        int rollups = jdbc.update("DELETE FROM nl_metric_rollup WHERE tenant_id = ? AND bucket_start < ? ORDER BY bucket_start LIMIT " + PAGE_SIZE,
+                tenantId, rollupLimit);
+        int hourlyPaths = jdbc.update("DELETE FROM nl_path_hour WHERE tenant_id = ? AND bucket_start < ? ORDER BY bucket_start LIMIT " + PAGE_SIZE,
+                tenantId, rollupLimit);
+        int hourlyVisitors = jdbc.update("DELETE FROM nl_visitor_hour WHERE tenant_id = ? AND bucket_start < ? ORDER BY bucket_start LIMIT " + PAGE_SIZE,
+                tenantId, rollupLimit);
+        boolean partial = metrics == PAGE_SIZE || paths == PAGE_SIZE || rollups == PAGE_SIZE
+                || hourlyPaths == PAGE_SIZE || hourlyVisitors == PAGE_SIZE;
         return new AnalyticsRetentionResult(metrics + paths, partial);
     }
 }

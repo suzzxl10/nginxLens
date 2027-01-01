@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   dayPartTotals,
+  hourTicks,
+  rollingRange,
   dailyRange,
   minuteSlots
 } from '../src/views/nginxlens/analytics/timeRange.ts'
@@ -24,6 +26,7 @@ test('日报按统计时区划分时段并保留大整数精度', () => {
   ]) {
     const { startEpochMillis, endEpochMillis } = dailyRange(date, 'America/New_York')
     assert.equal(endEpochMillis - startEpochMillis, hours * 3600_000)
+    assert.equal(hourTicks(startEpochMillis, endEpochMillis).length, hours)
   }
 })
 
@@ -82,4 +85,26 @@ test('IP 筛选支持整数边界和空值，批量标记与单条标记使用�
     'ipAreas.invalidRequestCountRange'
   )
   for (const [key, value] of Object.entries(statusValues)) assert.equal(statusKey(value), key)
+})
+
+test('半小时夏令时切换后刻度重新对齐当地整点，回拨不重复归入同一小时', () => {
+  const zone = 'Australia/Lord_Howe'
+  const ticksFor = (date) => {
+    const range = dailyRange(date, zone)
+    return hourTicks(range.startEpochMillis, range.endEpochMillis, zone)
+  }
+  const spring = ticksFor('2026-10-04')
+  assert.equal(spring.length, 24)
+  assert.equal(spring[2], Date.parse('2026-10-04T02:30:00+11:00'))
+  assert.equal(spring[3], Date.parse('2026-10-04T03:00:00+11:00'))
+  const autumn = ticksFor('2026-04-05')
+  assert.equal(autumn.length, 24)
+  assert.equal(autumn[2] - autumn[1], 90 * 60000)
+})
+test('默认今日跨午夜重算，快捷范围按实际经过时间滚动', () => {
+  const now = Date.parse('2026-10-04T00:12:00+08:00')
+  const [start, end] = rollingRange(0, 'Asia/Shanghai', now)
+  assert.equal(end - start, 12 * 60000)
+  assert.equal(end.getTime(), now)
+  assert.equal(rollingRange(15, 'UTC', now)[0].getTime(), now - 15 * 60000)
 })

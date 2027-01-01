@@ -45,7 +45,7 @@
         v-hasPermi="['nginxlens:request:delete']"
         type="danger"
         plain
-        :disabled="!siteId || loading || clearing"
+        :disabled="!siteId || loading || clearing || clearError || clearTask?.state === 'failed'"
         :loading="clearing"
         @click="clearSite"
         >{{ t('analytics.request.clear') }}</el-button
@@ -65,9 +65,30 @@
       >
       <template v-else
         >{{ t('analytics.request.retentionHint', { days: policy.detailRetentionDays }) }}
-        {{ t('analytics.request.displayLocal') }}</template
+        {{ t('analytics.timezoneLabel', { timezone: policy.timezone }) }}</template
       >
     </template>
+    <div v-if="clearError" class="request-state" role="alert">
+      {{ t('analytics.loadError') }}
+      <el-button link @click="checkClearTask">{{ t('analytics.retry') }}</el-button>
+    </div>
+    <div
+      v-else-if="clearTask && ['running', 'failed'].includes(clearTask.state)"
+      class="request-state"
+      role="status"
+    >
+      {{
+        t(
+          clearTask.state === 'running'
+            ? 'analytics.request.clearRunning'
+            : 'analytics.request.clearFailed',
+          { count: clearTask.deletedCount }
+        )
+      }}
+      <el-button v-if="clearTask.state === 'failed'" :loading="clearing" link @click="clearSite">{{
+        t('analytics.retry')
+      }}</el-button>
+    </div>
     <div v-if="policyError || siteError || serverError" class="request-state" role="alert">
       {{ t('analytics.loadError') }}
       <el-button link @click="reload">{{ t('analytics.retry') }}</el-button>
@@ -139,9 +160,28 @@
             <el-option label="4xx" :value="4" />
             <el-option label="5xx" :value="5" /> </el-select
         ></el-form-item>
-        <el-form-item :label="t('analytics.request.timeRange')"
+        <el-form-item :label="t('analytics.request.quickRange')">
+          <el-select v-model="preset" class="range-preset" @change="choosePreset">
+            <el-option :value="-1" :label="t('analytics.request.customRange')" />
+            <el-option :value="0" :label="t('analytics.period.today')" />
+            <el-option
+              v-for="n in [5, 15]"
+              :key="n"
+              :value="n"
+              :label="t('analytics.request.lastMinutes', { n })"
+            />
+            <el-option
+              v-for="n in [1, 24]"
+              :key="n"
+              :value="n * 60"
+              :label="t('analytics.request.lastHours', { n })"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item class="request-range" :label="t('analytics.request.timeRange')"
           ><el-date-picker
-            v-model="dates"
+            v-model="calendarRange"
+            value-format="YYYY-MM-DD HH:mm:ss"
             type="datetimerange"
             clearable
             :start-placeholder="t('common.startTimeText')"
@@ -384,7 +424,11 @@
 import { useAnalyticsSettings } from '../analytics/useAnalyticsSettings'
 import { useRouter } from 'vue-router'
 import * as RequestApi from '@/api/nginxlens/request'
-import * as ServerApi from '@/api/nginxlens/server'
+import { useServerOptions } from '../analytics/useServerOptions'
+import { useClearTask } from './useClearTask'
+import { useLatestRequest } from '../analytics/useLatestRequest'
+import { rollingRange } from '../analytics/timeRange'
+import { requestClock } from './requestTime'
 import { hasPermission } from '@/directives/permission/hasPermi'
 import AnalyticsPageShell from '../analytics/components/AnalyticsPageShell.vue'
 import AnalyticsSiteFilter from '../analytics/components/AnalyticsSiteFilter.vue'
@@ -460,10 +504,8 @@ const saveArea = async () => {
 const { sites, siteId, loading: siteLoading, error: siteError, load: loadSites } = useSiteOptions()
 if (scope) siteId.value = scope.siteId
 const serverId = ref(scope?.serverId || '')
-const servers = ref<ServerApi.ServerVO[]>([])
-const serverLoading = ref(false)
-const serverError = ref(false)
-const canListServers = hasPermission(['nginxlens:server:query'])
+const { servers, serverLoading, serverError, canListServers, loadServers } =
+  useServerOptions(serverId)
 const policy = ref<Awaited<ReturnType<typeof RequestApi.getRequestPolicy>>>()
 const policyError = ref(false)
 const filters = reactive<{
@@ -477,13 +519,31 @@ const filters = reactive<{
   clientIp: scope?.clientIp || '',
   clientIpArea: ''
 })
-const initialDates = (): [Date, Date] => {
-  const now = new Date()
-  const start = new Date(now)
-  start.setHours(0, 0, 0, 0)
-  return [start, now]
+const timezone = computed(() => policy.value?.timezone || 'UTC')
+const clock = computed(() => requestClock(timezone.value))
+// -1 固定用户选择或下钻范围，0 使用统计时区今日，其余为滚动分钟数。
+const preset = ref<number>(scope ? -1 : 0)
+let appliedPreset = preset.value
+const dates = ref<[Date, Date] | null>(scope?.dates ?? null)
+const choosePreset = () => {
+  if (preset.value >= 0) search()
 }
-const dates = ref<[Date, Date] | null>(scope ? scope.dates : initialDates())
+const calendarRange = computed<[string, string] | null>({
+  get: (): [string, string] | null => {
+    if (!dates.value || dates.value.some((date) => !Number.isFinite(date.getTime()))) return null
+    return [formatTimestamp(dates.value[0].getTime()), formatTimestamp(dates.value[1].getTime())]
+  },
+  set: (range) => {
+    preset.value = -1
+    if (!range || range.length !== 2) {
+      dates.value = null
+      return
+    }
+    const dateAt = (index: 0 | 1) =>
+      new Date(clock.value.parse(range[index], dates.value?.[index].getTime()))
+    dates.value = [dateAt(0), dateAt(1)]
+  }
+})
 const applied = ref<RequestApi.RequestPageParams>()
 const page = reactive({ pageNo: 1, pageSize: 50 })
 const records = ref<RequestApi.RequestRecord[]>([])
@@ -491,7 +551,6 @@ const total = ref(0)
 const loading = ref(false)
 const error = ref(false)
 const rangeError = ref(false)
-const clearing = ref(false)
 const detail = ref<RequestApi.RequestRecord>()
 const detailId = ref('')
 const detailVisible = ref(false)
@@ -499,12 +558,14 @@ const detailLoading = ref(false)
 const detailError = ref(false)
 let version = 0
 let policyVersion = 0
-let serverVersion = 0
+const nextPageRequest = useLatestRequest()
+let loadedPage:
+  { pageNo: number; pageSize: number; filters: RequestApi.RequestPageParams } | undefined
 let detailVersion = 0
 let disposed = false
 let wasDeactivated = false
 let initializing = true
-const formatTimestamp = (timestamp: number) => new Date(timestamp).toLocaleString()
+const formatTimestamp = (timestamp: number) => clock.value.format(timestamp)
 const statusTag = (status: number) => {
   if (status >= 500) return 'danger'
   if (status >= 400) return 'warning'
@@ -531,25 +592,6 @@ async function toggleDetails() {
   }
 }
 const openSettings = () => router.push('/nginxlens/settings')
-const loadServers = async (name = '') => {
-  if (!canListServers) return
-  const current = ++serverVersion
-  serverLoading.value = true
-  serverError.value = false
-  try {
-    const result = await ServerApi.getServerPage({ pageNo: 1, pageSize: 50, name: name.trim() })
-    if (current !== serverVersion || disposed) return
-    const selected = servers.value.find((item) => item.id === serverId.value)
-    servers.value =
-      selected && !result.list.some((item) => item.id === selected.id)
-        ? [selected, ...result.list]
-        : result.list
-  } catch {
-    if (current === serverVersion && !disposed) serverError.value = true
-  } finally {
-    if (current === serverVersion && !disposed) serverLoading.value = false
-  }
-}
 const loadPolicy = async () => {
   const current = ++policyVersion
   policyError.value = false
@@ -569,27 +611,53 @@ const loadPolicy = async () => {
     if (current === policyVersion && !disposed) policyError.value = true
   }
 }
-const load = async () => {
+const load = async (): Promise<void> => {
   const current = ++version
+  const signal = nextPageRequest()
+  const delta =
+    loadedPage && loadedPage.filters === applied.value && loadedPage.pageSize === page.pageSize
+      ? page.pageNo - loadedPage.pageNo
+      : 0
+  const edge = delta === 1 ? records.value.at(-1) : delta === -1 ? records.value[0] : undefined
+  loadedPage = undefined
   records.value = []
   error.value = false
   loading.value = false
-  if (!policy.value?.detailsEnabled || !siteId.value || !applied.value) {
+  if (
+    wasDeactivated ||
+    disposed ||
+    !policy.value?.detailsEnabled ||
+    !siteId.value ||
+    !applied.value
+  ) {
     total.value = 0
     return
   }
   // 翻页期间保留总数，避免分页组件把当前页回退到第一页。
   loading.value = true
   try {
-    const result = await RequestApi.getRequestPage({
-      ...applied.value,
-      siteId: siteId.value,
-      serverId: serverId.value || undefined,
-      ...page
-    })
+    const result = await RequestApi.getRequestPage(
+      {
+        ...applied.value,
+        siteId: siteId.value,
+        serverId: serverId.value || undefined,
+        ...page,
+        skipCount: edge ? true : undefined,
+        cursorTime: edge?.timestampEpochMillis,
+        cursorId: edge?.id,
+        direction: edge ? (delta === 1 ? 'next' : 'previous') : undefined
+      },
+      signal
+    )
     if (current !== version || disposed) return
+    if (page.pageNo > 1 && !result.list.length) {
+      page.pageNo = 1
+      await load()
+      return
+    }
     records.value = result.list
-    total.value = result.total
+    loadedPage = { ...page, filters: applied.value }
+    if (Number(result.total) >= 0) total.value = Number(result.total)
   } catch {
     if (current !== version || disposed) return
     error.value = true
@@ -599,6 +667,8 @@ const load = async () => {
   }
 }
 const search = () => {
+  appliedPreset = preset.value
+  if (preset.value >= 0) dates.value = rollingRange(preset.value, timezone.value)
   const start = dates.value?.[0]?.getTime()
   const end = dates.value?.[1]?.getTime()
   rangeError.value =
@@ -631,31 +701,24 @@ const search = () => {
 }
 const reset = () => {
   Object.assign(filters, { path: '', clientIp: '', clientIpArea: '', statusClass: undefined })
-  dates.value = initialDates()
+  preset.value = 0
   search()
 }
 const reload = async () => {
   await Promise.all([loadPolicy(), loadSites(), loadServers()])
   if (policy.value?.detailsEnabled) search()
 }
-const clearSite = async () => {
-  if (!siteId.value || clearing.value) return
-  const selectedId = siteId.value
-  const name = sites.value.find((item) => item.id === selectedId)?.name || selectedId
-  try {
-    await message.confirm(t('analytics.request.clearConfirm', { site: name }))
-  } catch {
-    return
+const { clearError, clearTask, clearing, clearSite, checkClearTask } = useClearTask(
+  siteId,
+  sites,
+  () => {
+    detailVisible.value = false
+    page.pageNo = 1
+    loadedPage = undefined
+    void load()
   }
-  clearing.value = true
-  try {
-    await RequestApi.clearRequests(selectedId)
-    message.success(t('common.delSuccess'))
-    await load()
-  } finally {
-    clearing.value = false
-  }
-}
+)
+const nextDetail = useLatestRequest()
 const showDetail = async (id: string) => {
   const current = ++detailVersion
   editingIpStatus.value = false
@@ -665,7 +728,7 @@ const showDetail = async (id: string) => {
   detailLoading.value = true
   detailError.value = false
   try {
-    const result = await RequestApi.getRequest(id)
+    const result = await RequestApi.getRequest(id, nextDetail())
     if (current === detailVersion && detailVisible.value && !disposed) detail.value = result
   } catch {
     if (current === detailVersion && detailVisible.value && !disposed) detailError.value = true
@@ -679,7 +742,10 @@ watch([siteId, serverId], () => {
   if (!initializing) search()
 })
 watch(detailVisible, (visible) => {
-  if (!visible) detailVersion++
+  if (!visible) {
+    detailVersion++
+    nextDetail()
+  }
 })
 onMounted(async () => {
   await reload()
@@ -689,22 +755,41 @@ onActivated(() => {
   if (!wasDeactivated) return
   wasDeactivated = false
   void loadPolicy().then(() => {
-    if (policy.value?.detailsEnabled) void load()
+    if (!wasDeactivated && !disposed && !policyError.value && policy.value?.detailsEnabled) {
+      if (!applied.value) return search()
+      if (appliedPreset >= 0) {
+        const refreshed = rollingRange(appliedPreset, timezone.value)
+        if (preset.value === appliedPreset) dates.value = refreshed
+        applied.value = {
+          ...applied.value,
+          startEpochMillis: refreshed[0].getTime(),
+          endEpochMillis: refreshed[1].getTime()
+        }
+        page.pageNo = 1
+      }
+      void load()
+    }
   })
 })
 onDeactivated(() => {
   wasDeactivated = true
+  version++
+  nextPageRequest()
+  detailVisible.value = false
+  loading.value = false
 })
 onBeforeUnmount(() => {
   disposed = true
   version++
   policyVersion++
-  serverVersion++
   detailVersion++
 })
 </script>
 
 <style scoped lang="scss">
+.range-preset {
+  width: 155px;
+}
 .request-card {
   overflow: hidden;
   background: var(--workspace-surface);
@@ -717,6 +802,35 @@ onBeforeUnmount(() => {
   margin: 12px 16px;
   color: var(--workspace-muted);
   font-size: 12px;
+}
+@media (width <= 520px) {
+  .request-filters .request-range {
+    width: 100%;
+    min-width: 0;
+    margin-right: 0;
+  }
+  .request-range :deep(.el-range-editor) {
+    display: grid;
+    height: auto;
+    min-width: 0;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: 30px 30px;
+    column-gap: 4px;
+  }
+  .request-range :deep(.el-range-input) {
+    width: 100%;
+    min-width: 0;
+    font-size: 13px;
+    grid-column: 2;
+  }
+  .request-range :deep(.el-range-separator) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .request-range :deep(.el-range__close-icon) {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
 }
 @media (width <= 860px) {
   .request-scroll-hint {

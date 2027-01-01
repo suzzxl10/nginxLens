@@ -16,6 +16,7 @@ import com.suzzxl.nginxlens.request.controller.admin.vo.RequestRespVO;
 import com.suzzxl.nginxlens.request.controller.admin.vo.RequestPolicyRespVO;
 import com.suzzxl.nginxlens.request.service.RequestDetailService;
 import com.suzzxl.nginxlens.request.service.IpAreaRuleService;
+import com.suzzxl.nginxlens.request.service.IpAreaImport;
 import com.suzzxl.nginxlens.request.service.IpBanService;
 import com.suzzxl.nginxlens.request.dal.dataobject.IpAreaRuleDO;
 import com.suzzxl.nginxlens.request.controller.admin.vo.IpAreaRuleSaveVO;
@@ -224,7 +225,7 @@ public class RequestDetailController {
     public CommonResult<Integer> importIpAreas(@RequestParam("file") MultipartFile file) throws IOException {
         if (file.isEmpty()) return success(0);
         try (var input = file.getInputStream()) {
-            return success(ipRules.importRows(input));
+            return success(ipRules.importRows(IpAreaImport.read(input)));
         }
     }
 
@@ -252,8 +253,4 @@ public class RequestDetailController {
     @ApiAccessLog(enable = false)
     public CommonResult<RequestRespVO> get(@RequestParam("id") Long id) { return success(service.get(id)); }
 
-    @DeleteMapping("/clear")
-    @PreAuthorize("@ss.hasPermission('nginxlens:request:delete')")
-    @ApiAccessLog(enable = false)
-    public CommonResult<Integer> clear(@RequestParam("siteId") Long siteId) { return success(service.clear(siteId)); }
 }

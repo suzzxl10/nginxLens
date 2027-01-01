@@ -175,7 +175,7 @@ export default {
     peakErrors: '{time} 所在小时出现 {count} 次 5xx',
     searchScope: '当前筛选范围',
     pageScope: '当前页的服务器',
-    progressScope: '最多 1,024 条来源记录',
+    progressScope: '所有已启用来源',
     cumulative: '采集进度累计值，最多 1,024 条来源',
     healthySources: '正常的来源',
     parseFailures: '解析失败行数',
@@ -345,6 +345,7 @@ export default {
       healthPending: '采集水位接口接入后展示延迟、离线和不完整状态。'
     },
     visitors: {
+      incomplete: '部分请求缺少访客分类，以下统计仅包含已分类的请求。',
       title: '访客分析',
       description: '查看请求的地域、客户端和访问来源分布。',
       ranking: '按请求数排序，最多展示 15 项。',
@@ -413,7 +414,13 @@ export default {
       clearConfirm:
         '确认删除站点「{site}」的全部已保存请求明细？此操作不可恢复，不删除汇总数据，也不修改服务器源日志。',
       retentionHint: '明细已开启，保留 {days} 天；仅保存策略允许的字段。',
-      displayLocal: '列表时间与时间筛选使用浏览器本地时区。',
+      quickRange: '快捷选择',
+      lastMinutes: '近 {n} 分钟',
+      lastHours: '近 {n} 小时',
+      customRange: '自定义',
+      clearRunning: '正在后台清理，已删除 {count} 条',
+      clearFailed: '清理中断，已删除 {count} 条。重试将沿用原清理范围。',
+      clearDone: '已删除 {count} 条明细',
       path: '请求路径',
       exactPath: '精确路径（不含查询参数）',
       exactIp: '精确 IP',
@@ -444,6 +451,9 @@ export default {
       goSettings: '前往统计设置'
     },
     settings: {
+      diagnostics: '本标签页请求诊断',
+      requestCounters:
+        '请求 {requests} 次 · 失败 {failures} 次 · 已取消 {cancelled} 次 · 相同查询并发 {overlappingReads} 次',
       leaveConfirm: '有未保存的设置，离开后将放弃这些修改。确定离开吗？',
       defaultSite: '默认站点',
       defaultSiteHint: '管理员统一设置，未设置时自动选择站点。',
@@ -490,6 +500,13 @@ export default {
         '允许字段：请求时间、方法、去除查询参数的路径、状态码、客户端 IP 和请求耗时；不采集请求体、Cookie 或 Authorization。'
     },
     collection: {
+      groups: {
+        healthy: '正常',
+        offline: '离线或未上报',
+        backlog: '积压',
+        abnormal: '异常',
+        all: '全部'
+      },
       troubleshooting:
         '来源不可读时检查 Agent 日志、路径挂载和读取权限；解析失败时核对日志格式；批次积压时检查网络及中央服务。点击来源或服务器可进入对应页面。',
       progress: '采集状态',

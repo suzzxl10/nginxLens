@@ -186,10 +186,17 @@
         >{{ t('analytics.settings.cleanup') }}</el-button
       >
     </section>
+    <details class="settings-card">
+      <summary @click="diagnostics = requestDiagnostics()">{{
+        t('analytics.settings.diagnostics')
+      }}</summary>
+      <p>{{ t('analytics.settings.requestCounters', diagnostics) }}</p>
+    </details>
   </AnalyticsPageShell>
 </template>
 
 <script setup lang="ts">
+import { requestDiagnostics } from '@/config/axios/diagnostics'
 import AnalyticsMetricGrid from '../analytics/components/AnalyticsMetricGrid.vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { hasPermission } from '@/directives/permission/hasPermi'
@@ -200,6 +207,7 @@ import * as SiteApi from '@/api/nginxlens/site'
 import { defaultSiteRevision } from '../analytics/defaultSite'
 import { onBeforeRouteLeave } from 'vue-router'
 
+const diagnostics = ref(requestDiagnostics())
 defineOptions({ name: 'NginxLensSettings' })
 const { t } = useI18n()
 const message = useMessage()

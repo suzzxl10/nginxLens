@@ -457,12 +457,14 @@
       :server-id="banPanelServerId"
       :server-name="banPanelServerName"
       :can-update="canUpdateBans"
-      @changed="load"
+      @changed="refreshBanData"
     />
   </section>
 </template>
 
 <script setup lang="ts">
+import { useLatestRequest } from '../analytics/useLatestRequest'
+import { usePolling } from '../analytics/usePolling'
 import { useRoute, useRouter } from 'vue-router'
 import * as api from '@/api/nginxlens/request'
 import {
@@ -475,7 +477,7 @@ import IpAreaClassification from './IpAreaClassification.vue'
 import { behaviorTags } from './ipAreaOptions'
 import { useIpAreaFilters } from './useIpAreaFilters'
 import { formatCount } from '../analytics/formatCount'
-import download from '@/utils/download'
+import { useIpAreaList } from './useIpAreaList'
 import CopyValueButton from '../analytics/components/CopyValueButton.vue'
 import IpStatusTag from './IpStatusTag.vue'
 import IpBanPanel from './IpBanPanel.vue'
@@ -502,7 +504,6 @@ const hasCidrBan = (statuses: api.IpAreaRow['banStatuses']) =>
 const canViewRequests =
   hasPermission(['nginxlens:request:query']) &&
   router.getRoutes().some((route) => route.path === '/nginxlens/request')
-const selectedIps = ref<string[]>([])
 const classificationDialog = ref<InstanceType<typeof IpAreaClassification>>()
 const {
   query,
@@ -521,18 +522,32 @@ const {
   resetSearch,
   search
 } = useIpAreaFilters(() => load())
+const {
+  selectedIps,
+  rows,
+  total,
+  loading,
+  failed,
+  exporting,
+  importing,
+  fileInput,
+  load,
+  exportExcel,
+  importExcel
+} = useIpAreaList(query, appliedFilters, canViewBans)
 const requestSiteVisible = ref(false)
 const requestIp = ref('')
 const visitedSites = ref<api.IpAreaSite[]>([])
 const syncStates = ref<IpBanSyncState[]>([])
 const syncStatesFailed = ref(false)
 const syncClock = ref(Date.now())
+const nextSync = useLatestRequest()
 let syncRequest = 0
-const loadSyncStates = async () => {
+const fetchSyncStates = async () => {
   if (!canViewBans) return
   const current = ++syncRequest
   try {
-    const states = await getIpBanSyncStatus(appliedFilters.value.banServerId)
+    const states = await getIpBanSyncStatus(appliedFilters.value.banServerId, nextSync())
     if (current !== syncRequest) return
     syncStates.value = states
     syncStatesFailed.value = false
@@ -540,6 +555,10 @@ const loadSyncStates = async () => {
   } catch {
     if (current === syncRequest) syncStatesFailed.value = true
   }
+}
+const refreshBanData = () => {
+  void load()
+  void loadSyncStates()
 }
 const confirmReload = async (server: IpBanSyncState) => {
   if (!server.version) return
@@ -552,12 +571,16 @@ const confirmReload = async (server: IpBanSyncState) => {
   message.success(t('common.updateSuccess'))
   await loadSyncStates()
 }
-let syncTimer: ReturnType<typeof setInterval> | undefined
-onMounted(() => {
-  void loadSyncStates()
-  syncTimer = setInterval(() => void loadSyncStates(), 10000)
-})
-onBeforeUnmount(() => clearInterval(syncTimer))
+const { refresh: loadSyncStates } = usePolling(fetchSyncStates, 10000, () => canViewBans)
+watch(
+  () => appliedFilters.value.banServerId,
+  () => {
+    syncRequest++
+    nextSync()
+    syncStates.value = []
+    void loadSyncStates()
+  }
+)
 const banPanelVisible = ref(false)
 const banServerPickerVisible = ref(false)
 const banPanelServerId = ref('')
@@ -599,64 +622,14 @@ const confirmRequestSite = () => {
   requestSiteVisible.value = false
   void goToRequests(requestIp.value, requestSiteId.value)
 }
-const rows = ref<api.IpAreaRow[]>([])
-const total = ref(0)
-const loading = ref(false)
-const failed = ref(false)
 const visible = ref(false)
 const creating = ref(false)
 const saving = ref(false)
-const exporting = ref(false)
-const importing = ref(false)
-const fileInput = ref<HTMLInputElement>()
 const form = reactive({ ip: '', country: '', area: '' })
-let version = 0
-const queryPage = () =>
-  api.getIpAreaPage({
-    ...appliedFilters.value,
-    pageNo: query.pageNo,
-    pageSize: query.pageSize,
-    includeBanStatus: canViewBans || undefined
-  })
-const load = async () => {
-  void loadSyncStates()
-  const current = ++version
-  loading.value = true
-  try {
-    const result = await queryPage()
-    if (current !== version) return
-    selectedIps.value = []
-    rows.value = result.list
-    total.value = result.total
-    failed.value = false
-  } catch {
-    if (current === version) failed.value = true
-  } finally {
-    if (current === version) loading.value = false
-  }
-}
-const exportExcel = async () => {
-  exporting.value = true
-  try {
-    download.excel(await api.exportIpAreas(appliedFilters.value), 'ip-areas.xlsx')
-  } finally {
-    exporting.value = false
-  }
-}
-const importExcel = async (event: Event) => {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (!file || importing.value) return
-  importing.value = true
-  try {
-    await api.importIpAreas(file)
-    message.success(t('ipAreas.importSuccess'))
-    await load()
-  } finally {
-    input.value = ''
-    importing.value = false
-  }
-}
+onDeactivated(() => {
+  syncRequest++
+  nextSync()
+})
 const add = () => {
   creating.value = true
   Object.assign(form, { ip: '', country: '', area: '' })

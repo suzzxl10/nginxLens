@@ -133,7 +133,7 @@
           <WorkbenchRanking
             v-else-if="pathRows.length"
             :rows="pathRows"
-            :total="data?.requestCount || 0"
+            :total="rankingTotal"
             ordered
           />
           <el-empty v-else :description="t('analytics.noData')" :image-size="64" />
@@ -145,6 +145,9 @@
               ><p>{{ t('analytics.overview.visitorScope') }}</p></div
             ></header
           >
+          <p v-if="visitorCoverage?.state === 'partial'" role="status" class="visitor-warning">{{
+            t('analytics.visitors.incomplete')
+          }}</p>
           <ReportPanelRetry
             v-if="panelRetries.visitors"
             :busy="panelRetries.visitors.busy"
@@ -164,6 +167,9 @@
               ><p>{{ t('workbench.regionsHint') }}</p></div
             ></header
           >
+          <p v-if="visitorCoverage?.state === 'partial'" role="status" class="visitor-warning">{{
+            t('analytics.visitors.incomplete')
+          }}</p>
           <ReportPanelRetry
             v-if="panelRetries.visitors"
             :busy="panelRetries.visitors.busy"
@@ -213,7 +219,7 @@ import {
 } from '@/api/nginxlens/analytics'
 import WorkbenchCoverage from '../analytics/components/WorkbenchCoverage.vue'
 import { hasPermission } from '@/directives/permission/hasPermi'
-import { dailyRange, dateInTimezone, shiftDate } from '../analytics/timeRange'
+import { dailyRange, dateInTimezone, shiftDate, hourTicks } from '../analytics/timeRange'
 import AnalyticsReportFilters from '../analytics/components/AnalyticsReportFilters.vue'
 import AnalyticsReportState from '../analytics/components/AnalyticsReportState.vue'
 import { useAnalyticsReport } from '../analytics/useAnalyticsReport'
@@ -232,6 +238,8 @@ const {
   data,
   metricData,
   visitorRows,
+  visitorCoverage,
+  rankingTotal,
   servers,
   range,
   series,
@@ -269,8 +277,10 @@ const offline = computed(() =>
 const canProgress = hasPermission(['nginxlens:source:query', 'nginxlens:server:query'])
 
 watch(range, async (window, _, cleanup) => {
+  const controller = new AbortController()
   let valid = true
   cleanup(() => {
+    controller.abort()
     valid = false
   })
   previous.value = undefined
@@ -289,38 +299,55 @@ watch(range, async (window, _, cleanup) => {
   )
     return
   const [report, points] = await Promise.all([
-    getOverview({
-      ...params,
-      startEpochMillis: prev.startEpochMillis,
-      endEpochMillis: Math.min(
-        prev.endEpochMillis,
-        prev.startEpochMillis + window.endEpochMillis - window.startEpochMillis
-      )
-    }).catch(() => undefined),
-    getSeries({ ...params, ...prev, timezone: timezone.value, granularity: 'hour' }).catch(() => [])
+    getOverview(
+      {
+        ...params,
+        startEpochMillis: prev.startEpochMillis,
+        endEpochMillis: Math.min(
+          prev.endEpochMillis,
+          prev.startEpochMillis + window.endEpochMillis - window.startEpochMillis
+        )
+      },
+      controller.signal
+    ).catch(() => undefined),
+    getSeries(
+      { ...params, ...prev, timezone: timezone.value, granularity: 'hour' },
+      controller.signal
+    ).catch(() => [])
   ])
   if (valid) {
     previous.value = report
     previousSeries.value = points
   }
 })
-const hourLabel = (time: number) =>
-  new Intl.DateTimeFormat(undefined, {
-    timeZone: timezone.value,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23'
-  }).format(time)
+const hourFormatter = computed(
+  () =>
+    new Intl.DateTimeFormat(undefined, {
+      timeZone: timezone.value,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    })
+)
+const periodFormatter = computed(
+  () =>
+    new Intl.DateTimeFormat(undefined, {
+      timeZone: timezone.value,
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit'
+    })
+)
+const hourLabel = (time: number) => hourFormatter.value.format(time)
 const hours = computed(() => {
   if (!range.value) return []
+  if (period.value !== 'today')
+    return hourTicks(range.value.startEpochMillis, range.value.endEpochMillis, timezone.value)
   const day = dailyRange(
     dateInTimezone(range.value.endEpochMillis - 1, timezone.value),
     timezone.value
   )
-  return Array.from(
-    { length: Math.ceil((day.endEpochMillis - day.startEpochMillis) / hourMs) },
-    (_, i) => day.startEpochMillis + i * hourMs
-  )
+  return hourTicks(day.startEpochMillis, day.endEpochMillis, timezone.value)
 })
 const issues = computed(() => {
   const report = data.value
@@ -392,23 +419,14 @@ const delta = (key: 'pageViewCount' | 'requestCount' | 'uniqueIpCount' | 'visito
 }
 const trendChart = computed<EChartsOption>(() => {
   const today = period.value === 'today'
-  const ticks = today ? hours.value : series.value.map((row) => row.bucketStartEpochMillis)
+  const ticks = hours.value
   const current = new Map(
     series.value.map((row) => [row.bucketStartEpochMillis, row.pageViewCount])
   )
   const old = new Map(
     previousSeries.value.map((row) => [hourLabel(row.bucketStartEpochMillis), row.pageViewCount])
   )
-  const axis = ticks.map((time) =>
-    today
-      ? hourLabel(time)
-      : new Intl.DateTimeFormat(undefined, {
-          timeZone: timezone.value,
-          month: '2-digit',
-          day: '2-digit',
-          hour: '2-digit'
-        }).format(time)
-  )
+  const axis = ticks.map((time) => (today ? hourLabel(time) : periodFormatter.value.format(time)))
   return {
     aria: { enabled: true },
     animation: false,
@@ -423,7 +441,7 @@ const trendChart = computed<EChartsOption>(() => {
         type: 'line',
         name: t(today ? 'analytics.period.today' : 'analytics.metrics.pv'),
         smooth: true,
-        showSymbol: true,
+        showSymbol: ticks.length <= 48,
         symbolSize: 6,
         areaStyle: { opacity: 0.14 },
         lineStyle: { width: 3 },
@@ -542,6 +560,10 @@ const updatedAt = computed(() =>
 </script>
 
 <style scoped>
+.visitor-warning {
+  color: var(--el-color-warning-dark-2);
+}
+
 .overview-filters {
   display: flex;
   align-items: center;

@@ -1,11 +1,17 @@
 package com.suzzxl.nginxlens.collection.service;
 
 import com.suzzxl.framework.mybatis.core.query.LambdaQueryWrapperX;
+import com.suzzxl.framework.mybatis.core.util.MyBatisUtils;
+import com.suzzxl.framework.common.pojo.PageResult;
+import com.suzzxl.framework.common.util.object.BeanUtils;
 import com.suzzxl.framework.tenant.core.aop.TenantIgnore;
 import com.suzzxl.framework.tenant.core.context.TenantContextHolder;
 import com.suzzxl.nginxlens.analytics.service.CollectionCoverage;
 import com.suzzxl.nginxlens.collection.controller.app.vo.AgentProgressReqVO;
 import com.suzzxl.nginxlens.collection.controller.admin.vo.SourceProgressRespVO;
+import com.suzzxl.nginxlens.collection.controller.admin.vo.SourceProgressPageReqVO;
+import com.suzzxl.nginxlens.collection.controller.admin.vo.SourceProgressPageRespVO;
+import com.suzzxl.nginxlens.collection.controller.admin.vo.SourceProgressSummaryVO;
 import com.suzzxl.nginxlens.collection.dal.dataobject.LogSourceDO;
 import com.suzzxl.nginxlens.collection.dal.dataobject.SourceProgressDO;
 import com.suzzxl.nginxlens.collection.dal.mysql.LogSourceMapper;
@@ -19,6 +25,7 @@ import java.util.Objects;
 @Service
 public class SourceProgressService implements CollectionCoverage {
     private static final long MAX_CLOCK_SKEW_MILLIS = 300_000L;
+    private static final long FRESHNESS_MILLIS = 120_000L;
     private final AgentCredentialService credentials;
     private final LogSourceMapper sources;
     private final SourceProgressMapper progress;
@@ -66,24 +73,41 @@ public class SourceProgressService implements CollectionCoverage {
 
     @TenantIgnore
     public List<SourceProgressRespVO> list(Long siteId, Long serverId) {
+        return BeanUtils.toBean(progress.list(tenantId(), siteId, serverId), SourceProgressRespVO.class);
+    }
+
+    @TenantIgnore
+    public List<SourceProgressSummaryVO> summary(List<Long> serverIds) {
+        return progress.summary(tenantId(), null, null, System.currentTimeMillis() - FRESHNESS_MILLIS, serverIds);
+    }
+
+    @TenantIgnore
+    @Transactional(readOnly = true)
+    public SourceProgressPageRespVO page(SourceProgressPageReqVO request) {
+        long tenant = tenantId();
+        long now = System.currentTimeMillis();
+        long cutoff = now - FRESHNESS_MILLIS;
+        boolean summarize = request.isIncludeSummary() && !request.isCoverageOnly();
+        List<SourceProgressSummaryVO> totals = summarize
+                ? progress.summary(tenant, request.getSiteId(), request.getServerId(), cutoff, null) : List.of();
+        // 普通翻页仅计数，首屏和定时刷新从同一快照的状态汇总得到总数。
+        var paging = MyBatisUtils.<SourceProgressDO>buildPage(request).setSearchCount(!summarize);
+        long count = totals.stream().mapToLong(row -> row.count(request.getStateGroup())).sum();
+        List<SourceProgressDO> rows = summarize && count <= paging.offset() ? List.of() : progress.page(paging, tenant,
+                request.getSiteId(), request.getServerId(), cutoff, request.getStateGroup(), request.isCoverageOnly());
+        if (!summarize) count = paging.getTotal();
+        var page = new PageResult<>(BeanUtils.toBean(rows, SourceProgressRespVO.class), count);
+        return new SourceProgressPageRespVO(page, totals, now);
+    }
+
+    private static long tenantId() {
         Long tenant = TenantContextHolder.getTenantId();
-        return progress.list(tenant == null ? 0L : tenant, siteId, serverId).stream().map(row -> {
-            var item = new SourceProgressRespVO();
-            item.setSourceId(row.getSourceId()); item.setServerId(row.getServerId()); item.setConfigVersion(row.getConfigVersion());
-            item.setServerName(row.getServerName()); item.setSourcePath(row.getSourcePath());
-            item.setReadOffset(row.getReadOffset()); item.setParseFailures(row.getParseFailures()); item.setGapCount(row.getGapCount());
-            item.setDroppedDetails(row.getDroppedDetails()); item.setPendingBatches(row.getPendingBatches());
-            item.setLastSuccessEpochMillis(row.getLastSuccessEpochMillis()); item.setState(row.getState());
-            item.setReportedAtEpochMillis(row.getReportedAtEpochMillis());
-            item.setCoverageStartEpochMillis(row.getCoverageStartEpochMillis());
-            item.setCoverageEndEpochMillis(row.getCoverageEndEpochMillis()); return item;
-        }).toList();
+        return tenant == null ? 0L : tenant;
     }
 
     @Override
     @TenantIgnore
     public List<Source> forReport(Long siteId, Long serverId) {
-        Long tenant = TenantContextHolder.getTenantId();
-        return progress.coverage(tenant == null ? 0L : tenant, siteId, serverId);
+        return progress.coverage(tenantId(), siteId, serverId);
     }
 }

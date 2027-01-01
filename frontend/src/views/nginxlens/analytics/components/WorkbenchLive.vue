@@ -32,33 +32,54 @@
   </section>
 </template>
 <script setup lang="ts">
-import { loadRealtimeTrend } from '../useAnalyticsReport'
+import { getRealtime } from '@/api/nginxlens/analytics'
+import { minuteSlots } from '../timeRange'
+import { usePolling } from '../usePolling'
+import { useLatestRequest } from '../useLatestRequest'
 import { formatCount } from '../formatCount'
 const props = defineProps<{ siteId: string; serverId: string; timezone: string }>()
 const { t } = useI18n()
 const paused = ref(false),
   failed = ref(false),
-  points = ref<Awaited<ReturnType<typeof loadRealtimeTrend>>>([])
-let version = 0,
-  busy = false,
-  timer: ReturnType<typeof setInterval> | undefined
-async function refresh() {
-  if (!props.siteId || busy || document.hidden) return
-  const current = ++version
-  busy = true
-  const until = Math.floor(Date.now() / 60000) * 60000
-  try {
-    const rows = await loadRealtimeTrend(props.siteId, props.serverId, props.timezone, until)
-    if (current === version) {
-      points.value = rows
-      failed.value = false
+  points = ref<ReturnType<typeof minuteSlots>>([])
+const next = useLatestRequest()
+const poll = usePolling(
+  async () => {
+    if (!props.siteId) return
+    const signal = next()
+    const until = Math.floor(Date.now() / 60000) * 60000
+    try {
+      const result = await getRealtime(
+        {
+          siteId: props.siteId,
+          serverId: props.serverId || undefined,
+          ruleVersion: 1,
+          startEpochMillis: until - 240000,
+          endEpochMillis: until + 60000,
+          trendOnly: true
+        },
+        signal
+      )
+      if (!signal.aborted) {
+        points.value = minuteSlots(result.points, until, result.trendCoverage)
+        failed.value = false
+      }
+    } catch {
+      if (!signal.aborted) failed.value = true
     }
-  } catch {
-    if (current === version) failed.value = true
-  } finally {
-    if (current === version) busy = false
+  },
+  15000,
+  () => !paused.value
+)
+watch(
+  () => [props.siteId, props.serverId, props.timezone],
+  () => {
+    next()
+    points.value = []
+    failed.value = false
+    void poll.refresh()
   }
-}
+)
 const latest = computed(() => points.value.at(-1)?.requestCount)
 const bars = computed(() => {
   const maximum = Math.max(1, ...points.value.map((row) => Number(row.requestCount ?? 0)))
@@ -68,39 +89,4 @@ const bars = computed(() => {
     height: requestCount == null ? 0 : Math.max(2, (100 * Number(requestCount)) / maximum)
   }))
 })
-function stop() {
-  clearInterval(timer)
-  timer = undefined
-  version++
-  busy = false
-}
-function start() {
-  stop()
-  if (!paused.value) {
-    void refresh()
-    timer = setInterval(refresh, 15000)
-  }
-}
-let active = true
-watch(
-  () => [props.siteId, props.serverId, props.timezone],
-  () => {
-    points.value = []
-    failed.value = false
-    if (active) start()
-  }
-)
-watch(paused, () => {
-  if (active) start()
-})
-onMounted(start)
-onActivated(() => {
-  active = true
-  if (!timer) start()
-})
-onDeactivated(() => {
-  active = false
-  stop()
-})
-onBeforeUnmount(stop)
 </script>

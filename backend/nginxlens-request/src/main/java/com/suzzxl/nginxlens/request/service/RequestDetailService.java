@@ -10,5 +10,4 @@ public interface RequestDetailService {
     AgentDetailBatchRespVO ingest(Long serverId, String credential, AgentDetailBatchReqVO request);
     PageResult<RequestRespVO> page(RequestPageReqVO request);
     RequestRespVO get(Long id);
-    int clear(Long siteId);
 }

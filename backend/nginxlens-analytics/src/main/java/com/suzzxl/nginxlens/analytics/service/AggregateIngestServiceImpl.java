@@ -3,6 +3,7 @@ package com.suzzxl.nginxlens.analytics.service;
 import com.suzzxl.framework.tenant.core.aop.TenantIgnore;
 import com.suzzxl.nginxlens.analytics.dal.dataobject.MetricBucketDO;
 import com.suzzxl.nginxlens.analytics.dal.mysql.MetricBucketMapper;
+import com.suzzxl.nginxlens.analytics.dal.mysql.MetricWindow;
 import com.suzzxl.nginxlens.analytics.dal.mysql.PathBucketMapper;
 import com.suzzxl.nginxlens.analytics.dal.mysql.VisitorBucketMapper;
 import com.suzzxl.nginxlens.analytics.dal.dataobject.PathBucketDO;
@@ -52,20 +53,31 @@ public class AggregateIngestServiceImpl implements AggregateIngestService {
         long cutoff = Instant.now().minus(settings.shareForTenant(command.getTenantId())
                 .getAggregateRetentionDays(), ChronoUnit.DAYS).toEpochMilli();
         var retained = command.getBuckets().stream().filter(item -> item.getBucketStartEpochMillis() >= cutoff).toList();
+        if (retained.isEmpty()) return;
+        var scope = scopeOf(command);
         for (int i = 0; i < retained.size(); i += MINUTE_PAGE) {
             writePage(command, retained.subList(i, Math.min(i + MINUTE_PAGE, retained.size())));
         }
+        var starts = retained.stream().map(item -> LocalDateTime.ofInstant(
+                Instant.ofEpochMilli(item.getBucketStartEpochMillis()), ZoneOffset.UTC)).toList();
+        mapper.rebuildRollups(scope, MetricWindow.touched(starts, ChronoUnit.HOURS), false);
+        mapper.rebuildRollups(scope, MetricWindow.touched(starts, ChronoUnit.DAYS), true);
     }
 
-    private static MetricBucketDO toBucket(AggregateIngestCommand command, MetricBucketCommand item) {
+    private static MetricBucketDO scopeOf(AggregateIngestCommand command) {
         MetricBucketDO bucket = new MetricBucketDO();
         bucket.setTenantId(command.getTenantId());
         bucket.setSiteId(command.getSiteId());
         bucket.setServerId(command.getServerId());
         bucket.setSourceId(command.getSourceId());
+        bucket.setRuleVersion(command.getRuleVersion());
+        return bucket;
+    }
+
+    private static MetricBucketDO toBucket(AggregateIngestCommand command, MetricBucketCommand item) {
+        var bucket = scopeOf(command);
         bucket.setBucketStart(Instant.ofEpochMilli(item.getBucketStartEpochMillis())
                 .atOffset(ZoneOffset.UTC).toLocalDateTime());
-        bucket.setRuleVersion(command.getRuleVersion());
         bucket.setRequestCount(item.getRequestCount());
         bucket.setPageViewCount(item.getPageViewCount());
         bucket.setStatus2xxCount(item.getStatus2xxCount());
@@ -113,6 +125,7 @@ public class AggregateIngestServiceImpl implements AggregateIngestService {
         var hours = new LinkedHashMap<LocalDateTime, MetricBucketDO>();
         var pathRows = new ArrayList<PathBucketDO>();
         var counts = new ArrayList<VisitorBucketMapper.Count>();
+        var visitorHours = new LinkedHashMap<VisitorBucketMapper.Hour, Long>();
         for (int i = 0; i < buckets.size(); i++) {
             var bucket = buckets.get(i);
             var item = items.get(i);
@@ -139,6 +152,11 @@ public class AggregateIngestServiceImpl implements AggregateIngestService {
             }
             if (item.getVisitors() != null) {
                 item.getVisitors().forEach((dimension, labels) -> labels.forEach((label, count) -> {
+                    if (!"region".equals(dimension)) {
+                        var hour = new VisitorBucketMapper.Hour(bucket.getBucketStart().truncatedTo(ChronoUnit.HOURS),
+                                dimension, label);
+                        visitorHours.merge(hour, count, Math::addExact);
+                    }
                     counts.add(new VisitorBucketMapper.Count(row.getId(), dimension, label, count));
                     if (counts.size() == DIMENSION_PAGE) {
                         visitors.upsert(List.copyOf(counts));
@@ -151,6 +169,16 @@ public class AggregateIngestServiceImpl implements AggregateIngestService {
         if (!counts.isEmpty()) visitors.upsert(counts);
         for (int i = 0; i < pathRows.size(); i += DIMENSION_PAGE) {
             paths.upsert(pathRows.subList(i, Math.min(i + DIMENSION_PAGE, pathRows.size())));
+        }
+        // 与幂等批次同一事务，追加本页增量。路径使用分钟预算折叠后的实际值。
+        var classified = visitorHours.entrySet().stream()
+                .map(e -> new VisitorBucketMapper.HourCount(e.getKey(), e.getValue())).toList();
+        for (int i = 0; i < classified.size(); i += DIMENSION_PAGE) {
+            visitors.addHours(scope, classified.subList(i, Math.min(i + DIMENSION_PAGE, classified.size())));
+        }
+        var hourlyPaths = groupPaths(pathRows);
+        for (int i = 0; i < hourlyPaths.size(); i += DIMENSION_PAGE) {
+            paths.addHours(hourlyPaths.subList(i, Math.min(i + DIMENSION_PAGE, hourlyPaths.size())));
         }
         if (!hours.isEmpty()) saveHours(scope, hours);
     }
@@ -177,6 +205,39 @@ public class AggregateIngestServiceImpl implements AggregateIngestService {
         if (hour.getId() == null) hour.setId(row.getId());
         DistinctSketch.mergeInto(hour.getIpSketch(), row.getIpSketch());
         DistinctSketch.mergeInto(hour.getVisitorSketch(), row.getVisitorSketch());
+    }
+
+    private static List<PathBucketDO> groupPaths(List<PathBucketDO> minutes) {
+        record Key(LocalDateTime start, String path) {}
+        var grouped = new LinkedHashMap<Key, PathBucketDO>();
+        for (var row : minutes) {
+            var start = row.getBucketStart().truncatedTo(ChronoUnit.HOURS);
+            var key = new Key(start, row.getPath());
+            var hour = grouped.get(key);
+            if (hour == null) {
+                hour = new PathBucketDO();
+                hour.setTenantId(row.getTenantId());
+                hour.setSiteId(row.getSiteId());
+                hour.setServerId(row.getServerId());
+                hour.setSourceId(row.getSourceId());
+                hour.setRuleVersion(row.getRuleVersion());
+                hour.setBucketStart(start);
+                hour.setPath(row.getPath());
+                hour.setPathHash(row.getPathHash());
+                hour.setRequestCount(0L);
+                hour.setStatus4xxCount(0L);
+                hour.setStatus5xxCount(0L);
+                hour.setTotalRequestTimeMillis(0L);
+                hour.setTimedRequestCount(0L);
+                grouped.put(key, hour);
+            }
+            hour.setRequestCount(Math.addExact(hour.getRequestCount(), row.getRequestCount()));
+            hour.setStatus4xxCount(Math.addExact(hour.getStatus4xxCount(), row.getStatus4xxCount()));
+            hour.setStatus5xxCount(Math.addExact(hour.getStatus5xxCount(), row.getStatus5xxCount()));
+            hour.setTotalRequestTimeMillis(Math.addExact(hour.getTotalRequestTimeMillis(), row.getTotalRequestTimeMillis()));
+            hour.setTimedRequestCount(Math.addExact(hour.getTimedRequestCount(), row.getTimedRequestCount()));
+        }
+        return List.copyOf(grouped.values());
     }
 
     private static void addPaths(MetricBucketDO bucket, List<PathMetricCommand> metrics, Set<String> known,

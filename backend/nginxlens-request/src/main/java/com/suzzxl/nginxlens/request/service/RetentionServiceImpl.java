@@ -55,7 +55,8 @@ public class RetentionServiceImpl implements RetentionService {
         long now = System.currentTimeMillis();
         RetentionCleanupRespVO result = new RetentionCleanupRespVO();
         for (int page = 1; page <= MAX_PAGES; page++) {
-            boolean lastPage = page == MAX_PAGES;
+            // 每轮最多占用约 30 秒，已开始的页仍提交，剩余部分由续清接管。
+            boolean lastPage = page == MAX_PAGES || System.currentTimeMillis() - now >= 30_000;
             long aggregates = result.getAggregateDeleted();
             long details = result.getDetailsDeleted();
             try {
@@ -75,7 +76,7 @@ public class RetentionServiceImpl implements RetentionService {
                 }
                 throw failure;
             }
-            if (!result.getPartial()) break;
+            if (lastPage || !result.getPartial()) break;
         }
         return result;
     }
@@ -133,6 +134,7 @@ public class RetentionServiceImpl implements RetentionService {
         Instant now = Instant.now();
         var cutoff = LocalDateTime.ofInstant(now.minus(Duration.ofDays(policy.getAggregateRetentionDays())), ZoneOffset.UTC);
         long details = now.minus(Duration.ofDays(policy.getDetailRetentionDays())).toEpochMilli();
+        var floor = LocalDateTime.ofInstant(Instant.ofEpochMilli(policy.getAggregateCoverageFloorMillis()), ZoneOffset.UTC);
         // 每张表只读最早的十万零一条，避免监控大积压时再次扫描整表。
         jdbc.query("""
                 SELECT SUM(n) AS total, MIN(oldest) AS first_expired FROM (
@@ -148,6 +150,18 @@ public class RetentionServiceImpl implements RetentionService {
                     FROM (SELECT hour_start FROM nl_hour_sketch WHERE tenant_id=? AND hour_start<?
                           ORDER BY hour_start LIMIT 100001) h
                     UNION ALL
+                    SELECT COUNT(*), TIMESTAMPDIFF(SECOND, '1970-01-01', MIN(bucket_start))*1000
+                    FROM (SELECT bucket_start FROM nl_metric_rollup WHERE tenant_id=? AND bucket_start<?
+                          ORDER BY bucket_start LIMIT 100001) r
+                    UNION ALL
+                    SELECT COUNT(*), TIMESTAMPDIFF(SECOND, '1970-01-01', MIN(bucket_start))*1000
+                    FROM (SELECT bucket_start FROM nl_path_hour WHERE tenant_id=? AND bucket_start<?
+                          ORDER BY bucket_start LIMIT 100001) ph
+                    UNION ALL
+                    SELECT COUNT(*), TIMESTAMPDIFF(SECOND, '1970-01-01', MIN(bucket_start))*1000
+                    FROM (SELECT bucket_start FROM nl_visitor_hour WHERE tenant_id=? AND bucket_start<?
+                          ORDER BY bucket_start LIMIT 100001) vh
+                    UNION ALL
                     SELECT COUNT(*), MIN(timestamp_epoch_millis)
                     FROM (SELECT timestamp_epoch_millis FROM nl_request_detail WHERE tenant_id=? AND timestamp_epoch_millis<?
                           ORDER BY timestamp_epoch_millis LIMIT 100001) d
@@ -156,6 +170,8 @@ public class RetentionServiceImpl implements RetentionService {
             result.setExpiredCount(Math.min(100001, rs.getLong("total")));
             long first = rs.getLong("first_expired");
             if (!rs.wasNull()) result.setOldestExpiredEpochMillis(first);
-        }, tenant, cutoff, tenant, cutoff, tenant, cutoff, tenant, details);
+        }, tenant, cutoff, tenant, cutoff, tenant, cutoff,
+                tenant, floor, tenant, floor, tenant, floor,
+                tenant, details);
     }
 }

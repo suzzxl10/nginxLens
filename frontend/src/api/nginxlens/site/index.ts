@@ -13,12 +13,12 @@ export interface SitePageParams {
   name?: string
 }
 
-export const getSitePage = (params: SitePageParams) =>
-  request.get<{ list: SiteVO[]; total: number }>({ url: '/nginxlens/site/page', params })
-export const getSite = (id: string) =>
-  request.get<SiteVO>({ url: '/nginxlens/site/get', params: { id } })
-export const getSitePreference = () =>
-  request.get<string | null>({ url: '/nginxlens/site/preference' })
+export const getSitePage = (params: SitePageParams, signal?: AbortSignal) =>
+  request.get<{ list: SiteVO[]; total: number }>({ url: '/nginxlens/site/page', params, signal })
+export const getSite = (id: string, signal?: AbortSignal) =>
+  request.get<SiteVO>({ url: '/nginxlens/site/get', params: { id }, signal })
+export const getSitePreference = (signal?: AbortSignal) =>
+  request.get<string | null>({ url: '/nginxlens/site/preference', signal })
 export const saveSitePreference = (siteId: string | null) =>
   request.put<boolean>({ url: '/nginxlens/site/preference', data: { siteId } })
 export const createSite = (name: string, domain = '') =>

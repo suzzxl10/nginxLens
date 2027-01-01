@@ -98,11 +98,7 @@
               ><p>{{ t('workbench.by5xx') }}</p></div
             ></header
           >
-          <WorkbenchRanking
-            v-if="nodeRows.length"
-            :rows="nodeRows"
-            :total="data?.status5xxCount || 0"
-          />
+          <WorkbenchRanking v-if="nodeRows.length" :rows="nodeRows" :total="rankingTotal" />
           <el-empty
             v-else
             :description="t(serverMetrics ? 'analytics.noData' : 'analytics.loadError')"
@@ -134,7 +130,7 @@
           ><header
             ><h2>{{ t('workbench.activePaths') }}</h2></header
           >
-          <WorkbenchRanking :rows="pathRanks" :total="data?.requestCount || 0" ordered /><el-empty
+          <WorkbenchRanking :rows="pathRanks" :total="rankingTotal" ordered /><el-empty
             v-if="!pathRanks.length"
             :description="t('analytics.noData')"
             :image-size="64"
@@ -144,7 +140,7 @@
           ><header
             ><h2>{{ t('workbench.serverRequests') }}</h2></header
           >
-          <WorkbenchRanking :rows="nodeRows" :total="data?.requestCount || 0" /><el-empty
+          <WorkbenchRanking :rows="nodeRows" :total="rankingTotal" /><el-empty
             v-if="!nodeRows.length"
             :description="t(serverMetrics ? 'analytics.noData' : 'analytics.loadError')"
             :image-size="64"
@@ -201,6 +197,7 @@ const {
   metricData,
   series,
   livePoints,
+  rankingTotal,
   paths,
   servers,
   timezone,
@@ -221,13 +218,16 @@ const periodOptions = computed(() => [
   { label: t('analytics.period.week'), value: 'week' },
   { label: t('analytics.period.month'), value: 'month' }
 ])
-const clock = (time: number) =>
-  new Intl.DateTimeFormat(undefined, {
-    timeZone: timezone.value,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23'
-  }).format(time)
+const clockFormatter = computed(
+  () =>
+    new Intl.DateTimeFormat(undefined, {
+      timeZone: timezone.value,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    })
+)
+const clock = (time: number) => clockFormatter.value.format(time)
 const peak = computed(() =>
   series.value.reduce<(typeof series.value)[number] | undefined>(
     (winner, row) =>

@@ -28,8 +28,12 @@ export interface IpBanSyncState {
   error: string | null
 }
 
-export const getIpBanSyncStatus = (serverId?: string) =>
-  request.get<IpBanSyncState[]>({ url: '/nginxlens/ip-ban/sync-status', params: { serverId } })
+export const getIpBanSyncStatus = (serverId?: string, signal?: AbortSignal) =>
+  request.get<IpBanSyncState[]>({
+    url: '/nginxlens/ip-ban/sync-status',
+    params: { serverId },
+    signal
+  })
 
 export const confirmIpBanReload = (serverId: string, version: string) =>
   request.post<boolean>({ url: '/nginxlens/ip-ban/confirm-reload', data: { serverId, version } })

@@ -74,7 +74,8 @@ const options = computed<EChartsOption>(() => {
   const gridColor = appStore.getIsDark ? '#2a4061' : '#e2e6f2'
   return {
     aria: { enabled: true },
-    animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    animation:
+      props.points.length <= 48 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     color: props.errors ? ['#d07a00', '#c81f3c'] : [brandColor, '#4a7c9e'],
     textStyle: { color: labelColor },
     grid: { left: 55, right: 20, top: 45, bottom: 55 },
@@ -117,7 +118,7 @@ const options = computed<EChartsOption>(() => {
       stack: props.errors ? 'errors' : undefined,
       barMinHeight: props.realtime ? 2 : 0,
       itemStyle: { borderRadius: [3, 3, 0, 0] },
-      showSymbol: props.errors,
+      showSymbol: props.errors && props.points.length <= 48,
       smooth: !props.errors,
       lineStyle: { width: 3 },
       areaStyle: !props.errors && index === 0 ? { opacity: 0.12 } : undefined,

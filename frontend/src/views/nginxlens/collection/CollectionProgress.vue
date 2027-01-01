@@ -30,6 +30,19 @@
               :label="server.name"
               :value="server.id" /></el-select
         ></el-form-item>
+        <el-form-item :label="t('analytics.collection.state')">
+          <el-select v-model="group" class="progress-group">
+            <el-option
+              v-for="key in groups"
+              :key="key"
+              :value="key"
+              :label="
+                t(`analytics.collection.groups.${key}`) +
+                (totals ? ' · ' + formatCount(totals[key]) : '')
+              "
+            />
+          </el-select>
+        </el-form-item>
       </el-form>
       <p v-if="lastLoaded" class="progress-updated">
         {{ t('analytics.collection.lastLoaded', { time: new Date(lastLoaded).toLocaleString() }) }}
@@ -209,6 +222,7 @@
           }}</template></el-table-column
         >
       </el-table>
+      <Pagination v-model:page="pageNo" v-model:limit="pageSize" :total="total" />
     </ContentWrap>
     <AgentPanel v-if="canReadServer" ref="agentPanel" @changed="load" />
   </section>
@@ -219,7 +233,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { hasPermission } from '@/directives/permission/hasPermi'
 import AgentPanel from '../server/AgentPanel.vue'
 import * as CollectionApi from '@/api/nginxlens/collection'
-import * as SourceApi from '@/api/nginxlens/source'
+import { usePolling } from '../analytics/usePolling'
+import { useLatestRequest } from '../analytics/useLatestRequest'
 import { formatCount } from '../analytics/formatCount'
 import { progressState } from '../analytics/progressState'
 
@@ -240,104 +255,83 @@ const error = ref(false)
 const namesError = ref(false)
 const lastLoaded = ref<number>()
 const now = ref(Date.now())
-let version = 0
-let disposed = false
-let timer: ReturnType<typeof setInterval> | undefined
-const load = async () => {
-  const current = ++version
+const groups = ['all', 'healthy', 'offline', 'backlog', 'abnormal'] as const
+type Group = (typeof groups)[number]
+const group = ref<Group>('all')
+const totals = ref<Record<Group, number>>()
+const pageNo = ref(1)
+const pageSize = ref(20)
+const total = ref(0)
+const next = useLatestRequest()
+let pageOnly = false
+const { refresh: load } = usePolling(async () => {
+  const signal = next()
+  const includeSummary = !pageOnly || !totals.value
+  pageOnly = false
   loading.value = true
   try {
-    const result = await CollectionApi.getCollectionProgress({
-      siteId: siteId.value,
-      serverId: serverId.value || undefined
-    })
-    let missingNames = result.some((row) => !row.sourcePath || !row.serverName)
-    if (missingNames && canReadSource) {
-      try {
-        const lookup = new Map<string, SourceApi.LogSourceVO>()
-        let pageNo = 1
-        while (pageNo <= 20 && result.some((row) => !lookup.has(row.sourceId))) {
-          const page = await SourceApi.getSourcePage({
-            pageNo,
-            pageSize: 100,
-            siteId: siteId.value,
-            serverId: serverId.value || undefined
-          })
-          if (current !== version || disposed) return
-          for (const item of page.list) lookup.set(item.id, item)
-          if (!page.list.length || pageNo * 100 >= page.total) break
-          pageNo++
-        }
-        for (const row of result) {
-          const source = lookup.get(row.sourceId)
-          if (source) {
-            row.sourcePath ||= source.path
-            row.serverName ||= source.serverName
-          }
-        }
-        missingNames = result.some((row) => !row.sourcePath || !row.serverName)
-      } catch {
-        missingNames = true
-      }
+    const result = await CollectionApi.getProgressPage(
+      {
+        includeSummary,
+        pageNo: pageNo.value,
+        pageSize: pageSize.value,
+        siteId: siteId.value,
+        serverId: serverId.value || undefined,
+        stateGroup: group.value === 'all' ? undefined : group.value
+      },
+      signal
+    )
+    if (signal.aborted) return
+    const { page, summaries } = result
+    total.value = Number(page.total)
+    const lastPage = Math.max(1, Math.ceil(total.value / pageSize.value))
+    if (pageNo.value > lastPage) {
+      pageNo.value = lastPage
+      return
     }
-    if (current === version && !disposed) {
-      namesError.value = missingNames
-      error.value = false
-      records.value = result
-      now.value = Date.now()
-      lastLoaded.value = now.value
+    records.value = page.list
+    namesError.value = page.list.some((row) => !row.sourcePath || !row.serverName)
+    if (includeSummary) {
+      const counts = { all: 0, healthy: 0, offline: 0, backlog: 0, abnormal: 0 }
+      for (const row of summaries) {
+        for (const key of groups) counts[key] += Number(key === 'all' ? row.total : row[key])
+      }
+      totals.value = counts
       if (!serverId.value) {
-        serverOptions.value = [
-          ...new Map(
-            result.flatMap((item) =>
-              item.serverName ? [[item.serverId, { id: item.serverId, name: item.serverName }]] : []
-            )
-          ).values()
-        ]
+        serverOptions.value = summaries.map((row) => ({
+          id: row.serverId,
+          name: row.serverName || '#' + row.serverId
+        }))
       }
     }
+    now.value = Number(result.nowEpochMillis)
+    lastLoaded.value = Date.now()
+    error.value = false
   } catch {
-    if (current === version && !disposed) {
-      error.value = true
-    }
+    if (!signal.aborted) error.value = true
   } finally {
-    if (current === version && !disposed) loading.value = false
+    loading.value = false
   }
-}
-watch([siteId, serverId], ([site], [oldSite]) => {
-  version++
+}, 15_000)
+watch(siteId, () => {
+  serverOptions.value = []
+  serverId.value = ''
+})
+watch([siteId, serverId, group, pageSize], () => {
+  pageNo.value = 1
+  totals.value = undefined
+  total.value = 0
+})
+watch([siteId, serverId, group, pageNo, pageSize], () => {
+  pageOnly = !!totals.value
+  next()
   records.value = []
   lastLoaded.value = undefined
   error.value = false
-  if (site !== oldSite) {
-    serverOptions.value = []
-    if (serverId.value) {
-      serverId.value = ''
-      return
-    }
-  }
-  if (timer !== undefined) void load()
-})
-const stop = () => {
-  if (timer !== undefined) clearInterval(timer)
-  timer = undefined
-}
-const start = () => {
-  if (timer !== undefined) return
+  namesError.value = false
   void load()
-  timer = setInterval(() => {
-    now.value = Date.now()
-    if (!loading.value && document.visibilityState !== 'hidden') void load()
-  }, 15_000)
-}
-onMounted(start)
-onActivated(start)
-onDeactivated(stop)
-onBeforeUnmount(() => {
-  disposed = true
-  version++
-  stop()
 })
+onDeactivated(() => next())
 </script>
 
 <style scoped>
@@ -410,6 +404,10 @@ onBeforeUnmount(() => {
 
 .progress-updated {
   color: var(--workspace-muted);
+}
+
+.progress-group {
+  width: 220px;
 }
 
 .progress-server {

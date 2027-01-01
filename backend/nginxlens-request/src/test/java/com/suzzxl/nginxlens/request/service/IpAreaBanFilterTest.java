@@ -24,6 +24,36 @@ class IpAreaBanFilterTest {
     }
 
     @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void normalizedExactIpAndTagUseTenantScopedIndexes() {
+        var mapper = mock(IpAreaRuleMapper.class);
+        var service = new IpAreaRuleService(mapper, mock(SettingsService.class));
+        service.page(new PageParam(), "2001:db8::1", null, null, "other", null, null, null, null, null, null, null);
+        var query = ArgumentCaptor.forClass(Wrapper.class);
+        verify(mapper).selectPage(any(PageParam.class), query.capture());
+        String sql = query.getValue().getSqlSegment();
+        assertTrue(sql.contains("ip =") && !sql.contains("LIKE"));
+        assertTrue(sql.contains("nl_ip_behavior") && sql.contains("t.tenant_id = nl_ip_area_rule.tenant_id"));
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void batchTagsMergeTheLockedCurrentRows() {
+        var mapper = mock(IpAreaRuleMapper.class);
+        var service = new IpAreaRuleService(mapper, mock(SettingsService.class));
+        var row = new IpAreaRuleDO();
+        row.setId(42L);
+        row.setBehaviorTags("other");
+        org.mockito.Mockito.when(mapper.selectList(any())).thenReturn(java.util.List.of(row));
+        service.addBehaviorTags(java.util.List.of("192.0.2.1"), java.util.List.of("request_flood"));
+        var query = ArgumentCaptor.forClass(Wrapper.class);
+        verify(mapper).selectList(query.capture());
+        String sql = query.getValue().getSqlSegment();
+        assertTrue(sql.contains("tenant_id") && sql.contains("ORDER BY id ASC") && sql.endsWith("FOR UPDATE"));
+        verify(mapper).addTags(0L, java.util.List.of("192.0.2.1"), java.util.List.of("request_flood"));
+    }
+
+    @Test
     void filtersBeforePaginationIncludingEmptyLists() {
         assertSql(true, 7L, "EXISTS");
         assertSql(false, 7L, "NOT (EXISTS");

@@ -1,3 +1,4 @@
+import { beginRequest, endRequest } from './diagnostics'
 import axios, { AxiosError, AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
@@ -99,6 +100,7 @@ service.interceptors.request.use(
         throw error
       }
     }
+    beginRequest(config)
     return config
   },
   (error: AxiosError) => {
@@ -113,6 +115,7 @@ service.interceptors.response.use(
     let { data } = response
     const config = response.config
     if (!data) {
+      endRequest(config, true)
       // 返回“[HTTP]请求没有返回值”;
       throw new Error()
     }
@@ -127,6 +130,7 @@ service.interceptors.response.use(
         // 解密响应数据
         data = ApiEncrypt.decryptResponse(data)
       } catch (error) {
+        endRequest(config, true)
         console.error('响应数据解密失败:', error)
         throw new Error('响应数据解密失败: ' + (error as Error).message)
       }
@@ -141,11 +145,13 @@ service.interceptors.response.use(
     ) {
       // 注意：如果导出的响应为 json，说明可能失败了，不直接返回进行下载
       if (response.data.type !== 'application/json') {
+        endRequest(config)
         return response.data
       }
       data = await new Response(response.data).json()
     }
     const code = data.code ?? result_code
+    endRequest(config, code !== 0 && code !== 200)
     // 获取错误信息
     const msg = data.msg || errorCode[code] || errorCode['default']
     if (ignoreMsgs.indexOf(msg) !== -1) {
@@ -229,6 +235,8 @@ service.interceptors.response.use(
     }
   },
   (error: AxiosError) => {
+    endRequest(error.config, true, axios.isCancel(error))
+    if (axios.isCancel(error)) return Promise.reject(error)
     let { message } = error
     const { t } = useI18n()
     if (message === 'Network Error') {

@@ -7,6 +7,10 @@ spring:
     active: local
   main:
     allow-circular-references: true
+  task:
+    scheduling:
+      pool:
+        size: 3
   servlet:
     multipart:
       max-file-size: 16MB

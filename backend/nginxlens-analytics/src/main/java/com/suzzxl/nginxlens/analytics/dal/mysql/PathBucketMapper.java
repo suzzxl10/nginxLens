@@ -59,6 +59,26 @@ public interface PathBucketMapper extends BaseMapperX<PathBucketDO> {
             """)
     int upsert(@Param("buckets") List<PathBucketDO> buckets);
 
+    @Insert("""
+            <script>
+            INSERT INTO nl_path_hour
+              (tenant_id, site_id, server_id, source_id, bucket_start, rule_version, path, path_hash,
+               request_count, status4xx_count, status5xx_count, total_request_time_millis, timed_request_count)
+            VALUES
+            <foreach collection="rows" item="p" separator=",">
+              (#{p.tenantId}, #{p.siteId}, #{p.serverId}, #{p.sourceId}, #{p.bucketStart}, #{p.ruleVersion},
+               #{p.path}, #{p.pathHash}, #{p.requestCount}, #{p.status4xxCount}, #{p.status5xxCount},
+               #{p.totalRequestTimeMillis}, #{p.timedRequestCount})
+            </foreach>
+            ON DUPLICATE KEY UPDATE request_count=request_count+VALUES(request_count),
+              status4xx_count=status4xx_count+VALUES(status4xx_count),
+              status5xx_count=status5xx_count+VALUES(status5xx_count),
+              total_request_time_millis=total_request_time_millis+VALUES(total_request_time_millis),
+              timed_request_count=timed_request_count+VALUES(timed_request_count)
+            </script>
+            """)
+    int addHours(@Param("rows") List<PathBucketDO> rows);
+
     @Select("""
             <script>
             SELECT path, SUM(request_count) AS requestCount,
@@ -66,10 +86,19 @@ public interface PathBucketMapper extends BaseMapperX<PathBucketDO> {
                    SUM(status5xx_count) AS status5xxCount,
                    SUM(total_request_time_millis) AS totalRequestTimeMillis,
                    SUM(timed_request_count) AS timedRequestCount
-            FROM nl_path_bucket WHERE tenant_id = #{tenantId} AND site_id = #{siteId}
-              <if test="serverId != null">AND server_id = #{serverId}</if>
-              AND rule_version = #{ruleVersion} AND bucket_start &gt;= #{start}
-              AND bucket_start &lt; #{end} AND deleted = b'0'
+            FROM (
+              <foreach collection="windows" item="w" separator=" UNION ALL ">
+                SELECT path_hash, path, request_count, status4xx_count, status5xx_count,
+                       total_request_time_millis, timed_request_count
+                <choose>
+                  <when test="w.minutes == 60">FROM nl_path_hour WHERE</when>
+                  <otherwise>FROM nl_path_bucket WHERE deleted = b'0' AND</otherwise>
+                </choose>
+                tenant_id = #{tenantId} AND site_id = #{siteId}
+                <if test="serverId != null">AND server_id = #{serverId}</if>
+                AND rule_version = #{ruleVersion} AND bucket_start &gt;= #{w.start} AND bucket_start &lt; #{w.end}
+              </foreach>
+            ) buckets
             GROUP BY path_hash, path
             <choose>
               <when test="sort == '4xx'">
@@ -89,6 +118,6 @@ public interface PathBucketMapper extends BaseMapperX<PathBucketDO> {
             """)
     List<PathMetricRespVO> selectTopPaths(@Param("tenantId") Long tenantId, @Param("siteId") Long siteId,
             @Param("serverId") Long serverId, @Param("ruleVersion") Integer ruleVersion,
-            @Param("start") LocalDateTime start, @Param("end") LocalDateTime end,
+            @Param("windows") List<MetricWindow> windows,
             @Param("sort") String sort);
 }

@@ -26,4 +26,12 @@ public class RequestPageReqVO extends PageParam {
     private Integer status;
     @Min(4) @Max(5)
     private Integer statusClass;
+    @PositiveOrZero
+    private Long cursorTime;
+    @Positive
+    private Long cursorId;
+    @Pattern(regexp = "next|previous")
+    private String direction;
+    // 仅游标翻页可省略总数，默认兼容旧客户端。
+    private boolean skipCount;
 }

@@ -95,6 +95,8 @@ const matchingDemoCidrs = (ip: string, cidrs: string[]) => {
   })
 }
 let preferredSite: string | null = '1'
+const clearReceipts = new Map<string, { taskId: string; state: string; deletedCount: number }>()
+const clearTasks = new Map<string, { taskId: string; state: string; deletedCount: number }>()
 const records = ips.map((row, index) => ({
   id: String(index + 1),
   siteId: '1',
@@ -163,6 +165,35 @@ export const demoAdapter: AxiosAdapter = async (config) => {
   else if (path === '/nginxlens/settings/update') {
     Object.assign(settings, body, { version: settings.version + 1 })
     data = settings
+  } else if (
+    path === '/nginxlens/analytics/ranking' ||
+    path === '/nginxlens/analytics/workbench' ||
+    path === '/nginxlens/analytics/realtime'
+  ) {
+    const part = async (name: string, options = params) =>
+      (await demoAdapter({ ...config, url: '/nginxlens/analytics/' + name, params: options })).data
+        .data
+    const overview = await part('overview')
+    if (path.endsWith('/ranking'))
+      data = params.errors
+        ? { total: overview.status5xxCount, paths: [], servers: await part('servers') }
+        : { total: overview.requestCount, paths: await part('paths'), servers: [] }
+    else if (path.endsWith('/workbench')) data = { overview, visitors: await part('visitors') }
+    else {
+      const end = Number(params.endEpochMillis) - 60000
+      data = {
+        overview: params.trendOnly ? undefined : overview,
+        points: await part('series', {
+          ...params,
+          granularity: 'minute',
+          startEpochMillis: end - 1800000,
+          endEpochMillis: end
+        }),
+        trendCoverage: overview.coverage,
+        paths: params.rankings ? await part('paths') : undefined,
+        servers: params.rankings ? await part('servers') : undefined
+      }
+    }
   } else if (path === '/nginxlens/analytics/overview') {
     data = {
       ruleVersion: 1,
@@ -188,11 +219,11 @@ export const demoAdapter: AxiosAdapter = async (config) => {
       }
     }
   } else if (path === '/nginxlens/analytics/series') {
-    const start = Number(params.startEpochMillis) || now - 12 * 3600000
-    const end = Number(params.endEpochMillis) || now
-    const length = params.granularity === 'minute' ? Math.ceil((end - start) / 60000) : 12
+    const start = Number(params.startEpochMillis ?? now - 12 * 3600000)
+    const end = Number(params.endEpochMillis ?? now)
+    const length = Math.ceil((end - start) / (params.granularity === 'minute' ? 60000 : 3600000))
     data = Array.from({ length }, (_, index) => ({
-      bucketStartEpochMillis: Math.floor(start + ((end - start) * index) / length),
+      bucketStartEpochMillis: start + index * (params.granularity === 'minute' ? 60000 : 3600000),
       requestCount: String(60 + index * 7),
       pageViewCount: String(48 + index * 4),
       status4xxCount: String(index % 4),
@@ -220,10 +251,10 @@ export const demoAdapter: AxiosAdapter = async (config) => {
       },
       rows: [
         { dimension: 'region', label: '中国', requestCount: '700' },
-        { dimension: 'browser', label: 'Chrome', requestCount: '600' },
-        { dimension: 'os', label: 'Windows', requestCount: '500' },
-        { dimension: 'device', label: 'Desktop', requestCount: '600' },
-        { dimension: 'referrer', label: 'Direct', requestCount: '400' }
+        { dimension: 'browser', label: 'chrome', requestCount: '600' },
+        { dimension: 'os', label: 'windows', requestCount: '500' },
+        { dimension: 'device', label: 'desktop', requestCount: '600' },
+        { dimension: 'referrer', label: 'direct', requestCount: '1200' }
       ]
     }
   } else if (path === '/nginxlens/analytics/servers')
@@ -277,11 +308,28 @@ export const demoAdapter: AxiosAdapter = async (config) => {
         })),
       total: filtered.length
     }
+  } else if (path === '/nginxlens/requests/clear-task') {
+    const siteId = String(params.siteId)
+    const key = siteId + '/' + params.requestId
+    if (params.requestId && clearReceipts.has(key)) data = clearReceipts.get(key)
+    else if (config.method?.toUpperCase() === 'POST' && !params.retryTaskId) {
+      let deletedCount = 0
+      for (let i = records.length - 1; i >= 0; i--) {
+        if (records[i].siteId !== siteId) continue
+        records.splice(i, 1)
+        deletedCount++
+      }
+      const receipt = { taskId: String(params.requestId ?? nextId++), state: 'done', deletedCount }
+      clearTasks.set(siteId, receipt)
+      if (params.requestId) clearReceipts.set(key, receipt)
+    }
+    data ??= clearTasks.get(siteId) ?? { state: 'idle', deletedCount: 0 }
   } else if (path === '/nginxlens/requests/page') {
     const filtered = records.filter(
       (row) =>
-        (!params.clientIp || row.clientIp.includes(params.clientIp)) &&
-        (!params.path || row.path.includes(params.path)) &&
+        (!params.clientIp || row.clientIp === params.clientIp) &&
+        (!params.clientIpArea || row.clientIpArea.includes(params.clientIpArea)) &&
+        (!params.path || row.path === params.path) &&
         (!params.siteId || row.siteId === String(params.siteId)) &&
         (!params.serverId || row.serverId === String(params.serverId)) &&
         (!params.status || row.status === Number(params.status)) &&
@@ -290,7 +338,13 @@ export const demoAdapter: AxiosAdapter = async (config) => {
         (!params.endEpochMillis || row.timestampEpochMillis < Number(params.endEpochMillis))
     )
     const pageSize = Number(params.pageSize || 50)
-    const start = (Number(params.pageNo || 1) - 1) * pageSize
+    const edge = filtered.findIndex((row) => row.id === params.cursorId)
+    const start =
+      edge < 0
+        ? (Number(params.pageNo || 1) - 1) * pageSize
+        : params.direction === 'previous'
+          ? Math.max(0, edge - pageSize)
+          : edge + 1
     data = { list: filtered.slice(start, start + pageSize), total: filtered.length }
   } else if (path === '/nginxlens/requests/get')
     data = records.find((row) => row.id === String(params.id))
@@ -385,7 +439,13 @@ export const demoAdapter: AxiosAdapter = async (config) => {
       else item.behaviorTags = [...new Set([...item.behaviorTags, ...(body.behaviorTags || [])])]
     }
     data = true
-  } else if (path === '/nginxlens/collection/progress') data = []
+  } else if (path === '/nginxlens/collection/progress/page') {
+    data = { page: { list: [], total: 0 }, summaries: [], nowEpochMillis: Date.now() }
+  } else if (
+    path === '/nginxlens/collection/progress/summary' ||
+    path === '/nginxlens/collection/progress'
+  )
+    data = []
   else if (path === '/nginxlens/log-format/list') data = formats
   else if (path === '/nginxlens/log-format/create') {
     const id = String(nextId++)

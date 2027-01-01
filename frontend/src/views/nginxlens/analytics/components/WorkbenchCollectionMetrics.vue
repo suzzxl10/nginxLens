@@ -6,40 +6,38 @@
   >
 </template>
 <script setup lang="ts">
-import { getCollectionProgress, type CollectionProgress } from '@/api/nginxlens/collection'
+import { getProgressSummary, type ProgressSummary } from '@/api/nginxlens/collection'
 import type { ServerVO } from '@/api/nginxlens/server'
 import { hasPermission } from '@/directives/permission/hasPermi'
-import { progressState } from '../progressState'
+import { useLatestRequest } from '../useLatestRequest'
 import { formatCount } from '../formatCount'
 import AnalyticsMetricGrid from './AnalyticsMetricGrid.vue'
 const props = defineProps<{ kind: 'sites' | 'servers'; total?: number; servers?: ServerVO[] }>()
 const { t } = useI18n(),
-  rows = ref<CollectionProgress[]>(),
+  rows = ref<ProgressSummary[]>(),
   failed = ref(false)
 const allowed = hasPermission(['nginxlens:server:query', 'nginxlens:source:query'])
-let version = 0
+const next = useLatestRequest()
 async function load() {
-  const current = ++version
+  const signal = next()
   if (!allowed) return
   rows.value = undefined
   failed.value = false
   try {
-    const result = await getCollectionProgress()
-    if (current === version) {
+    const ids = props.kind === 'servers' ? (props.servers ?? []).map((row) => row.id) : undefined
+    const result = ids && !ids.length ? [] : await getProgressSummary(signal, ids)
+    if (!signal.aborted) {
       rows.value = result
       failed.value = false
     }
   } catch {
-    if (current === version) {
+    if (!signal.aborted) {
       failed.value = true
       rows.value = undefined
     }
   }
 }
 defineExpose({ load })
-onBeforeUnmount(() => {
-  version++
-})
 const metrics = computed(() => {
   const r = rows.value,
     scope = t('workbench.progressScope')
@@ -57,10 +55,15 @@ const metrics = computed(() => {
         t('workbench.searchScope'),
         'office-building'
       ),
-      item('analytics.collection.sources', formatCount(r?.length), scope, 'document'),
+      item(
+        'analytics.collection.sources',
+        formatCount(r?.reduce((total, row) => total + Number(row.total), 0)),
+        scope,
+        'document'
+      ),
       item(
         'workbench.healthySources',
-        formatCount(r?.filter((row) => ['ready', 'waiting'].includes(progressState(row))).length),
+        formatCount(r?.reduce((total, row) => total + Number(row.healthy), 0)),
         scope,
         'circle-check'
       ),
@@ -101,7 +104,7 @@ const metrics = computed(() => {
     item(
       'workbench.pending',
       selected?.some((row) => row.pendingBatches != null)
-        ? formatCount(selected.reduce((n, row) => n + (row.pendingBatches ?? 0), 0))
+        ? formatCount(selected.reduce((n, row) => n + Number(row.pendingBatches ?? 0), 0))
         : '—',
       t('workbench.pageScope'),
       'upload'

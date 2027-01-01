@@ -11,9 +11,6 @@ import com.suzzxl.nginxlens.settings.service.SettingsServiceImpl;
 import com.suzzxl.nginxlens.settings.service.SettingsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import cn.idev.excel.FastExcelFactory;
-import cn.idev.excel.read.listener.PageReadListener;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -53,8 +50,8 @@ public class IpAreaRuleService {
     @TenantIgnore
     @Transactional(rollbackFor = Exception.class)
     public void register(Long tenantId, List<String> addresses) {
-        addresses.stream().map(RequestDetailServiceImpl::normalizeIp).distinct()
-                .forEach(ip -> mapper.insertPending(tenantId, ip));
+        var ips = addresses.stream().map(RequestDetailServiceImpl::normalizeIp).distinct().sorted().toList();
+        if (!ips.isEmpty()) mapper.insertPending(tenantId, ips);
     }
 
     public PageResult<IpAreaRuleDO> page(PageParam page, String ip, String status, String reason,
@@ -91,7 +88,7 @@ public class IpAreaRuleService {
     private void applyBanFilter(LambdaQueryWrapperX<IpAreaRuleDO> query, Boolean blocked, Long serverId) {
         if (blocked == null) return;
         String exact = "EXISTS (SELECT 1 FROM nl_server_blacklist_ip b JOIN nl_server s ON s.id=b.server_id AND s.tenant_id=b.tenant_id AND s.deleted=b'0' WHERE b.tenant_id=nl_ip_area_rule.tenant_id AND b.ip=nl_ip_area_rule.ip";
-        String range = "EXISTS (SELECT 1 FROM nl_server_blacklist_cidr c JOIN nl_server s ON s.id=c.server_id AND s.tenant_id=c.tenant_id AND s.deleted=b'0' WHERE c.tenant_id=nl_ip_area_rule.tenant_id AND OCTET_LENGTH(INET6_ATON(nl_ip_area_rule.ip))=OCTET_LENGTH(c.first_ip) AND INET6_ATON(nl_ip_area_rule.ip) BETWEEN c.first_ip AND c.last_ip";
+        String range = "EXISTS (SELECT 1 FROM nl_server_blacklist_cidr c JOIN nl_server s ON s.id=c.server_id AND s.tenant_id=c.tenant_id AND s.deleted=b'0' WHERE c.tenant_id=nl_ip_area_rule.tenant_id AND OCTET_LENGTH(nl_ip_area_rule.ip_binary)=OCTET_LENGTH(c.first_ip) AND nl_ip_area_rule.ip_binary BETWEEN c.first_ip AND c.last_ip";
         String expression = serverId == null ? "(" + exact + ") OR " + range + "))"
                 : "(" + exact + " AND b.server_id={0}) OR " + range + " AND c.server_id={0}))";
         if (serverId == null) query.apply((blocked ? "" : "NOT ") + expression);
@@ -117,15 +114,23 @@ public class IpAreaRuleService {
         }
         var query = new LambdaQueryWrapperX<IpAreaRuleDO>()
                 .eq(IpAreaRuleDO::getTenantId, SettingsServiceImpl.currentTenantId())
-                .likeIfPresent(IpAreaRuleDO::getIp, ip)
                 .geIfPresent(IpAreaRuleDO::getRequestCount, minRequestCount)
                 .leIfPresent(IpAreaRuleDO::getRequestCount, maxRequestCount)
                 .likeIfPresent(IpAreaRuleDO::getReason, reason == null ? null : reason.trim());
+        if (ip != null && !ip.isBlank()) {
+            String value = ip.trim();
+            var literal = RequestDetailServiceImpl.parseIpLiteral(value);
+            if (literal != null) query.eq(IpAreaRuleDO::getIp, literal.getHostAddress());
+            else query.like(IpAreaRuleDO::getIp, value);
+        }
         if ("unmarked".equals(status)) query.isNull(IpAreaRuleDO::getIsNormal);
         if ("general".equals(status)) query.eq(IpAreaRuleDO::getIsNormal, 2);
         if (behaviorTag != null && !behaviorTag.isBlank()) {
             validateBehaviorTag(behaviorTag);
-            query.apply("FIND_IN_SET({0}, behavior_tags) > 0", behaviorTag);
+            query.apply("""
+                    EXISTS (SELECT 1 FROM nl_ip_behavior t WHERE t.tenant_id = nl_ip_area_rule.tenant_id
+                        AND t.ip_rule_id = nl_ip_area_rule.id AND t.tag = {0})
+                    """, behaviorTag);
         }
         if ("normal".equals(status)) query.eq(IpAreaRuleDO::getIsNormal, 1);
         if ("abnormal".equals(status)) query.eq(IpAreaRuleDO::getIsNormal, 0);
@@ -160,6 +165,10 @@ public class IpAreaRuleService {
                 storedTags) != 1) {
             throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
                     new com.suzzxl.framework.common.exception.ErrorCode(1012001009, "IP 记录不存在"));
+        }
+        if (behaviorTags != null) {
+            mapper.clearTags(tenantId, normalized);
+            if (!behaviorTags.isEmpty()) mapper.addTags(tenantId, List.of(normalized), behaviorTags);
         }
     }
 
@@ -206,6 +215,7 @@ public class IpAreaRuleService {
         Long tenantId = SettingsServiceImpl.currentTenantId();
         settings.lockForTenant(tenantId);
         var rows = requireExistingIps(tenantId, normalized);
+        var groups = new java.util.TreeMap<String, List<Long>>();
         for (var row : rows) {
             var merged = new java.util.TreeSet<>(tags);
             if (row.getBehaviorTags() != null && !row.getBehaviorTags().isEmpty()) {
@@ -213,17 +223,24 @@ public class IpAreaRuleService {
             }
             String value = String.join(",", merged);
             if (!value.equals(row.getBehaviorTags())) {
-                mapper.update(null, new LambdaUpdateWrapper<IpAreaRuleDO>()
-                        .eq(IpAreaRuleDO::getTenantId, tenantId)
-                        .eq(IpAreaRuleDO::getId, row.getId())
-                        .set(IpAreaRuleDO::getBehaviorTags, value));
+                groups.computeIfAbsent(value, key -> new ArrayList<>()).add(row.getId());
             }
         }
+        groups.forEach((value, ids) -> mapper.update(null, new LambdaUpdateWrapper<IpAreaRuleDO>()
+                .eq(IpAreaRuleDO::getTenantId, tenantId)
+                .in(IpAreaRuleDO::getId, ids)
+                .set(IpAreaRuleDO::getBehaviorTags, value)));
+        if (!tags.isEmpty()) mapper.addTags(tenantId, normalized, tags);
     }
 
     private List<IpAreaRuleDO> requireExistingIps(Long tenantId, List<String> ips) {
-        var rows = find(tenantId, ips);
-        if (ips.isEmpty() || rows.size() != ips.size()) {
+        // 设置锁之前可能已建立一致性快照，合并标签必须读取锁定后的最新值。
+        if (ips.isEmpty()) throw exception(new ErrorCode(1012001009, "IP 记录不存在"));
+        var rows = mapper.selectList(new LambdaQueryWrapperX<IpAreaRuleDO>()
+                .eq(IpAreaRuleDO::getTenantId, tenantId)
+                .in(IpAreaRuleDO::getIp, ips)
+                .orderByAsc(IpAreaRuleDO::getId).last("FOR UPDATE"));
+        if (rows.size() != ips.size()) {
             throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
                     new com.suzzxl.framework.common.exception.ErrorCode(1012001009, "IP 记录不存在"));
         }
@@ -231,47 +248,13 @@ public class IpAreaRuleService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public int importRows(InputStream input) {
+    public int importRows(IpAreaImport rows) {
         Long tenantId = SettingsServiceImpl.currentTenantId();
         settings.getForTenant(tenantId);
-        Set<String> seen = new java.util.HashSet<>();
-        var listener = new PageReadListener<Map<Integer, String>>(rows -> importPage(tenantId, rows, seen), 500);
-        FastExcelFactory.read(input, listener).autoCloseStream(false).headRowNumber(1).sheet().doRead();
-        return seen.size();
-    }
-
-    void importPage(Long tenantId, List<Map<Integer, String>> rows, Set<String> seen) {
-        var batch = new ArrayList<IpAreaRuleDO>(rows.size());
-        for (var row : rows) {
-            String ip = RequestDetailServiceImpl.normalizeIp(java.util.Objects.toString(row.get(0), "").trim());
-            String country = java.util.Objects.toString(row.get(1), "").trim();
-            String area = java.util.Objects.toString(row.get(2), "").trim();
-            String status = java.util.Objects.toString(row.get(3), "").trim();
-            String reason = java.util.Objects.toString(row.get(4), "").trim();
-            if (!seen.add(ip) || country.length() > 80 || area.length() > 256 || reason.length() > 500
-                    || !country.isEmpty() && !country.matches("^[\\p{L}][\\p{L}\\p{M}\\p{N} .()·'_-]{0,79}$")
-                    || !List.of("", "正常", "异常", "一般", "未标记").contains(status)) {
-                throw com.suzzxl.framework.common.exception.util.ServiceExceptionUtil.exception(
-                        new com.suzzxl.framework.common.exception.ErrorCode(1012001010, "Excel 数据无效或 IP 重复"));
-            }
-            Integer normal = switch (status) {
-                case "正常" -> 1;
-                case "异常" -> 0;
-                case "一般" -> 2;
-                default -> null;
-            };
-            var rule = new IpAreaRuleDO();
-            rule.setIp(ip);
-            rule.setCountry(country);
-            rule.setArea(area);
-            rule.setIsNormal(normal);
-            rule.setReason(reason);
-            batch.add(rule);
-        }
-        if (batch.isEmpty()) return;
-        batch.sort(java.util.Comparator.comparing(IpAreaRuleDO::getIp));
-        mapper.saveFromExcel(tenantId, batch);
-        mapper.fillRegionTokens(tenantId, batch.stream().map(IpAreaRuleDO::getIp).toList());
+        return rows.writeTo(batch -> {
+            mapper.saveFromExcel(tenantId, batch);
+            mapper.fillRegionTokens(tenantId, batch.stream().map(IpAreaRuleDO::getIp).toList());
+        });
     }
 
     @TenantIgnore

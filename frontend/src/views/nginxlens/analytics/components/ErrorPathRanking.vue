@@ -81,6 +81,8 @@
 </template>
 
 <script setup lang="ts">
+import { hourTicks } from '../timeRange'
+import { useLatestRequest } from '../useLatestRequest'
 import { getPaths, type AnalyticsSeriesPoint } from '@/api/nginxlens/analytics'
 import { getRequestPolicy } from '@/api/nginxlens/request'
 import { hasPermission } from '@/directives/permission/hasPermi'
@@ -113,7 +115,8 @@ const selectedRange = computed(() => {
   const { range } = props
   if (!range || bucket.value === undefined) return range
   const startEpochMillis = Math.max(range.startEpochMillis, bucket.value)
-  const endEpochMillis = Math.min(range.endEpochMillis, bucket.value + 3600_000)
+  const ticks = hourTicks(range.startEpochMillis, range.endEpochMillis, props.timezone)
+  const endEpochMillis = ticks.find((time) => time > startEpochMillis) ?? range.endEpochMillis
   return startEpochMillis < endEpochMillis ? { startEpochMillis, endEpochMillis } : undefined
 })
 const canRead = hasPermission(['nginxlens:request:query'])
@@ -134,6 +137,7 @@ onMounted(loadPolicy)
 onActivated(() => {
   if (enabled.value !== undefined || policyError.value) void loadPolicy()
 })
+const nextRanking = useLatestRequest()
 const ranking = ref<Awaited<ReturnType<typeof getPaths>>>([])
 const rows = computed(() =>
   ranking.value.map((item) => ({
@@ -146,6 +150,7 @@ const failed = ref(false)
 const loading = ref(false)
 let version = 0
 const load = async () => {
+  const signal = nextRanking()
   const current = ++version
   ranking.value = []
   failed.value = false
@@ -153,13 +158,16 @@ const load = async () => {
   if (!selectedRange.value || !props.siteId) return
   loading.value = true
   try {
-    const result = await getPaths({
-      ...selectedRange.value,
-      siteId: props.siteId,
-      serverId: props.serverId || undefined,
-      ruleVersion: 1,
-      sort: family.value
-    })
+    const result = await getPaths(
+      {
+        ...selectedRange.value,
+        siteId: props.siteId,
+        serverId: props.serverId || undefined,
+        ruleVersion: 1,
+        sort: family.value
+      },
+      signal
+    )
     if (current === version) ranking.value = result
   } catch {
     if (current === version) failed.value = true

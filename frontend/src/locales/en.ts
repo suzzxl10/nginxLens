@@ -181,7 +181,7 @@ export default {
     peakErrors: 'The hour starting at {time} had {count} server errors',
     searchScope: 'Current search results',
     pageScope: 'Servers on this page',
-    progressScope: 'Up to 1,024 source records',
+    progressScope: 'All active sources',
     cumulative: 'Cumulative progress for up to 1,024 sources',
     healthySources: 'Healthy sources',
     parseFailures: 'Parse failures',
@@ -360,6 +360,7 @@ export default {
         'Delays, offline nodes, and incomplete data appear when watermarks are available.'
     },
     visitors: {
+      incomplete: 'Some requests lack visitor data. Only classified requests are shown.',
       title: 'Audience insights',
       description: 'Explore requests by region, client, and referrer.',
       ranking: 'Ranked by requests. Up to 15 entries.',
@@ -431,7 +432,13 @@ export default {
         'Delete all saved request records for "{site}"? This cannot be undone. Aggregates and source log files are retained.',
       retentionHint:
         'Request storage is enabled with {days}-day retention and a restricted field list.',
-      displayLocal: 'Record times and time filters use your browser timezone.',
+      quickRange: 'Quick range',
+      lastMinutes: 'Last {n} minutes',
+      lastHours: 'Last {n} hours',
+      customRange: 'Custom',
+      clearRunning: 'Deleting in the background, {count} removed',
+      clearFailed: 'Deletion paused after {count} records. Retry uses the original cutoff.',
+      clearDone: 'Removed {count} records',
       path: 'Path',
       exactPath: 'Exact path without query parameters',
       exactIp: 'Exact IP',
@@ -463,6 +470,9 @@ export default {
       goSettings: 'Open analytics settings'
     },
     settings: {
+      diagnostics: 'Request diagnostics for this tab',
+      requestCounters:
+        'Requests {requests} · Failed {failures} · Cancelled {cancelled} · Overlapping reads {overlappingReads}',
       leaveConfirm: 'You have unsaved settings. Leave and discard your changes?',
       defaultSite: 'Default site',
       defaultSiteHint: 'Set by an administrator. A site is selected automatically when unset.',
@@ -512,6 +522,13 @@ export default {
         'Allowed fields: time, method, query-free path, status, client IP, and request duration. Bodies, Cookie, and Authorization are excluded.'
     },
     collection: {
+      groups: {
+        healthy: 'Healthy',
+        offline: 'Offline or unreported',
+        backlog: 'Backlogged',
+        abnormal: 'Errors',
+        all: 'All'
+      },
       troubleshooting:
         'For unreadable sources, check Agent logs, path mounts and read permissions. For parse failures, check the log format. For backlog, check the network and central service. Select a source or server to inspect it.',
       progress: 'Collection health',

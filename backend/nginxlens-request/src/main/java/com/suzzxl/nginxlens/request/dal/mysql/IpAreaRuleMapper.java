@@ -4,6 +4,7 @@ import com.suzzxl.framework.mybatis.core.mapper.BaseMapperX;
 import com.suzzxl.nginxlens.request.dal.dataobject.IpAreaRuleDO;
 import java.util.List;
 import org.apache.ibatis.annotations.Arg;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.ConstructorArgs;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Mapper;
@@ -13,6 +14,23 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface IpAreaRuleMapper extends BaseMapperX<IpAreaRuleDO> {
+    @Delete("""
+            DELETE FROM nl_ip_behavior WHERE tenant_id = #{tenant}
+              AND ip_rule_id = (SELECT id FROM nl_ip_area_rule WHERE tenant_id = #{tenant} AND ip = #{ip})
+            """)
+    void clearTags(@Param("tenant") Long tenant, @Param("ip") String ip);
+
+    @Insert("""
+            <script>
+            INSERT IGNORE INTO nl_ip_behavior (tenant_id, ip_rule_id, tag)
+            SELECT a.tenant_id, a.id, t.tag FROM nl_ip_area_rule a CROSS JOIN (
+              <foreach collection="tags" item="tag" separator=" UNION ALL ">SELECT #{tag} AS tag</foreach>
+            ) t WHERE a.tenant_id = #{tenant} AND a.deleted = b'0' AND a.ip IN
+              <foreach collection="ips" item="ip" open="(" separator="," close=")">#{ip}</foreach>
+            </script>
+            """)
+    void addTags(@Param("tenant") Long tenant, @Param("ips") List<String> ips, @Param("tags") List<String> tags);
+
     record SiteVisit(Long ipRuleId, Long siteId, String name) {}
 
     @Select("""
@@ -77,10 +95,12 @@ public interface IpAreaRuleMapper extends BaseMapperX<IpAreaRuleDO> {
                     @Param("isNormal") Integer isNormal);
 
     @Insert("""
-            INSERT IGNORE INTO nl_ip_area_rule (tenant_id, ip, country, area)
-            VALUES (#{tenantId}, #{ip}, '', '')
+            <script>
+            INSERT IGNORE INTO nl_ip_area_rule (tenant_id, ip, country, area) VALUES
+            <foreach collection="ips" item="ip" separator=",">(#{tenantId}, #{ip}, '', '')</foreach>
+            </script>
             """)
-    int insertPending(@Param("tenantId") Long tenantId, @Param("ip") String ip);
+    int insertPending(@Param("tenantId") Long tenantId, @Param("ips") List<String> ips);
     @Insert("""
             <script>
             INSERT INTO nl_ip_area_rule (tenant_id, ip, country, area)

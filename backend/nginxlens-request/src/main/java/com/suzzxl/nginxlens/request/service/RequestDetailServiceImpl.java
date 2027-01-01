@@ -153,9 +153,8 @@ public class RequestDetailServiceImpl implements RequestDetailService {
                 .eq(clientIp != null, RequestDetailDO::getClientIp, clientIp)
                 .eq(path != null, RequestDetailDO::getPath, path)
                 .ge(RequestDetailDO::getTimestampEpochMillis, retainedStart)
-                .lt(end != null, RequestDetailDO::getTimestampEpochMillis, end)
-                .orderByDesc(RequestDetailDO::getTimestampEpochMillis).orderByDesc(RequestDetailDO::getId);
-        if (family != null) query.between(RequestDetailDO::getStatus, family * 100, family * 100 + 99);
+                .lt(end != null, RequestDetailDO::getTimestampEpochMillis, end);
+        if (family != null) query.apply("status_family = {0}", family);
         String area = request.getClientIpArea();
         if (area != null && !area.isBlank()) {
             String pattern = "%" + area.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
@@ -167,7 +166,25 @@ public class RequestDetailServiceImpl implements RequestDetailService {
                         AND ip_area.area LIKE {0} ESCAPE '!')
                     """, pattern);
         }
-        PageResult<RequestDetailDO> result = details.selectPage(request, query);
+        PageResult<RequestDetailDO> result;
+        if (request.getDirection() == null) {
+            query.orderByDesc(RequestDetailDO::getTimestampEpochMillis).orderByDesc(RequestDetailDO::getId);
+            result = details.selectPage(request, query);
+        } else {
+            Long time = request.getCursorTime();
+            Long id = request.getCursorId();
+            if (time == null || time < 0 || id == null || id < 1
+                    || !List.of("previous", "next").contains(request.getDirection())) throw exception(INVALID);
+            // 总数按原筛选条件统计。相邻翻页使用时间和主键定位，同毫秒记录不会跳过。
+            long total = request.isSkipCount() ? -1L : details.selectCount(query);
+            boolean previous = "previous".equals(request.getDirection());
+            query.apply(previous
+                    ? "(timestamp_epoch_millis > {0} OR (timestamp_epoch_millis = {0} AND id > {1}))"
+                    : "(timestamp_epoch_millis < {0} OR (timestamp_epoch_millis = {0} AND id < {1}))", time, id);
+            query.orderBy(true, previous, RequestDetailDO::getTimestampEpochMillis, RequestDetailDO::getId);
+            var rows = details.selectList(query.last("LIMIT " + request.getPageSize()));
+            result = new PageResult<>(previous ? rows.reversed() : rows, total);
+        }
         var rules = rulesByIp(result.getList().stream().map(RequestDetailDO::getClientIp).toList());
         return new PageResult<>(result.getList().stream().map(row -> toResponse(row, rules)).toList(), result.getTotal());
     }
@@ -181,15 +198,6 @@ public class RequestDetailServiceImpl implements RequestDetailService {
         if (row == null || row.getTimestampEpochMillis() < System.currentTimeMillis()
                 - Duration.ofDays(policy.getDetailRetentionDays()).toMillis()) throw exception(NOT_FOUND);
         return toResponse(row, rulesByIp(List.of(row.getClientIp())));
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public int clear(Long siteId) {
-        sites.getSite(siteId);
-        // 同接收与策略更新串行化；仅清理明细，不删除批次幂等记录。
-        settings.lockForTenant(SettingsServiceImpl.currentTenantId());
-        return details.clearSite(SettingsServiceImpl.currentTenantId(), siteId);
     }
 
     private SettingsDO requireEnabled() {
@@ -256,7 +264,7 @@ public class RequestDetailServiceImpl implements RequestDetailService {
                 || ip.isLinkLocalAddress() || ip.isMulticastAddress() || "255.255.255.255".equals(value);
     }
 
-    private static InetAddress parseIpLiteral(String value) {
+    static InetAddress parseIpLiteral(String value) {
         // 只接受IP字面量；禁止域名，避免解析时触发DNS或引入可控外部请求。
         if (value == null || value.length() > 45 || !value.matches("[0-9A-Fa-f:.]+")
                 || !value.contains(":") && !value.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) return null;

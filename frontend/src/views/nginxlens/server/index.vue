@@ -185,7 +185,6 @@ const rules = computed(() => ({
 const collectionMetrics = ref<InstanceType<typeof WorkbenchCollectionMetrics>>()
 let requestVersion = 0
 const loadServers = async () => {
-  void collectionMetrics.value?.load()
   const version = ++requestVersion
   const name = query.name.trim()
   loading.value = true
@@ -195,6 +194,9 @@ const loadServers = async () => {
     if (version !== requestVersion) return
     appliedName.value = name
     servers.value = result.list
+    void nextTick(() => {
+      if (version === requestVersion) void collectionMetrics.value?.load()
+    })
     total.value = result.total
     if (!onboardingInitialized) {
       onboardingOpen.value = result.total === 0

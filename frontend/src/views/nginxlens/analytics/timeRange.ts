@@ -95,3 +95,28 @@ export const periodRange = (
   ),
   endEpochMillis: Math.floor(now / 60_000) * 60_000 + 60_000
 })
+
+// 从统计时区的日界线开始。整小时回拨保留两段，半小时回拨仍归入同一个当地小时。
+export const hourTicks = (start: number, end: number, timezone = 'UTC') => {
+  const formatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone: timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  })
+  const ticks: number[] = []
+  let previous = ''
+  for (let time = start; time < end;) {
+    const [hour, mm] = formatter.format(time).split(':')
+    const minute = Number(mm)
+    if (!minute || hour !== previous) ticks.push(time)
+    previous = hour
+    time += (60 - minute) * 60000
+  }
+  return ticks
+}
+
+export const rollingRange = (minutes: number, timezone: string, now = Date.now()): [Date, Date] => [
+  new Date(minutes ? now - minutes * 60000 : dayStart(dateInTimezone(now, timezone), timezone)),
+  new Date(now)
+]

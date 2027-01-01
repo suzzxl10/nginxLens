@@ -57,8 +57,25 @@ class AggregateIngestServiceImplTest {
                 && rows.getLast().getId() == 11L && DistinctSketch.estimate(rows.getLast().getVisitorSketch()) == 3));
         verify(paths).upsert(argThat(rows -> rows.size() == 2 && "[other]".equals(rows.getFirst().getPath())
                 && "/new".equals(rows.getLast().getPath())));
+        verify(paths).addHours(argThat(rows -> rows.size() == 2 && "[other]".equals(rows.getFirst().getPath())));
+        verify(visitors).addHours(any(), argThat(rows -> rows.size() == 2));
         verify(visitors).upsert(List.of(new VisitorBucketMapper.Count(12L, "browser", "chrome", 1),
                 new VisitorBucketMapper.Count(13L, "browser", "chrome", 1)));
+    }
+
+    @Test
+    void sameHourMergesCountersButKeepsRegionsDynamic() {
+        var later = hour.plusMinutes(5);
+        var first = item(hour, 1);
+        var second = item(later, 2);
+        second.setVisitors(Map.of("browser", Map.of("chrome", 1L), "region", Map.of("_local", 1L)));
+        when(metrics.selectForMerge(any(), any())).thenReturn(List.of(stored(12, hour, 1), stored(13, later, 2)));
+        when(metrics.lockHours(any(), any())).thenReturn(List.of(stored(12, hour, 1)));
+        service.ingest(command(List.of(first, second)));
+        verify(paths).addHours(argThat(rows -> rows.size() == 1 && rows.getFirst().getRequestCount() == 2
+                && rows.getFirst().getTotalRequestTimeMillis() == 30));
+        verify(visitors).addHours(any(), eq(List.of(new VisitorBucketMapper.HourCount(
+                new VisitorBucketMapper.Hour(hour, "browser", "chrome"), 2L))));
     }
 
     @Test
@@ -142,6 +159,11 @@ class AggregateIngestServiceImplTest {
         item.setVisitors(Map.of("browser", Map.of("chrome", 1L)));
         var path = new PathMetricCommand();
         path.setPath("/new");
+        path.setRequestCount(1L);
+        path.setStatus4xxCount(0L);
+        path.setStatus5xxCount(0L);
+        path.setTimedRequestCount(1L);
+        path.setTotalRequestTimeMillis(15L);
         item.setPaths(List.of(path));
         return item;
     }

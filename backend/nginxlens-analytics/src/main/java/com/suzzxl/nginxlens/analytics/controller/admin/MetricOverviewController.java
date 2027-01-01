@@ -1,6 +1,9 @@
 package com.suzzxl.nginxlens.analytics.controller.admin;
 
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.ServerMetricRespVO;
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.WorkbenchRespVO;
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.RankingRespVO;
+import com.suzzxl.nginxlens.analytics.controller.admin.vo.RealtimeRespVO;
 import com.suzzxl.framework.common.pojo.CommonResult;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.OverviewReqVO;
 import com.suzzxl.nginxlens.analytics.controller.admin.vo.OverviewRespVO;
@@ -28,6 +31,27 @@ public class MetricOverviewController {
 
     public MetricOverviewController(MetricOverviewService service) {
         this.service = service;
+    }
+
+    @GetMapping("/ranking")
+    @PreAuthorize("@ss.hasPermission('nginxlens:analytics:query')")
+    public CommonResult<RankingRespVO> ranking(@Valid OverviewReqVO request,
+            @RequestParam(value = "errors", defaultValue = "false") boolean errors) {
+        return success(service.getRanking(request, errors));
+    }
+
+    @GetMapping("/workbench")
+    @PreAuthorize("@ss.hasPermission('nginxlens:analytics:query')")
+    public CommonResult<WorkbenchRespVO> workbench(@Valid OverviewReqVO request) {
+        return success(service.getWorkbench(request));
+    }
+
+    @GetMapping("/realtime")
+    @PreAuthorize("@ss.hasPermission('nginxlens:analytics:query')")
+    public CommonResult<RealtimeRespVO> realtime(@Valid OverviewReqVO request,
+            @RequestParam(defaultValue = "false") boolean rankings,
+            @RequestParam(defaultValue = "false") boolean trendOnly) {
+        return success(service.getRealtime(request, rankings, trendOnly));
     }
 
     @GetMapping("/overview")

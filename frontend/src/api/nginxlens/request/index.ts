@@ -29,13 +29,21 @@ export interface RequestPageParams {
   clientIpArea?: string
   status?: number
   statusClass?: 4 | 5
+  skipCount?: boolean
+  cursorTime?: number
+  cursorId?: string
+  direction?: 'previous' | 'next'
 }
 
-export const getRequestPage = (params: RequestPageParams) =>
-  request.get<{ list: RequestRecord[]; total: number }>({ url: '/nginxlens/requests/page', params })
+export const getRequestPage = (params: RequestPageParams, signal?: AbortSignal) =>
+  request.get<{ list: RequestRecord[]; total: number }>({
+    url: '/nginxlens/requests/page',
+    params,
+    signal
+  })
 
-export const getRequest = (id: string) =>
-  request.get<RequestRecord>({ url: '/nginxlens/requests/get', params: { id } })
+export const getRequest = (id: string, signal?: AbortSignal) =>
+  request.get<RequestRecord>({ url: '/nginxlens/requests/get', params: { id }, signal })
 
 export const createIpArea = (data: { ip: string; country: string; area: string }) =>
   request.post<boolean>({ url: '/nginxlens/requests/ip-area', data })
@@ -77,11 +85,13 @@ interface IpAreaFilters {
 }
 
 export const getIpAreaPage = (
-  params: IpAreaFilters & { pageNo: number; pageSize: number; includeBanStatus?: boolean }
+  params: IpAreaFilters & { pageNo: number; pageSize: number; includeBanStatus?: boolean },
+  signal?: AbortSignal
 ) =>
   request.get<{ list: IpAreaRow[]; total: number }>({
     url: '/nginxlens/requests/ip-area/page',
-    params
+    params,
+    signal
   })
 
 export const getIpAreaSites = (params: SitePageParams) =>
@@ -111,8 +121,20 @@ export const importIpAreas = (file: File) => {
   return request.upload({ url: '/nginxlens/requests/ip-area/excel', data })
 }
 
-export const clearRequests = (siteId: string) =>
-  request.delete<number>({ url: '/nginxlens/requests/clear', params: { siteId } })
+export type ClearTask = {
+  taskId?: string
+  state: 'running' | 'failed' | 'done' | 'idle'
+  deletedCount: number
+}
+
+export const clearRequests = (siteId: string, requestId?: string, retryTaskId?: string) =>
+  request.post<ClearTask>({
+    url: '/nginxlens/requests/clear-task',
+    params: { siteId, requestId, retryTaskId }
+  })
+
+export const getClearTask = (siteId: string) =>
+  request.get<ClearTask>({ url: '/nginxlens/requests/clear-task', params: { siteId } })
 
 export const getRequestPolicy = () =>
   request.get<{

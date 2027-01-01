@@ -1471,3 +1471,169 @@ UPDATE nl_ip_area_rule a JOIN nl_settings s ON s.tenant_id = a.tenant_id AND s.d
 SET a.region_token = SHA2(CONCAT(FROM_BASE64(s.visitor_hash_key), 'nginxlens:region:', INET6_ATON(a.ip)), 256),
     a.update_time = a.update_time
 WHERE a.deleted = b'0' AND a.country != '' AND a.region_token IS NULL;
+
+-- 创建日期：2027-01-01
+-- 033 先停写，备份 032 版本数据库。新库使用已合并的总脚本。
+ALTER TABLE nl_ip_area_rule
+  ADD COLUMN ip_binary VARBINARY(16) GENERATED ALWAYS AS (INET6_ATON(ip)) STORED COMMENT 'CIDR 匹配使用的网络字节序 IPv4 或 IPv6';
+
+CREATE TABLE nl_ip_behavior (
+  tenant_id BIGINT NOT NULL COMMENT '租户 ID',
+  ip_rule_id BIGINT NOT NULL COMMENT '归属地记录 ID',
+  tag VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '已标记的行为代码',
+  PRIMARY KEY (tenant_id, tag, ip_rule_id),
+  KEY idx_nl_behavior_rule (tenant_id, ip_rule_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='IP 行为标签筛选索引';
+
+INSERT INTO nl_ip_behavior (tenant_id, ip_rule_id, tag)
+SELECT a.tenant_id, a.id, t.tag FROM nl_ip_area_rule a
+JOIN (
+  SELECT 'malicious_crawler' AS tag UNION ALL SELECT 'brute_force' UNION ALL SELECT 'vulnerability_scan'
+  UNION ALL SELECT 'sensitive_path' UNION ALL SELECT 'request_flood' UNION ALL SELECT 'other'
+) t ON FIND_IN_SET(t.tag, a.behavior_tags) > 0
+WHERE a.deleted = b'0' AND a.behavior_tags != '';
+
+-- 精确路径使用前缀缩小候选集，仍按完整区分大小写的路径比较。
+ALTER TABLE nl_request_detail
+  ADD COLUMN status_family TINYINT GENERATED ALWAYS AS (status DIV 100) VIRTUAL COMMENT 'HTTP 状态码百位，用于 4xx 和 5xx 查询',
+  ADD INDEX idx_nl_request_family (tenant_id, site_id, status_family, timestamp_epoch_millis, id),
+  ADD INDEX idx_nl_request_path (tenant_id, site_id, path(96), timestamp_epoch_millis, id),
+  ADD INDEX idx_nl_request_clear (tenant_id, site_id, id);
+
+CREATE TABLE IF NOT EXISTS nl_request_clear (
+  tenant_id BIGINT NOT NULL COMMENT '租户 ID',
+  site_id BIGINT NOT NULL COMMENT '站点 ID',
+  task_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '本次清理标识，重试沿用',
+  through_id BIGINT NOT NULL COMMENT '本次可删除的明细最大 ID，0 表示无明细',
+  deleted_count BIGINT NOT NULL DEFAULT 0 COMMENT '本次已提交删除的明细条数',
+  state VARCHAR(12) NOT NULL COMMENT 'running 清理中，failed 待重试，done 已结束',
+  update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '最近清理进度提交时间，微秒精度',
+  PRIMARY KEY (tenant_id, site_id),
+  KEY idx_nl_request_clear_state (state, update_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='每站点最近一次请求明细清理进度';
+
+-- 停止旧版服务写入后执行。汇总只缓存可加计数，独立 IP 与 UV 仍合并原始 HLL 摘要。
+CREATE TABLE nl_metric_rollup (
+  tenant_id BIGINT NOT NULL COMMENT '租户 ID',
+  site_id BIGINT NOT NULL COMMENT '站点 ID',
+  server_id BIGINT NOT NULL COMMENT '服务器 ID',
+  source_id BIGINT NOT NULL COMMENT '日志来源 ID',
+  rule_version INT NOT NULL COMMENT '统计口径版本',
+  period_minutes SMALLINT NOT NULL COMMENT '周期长度，60 为小时，1440 为 UTC 自然日',
+  bucket_start DATETIME NOT NULL COMMENT '周期起点，UTC',
+  minute_count SMALLINT NOT NULL COMMENT '本周期实际包含的分钟桶数量',
+  request_count BIGINT NOT NULL COMMENT '请求总数',
+  page_view_count BIGINT NOT NULL COMMENT '计入 PV 的请求数',
+  status2xx_count BIGINT NOT NULL COMMENT 'HTTP 2xx 请求数',
+  status3xx_count BIGINT NOT NULL COMMENT 'HTTP 3xx 请求数',
+  status4xx_count BIGINT NOT NULL COMMENT 'HTTP 4xx 请求数',
+  status5xx_count BIGINT NOT NULL COMMENT 'HTTP 5xx 请求数',
+  other_status_count BIGINT NOT NULL COMMENT 'HTTP 2xx 至 5xx 以外的请求数',
+  distinct_complete TINYINT NOT NULL COMMENT '1 表示本周期全部分钟桶都有完整去重摘要',
+  update_time DATETIME NOT NULL COMMENT '本周期内分钟桶的最后更新时间',
+  PRIMARY KEY (tenant_id, site_id, server_id, source_id, rule_version, period_minutes, bucket_start),
+  KEY idx_nl_rollup_query (tenant_id, site_id, rule_version, period_minutes, bucket_start, server_id),
+  KEY idx_nl_rollup_expiry (tenant_id, bucket_start)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='来源小时与日统计计数缓存';
+
+-- 回填必须全部完成后再启动新版服务。仅在停写期间可清空本缓存表并重新执行下列两条回填。
+INSERT INTO nl_metric_rollup
+  (tenant_id, site_id, server_id, source_id, rule_version, period_minutes, bucket_start,
+   minute_count, request_count, page_view_count, status2xx_count, status3xx_count,
+   status4xx_count, status5xx_count, other_status_count, distinct_complete, update_time)
+SELECT tenant_id, site_id, server_id, source_id, rule_version, 60,
+       DATE_FORMAT(bucket_start, '%Y-%m-%d %H:00:00') AS period_start,
+       COUNT(*), SUM(request_count), SUM(page_view_count), SUM(status2xx_count), SUM(status3xx_count),
+       SUM(status4xx_count), SUM(status5xx_count), SUM(other_status_count),
+       MIN(CAST(distinct_complete AS UNSIGNED)), MAX(update_time)
+FROM nl_metric_bucket WHERE deleted = b'0'
+GROUP BY tenant_id, site_id, server_id, source_id, rule_version, period_start;
+
+INSERT INTO nl_metric_rollup
+  (tenant_id, site_id, server_id, source_id, rule_version, period_minutes, bucket_start,
+   minute_count, request_count, page_view_count, status2xx_count, status3xx_count,
+   status4xx_count, status5xx_count, other_status_count, distinct_complete, update_time)
+SELECT tenant_id, site_id, server_id, source_id, rule_version, 1440,
+       DATE(bucket_start) AS period_start,
+       SUM(minute_count), SUM(request_count), SUM(page_view_count), SUM(status2xx_count), SUM(status3xx_count),
+       SUM(status4xx_count), SUM(status5xx_count), SUM(other_status_count),
+       MIN(distinct_complete), MAX(update_time)
+FROM nl_metric_rollup r WHERE period_minutes = 60
+GROUP BY tenant_id, site_id, server_id, source_id, rule_version, period_start;
+
+-- 创建日期：2027-01-01
+-- 034 先停写并备份 033 版本数据库。已有标签按两处记录的并集修复，保留并发追加的标签。
+CREATE TABLE nl_request_clear_history (
+  tenant_id BIGINT NOT NULL COMMENT '租户 ID',
+  site_id BIGINT NOT NULL COMMENT '站点 ID',
+  request_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '用户确认时生成的请求标识',
+  task_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '实际处理该请求的任务 ID，同站点并发确认共用任务',
+  through_id BIGINT NOT NULL COMMENT '本次允许清理的明细最大 ID',
+  deleted_count BIGINT NOT NULL COMMENT '累计已删除的明细条数',
+  PRIMARY KEY (tenant_id, site_id, request_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='历史清理回执及并发请求映射，不保存请求内容';
+
+START TRANSACTION;
+INSERT IGNORE INTO nl_ip_behavior (tenant_id, ip_rule_id, tag)
+SELECT a.tenant_id, a.id, t.tag FROM nl_ip_area_rule a
+JOIN (
+  SELECT 'malicious_crawler' AS tag UNION ALL SELECT 'brute_force' UNION ALL SELECT 'vulnerability_scan'
+  UNION ALL SELECT 'sensitive_path' UNION ALL SELECT 'request_flood' UNION ALL SELECT 'other'
+) t ON FIND_IN_SET(t.tag, a.behavior_tags) > 0
+WHERE a.deleted = b'0' AND a.behavior_tags != '';
+
+UPDATE nl_ip_area_rule a JOIN (
+  SELECT tenant_id, ip_rule_id, GROUP_CONCAT(tag ORDER BY tag SEPARATOR ',') AS tags
+  FROM nl_ip_behavior GROUP BY tenant_id, ip_rule_id
+) b ON b.tenant_id = a.tenant_id AND b.ip_rule_id = a.id
+SET a.behavior_tags = b.tags
+WHERE a.deleted = b'0' AND BINARY a.behavior_tags <> BINARY b.tags;
+COMMIT;
+
+-- 创建日期：2027-01-01
+-- 034 小时维度汇总。旧库在停写期间回填，地区始终依据最新归属地规则读取分钟数据。
+CREATE TABLE nl_path_hour (
+  tenant_id BIGINT NOT NULL COMMENT '租户 ID',
+  site_id BIGINT NOT NULL COMMENT '站点 ID',
+  server_id BIGINT NOT NULL COMMENT '服务器 ID',
+  source_id BIGINT NOT NULL COMMENT '来源 ID',
+  rule_version INT NOT NULL COMMENT '统计口径版本',
+  bucket_start DATETIME NOT NULL COMMENT 'UTC 小时起点',
+  path_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '分钟桶路径摘要',
+  path VARCHAR(512) COLLATE utf8mb4_bin NOT NULL COMMENT '分钟桶规范路径或其他路径分组',
+  request_count BIGINT NOT NULL COMMENT '该小时路径请求数',
+  status4xx_count BIGINT NOT NULL COMMENT 'HTTP 4xx 请求数',
+  status5xx_count BIGINT NOT NULL COMMENT 'HTTP 5xx 请求数',
+  total_request_time_millis BIGINT NOT NULL COMMENT '已提供耗时的请求总耗时，毫秒',
+  timed_request_count BIGINT NOT NULL COMMENT '提供耗时的请求数',
+  PRIMARY KEY (tenant_id, site_id, rule_version, bucket_start, server_id, source_id, path_hash),
+  KEY idx_nl_path_hour_expiry (tenant_id, bucket_start)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='来源路径小时计数缓存';
+
+CREATE TABLE nl_visitor_hour (
+  tenant_id BIGINT NOT NULL COMMENT '租户 ID',
+  site_id BIGINT NOT NULL COMMENT '站点 ID',
+  server_id BIGINT NOT NULL COMMENT '服务器 ID',
+  source_id BIGINT NOT NULL COMMENT '来源 ID',
+  rule_version INT NOT NULL COMMENT '统计口径版本',
+  bucket_start DATETIME NOT NULL COMMENT 'UTC 小时起点',
+  dimension VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '来源、浏览器、系统或设备',
+  label VARCHAR(145) COLLATE utf8mb4_bin NOT NULL COMMENT '维度分类代码',
+  request_count BIGINT NOT NULL COMMENT '分类的小时请求数',
+  PRIMARY KEY (tenant_id, site_id, rule_version, bucket_start, server_id, source_id, dimension, label),
+  KEY idx_nl_visitor_hour_expiry (tenant_id, bucket_start)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='来源非地区访客分类小时计数缓存';
+
+INSERT INTO nl_path_hour (tenant_id, site_id, server_id, source_id, rule_version, bucket_start,
+  path_hash, path, request_count, status4xx_count, status5xx_count, total_request_time_millis, timed_request_count)
+SELECT tenant_id, site_id, server_id, source_id, rule_version, DATE_FORMAT(bucket_start,'%Y-%m-%d %H:00:00') AS hour_start,
+  path_hash, path, SUM(request_count), SUM(status4xx_count), SUM(status5xx_count), SUM(total_request_time_millis), SUM(timed_request_count)
+FROM nl_path_bucket WHERE deleted = b'0'
+GROUP BY tenant_id, site_id, server_id, source_id, rule_version, hour_start, path_hash, path;
+
+INSERT INTO nl_visitor_hour (tenant_id, site_id, server_id, source_id, rule_version, bucket_start, dimension, label, request_count)
+SELECT m.tenant_id, m.site_id, m.server_id, m.source_id, m.rule_version, DATE_FORMAT(m.bucket_start,'%Y-%m-%d %H:00:00') AS hour_start,
+  v.dimension, v.label, SUM(v.request_count)
+FROM nl_metric_bucket m JOIN nl_visitor_bucket v ON v.metric_bucket_id = m.id
+WHERE m.deleted = b'0' AND v.dimension != 'region'
+GROUP BY m.tenant_id, m.site_id, m.server_id, m.source_id, m.rule_version, hour_start, v.dimension, v.label;
